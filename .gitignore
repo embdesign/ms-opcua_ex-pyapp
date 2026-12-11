@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+
+# Build / packaging
+build/
+dist/
+artefacts/
+
+# Local data
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.log
+
+# Editors
+.idea/
+*.swp

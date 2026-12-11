@@ -1,0 +1,128 @@
+# AGENTS.md — working rules for this repository
+
+Scope: this repository (`ms-opcua_exqn-pyapp` / distribution `opcua-workbench`, package
+`opcua_workbench`). Read this before changing code. Record only facts verified in this tree.
+
+The product contract and delivery phases live in `PROMPT.md`. The agent workflow (roles,
+skills, validation) lives in `docs/agent-workflow.md`. The reference project
+`/home/user/wdr/py/ms-opcua-pyapp` (OPC UA Explorer) is **read-only**: copy proven
+patterns from it, never import it, never edit it. The DCP project is likewise untouched.
+
+## Project facts
+
+- Python `>=3.11,<3.14`; managed with **uv** + `pyproject.toml` (hatchling, `src/` layout).
+- Runtime pins (installed and verified): `asyncua==2.1.0`, `PySide6==6.11.3`
+  (6.12.0 aborts the process after a few thousand `QTreeWidgetItem` rows — do not
+  upgrade without the stability reproducer), `cryptography==50.0.2`. Optional extra
+  `validation` = `lxml`. Recording uses the stdlib `sqlite3` module (WAL mode, Phase 4).
+- Platforms: Windows 10/11 x64 and mainstream Linux x64. No macOS support promised.
+- Entry points: GUI `opcua-workbench` (`gui/app.py:main`), demo server
+  `opcua-wb-demo-server` (`demo/demo_server.py:main`). The headless Qt-free CLIs
+  `opcua-wb-*` are added with their phases; `tests/unit/test_cli_registration.py`
+  guards that every `cli*.py` module, entry point and doc mention stay in step.
+  The version is read from the installed distribution metadata; `pyproject.toml` +
+  `uv sync` is the only place to bump it.
+- Status: **Phase 1 in progress** — pure domain, protocol layer, composition root,
+  demo server and the GUI shell (activity bar, Connection/Address-space pages,
+  Inspector/Log docks, themes) are implemented and tested; the connect → browse →
+  inspect → disconnect vertical slice runs in the GUI tests.
+
+## Commands (verified)
+
+```bash
+python3 scripts/validate_customizations.py    # customization validation
+uv sync                                       # create .venv + dev group
+uv lock                                       # refresh uv.lock
+uv run pytest                                 # full suite (offscreen Qt, demo servers)
+uv run pytest tests/unit -q                   # fast network-free/Qt-free subset
+uv run ruff check src tests scripts           # lint gate
+uv run mypy                                   # typing gate for the pure modules
+uv run opcua-workbench                        # launch the GUI
+uv run opcua-wb-demo-server                   # local demo server on a free port
+```
+
+- `tests/conftest.py` redirects `XDG_CONFIG_HOME`/`APPDATA` to a temp dir and
+  `tests/integration/conftest.py` sets `QT_QPA_PLATFORM=offscreen`. Do not write to
+  the real profile in tests. The GUI integration tests start the demo server as a
+  **subprocess** (`tests/integration/gui_support.py`) because the runner owns its own
+  asyncio loop; the in-process `demo_model` fixture belongs to service-level tests.
+- CI (planned) mirrors the Explorer: ruff + mypy in one job, the unit suite on a
+  Python 3.11–3.13 matrix, the full suite on Linux with the Qt runtime libs installed,
+  and the unit suite on Windows.
+
+## Architecture constraints — do not break
+
+- **Layering.** `models/`, `config.py`, `defaults.py`, `project.py`, `formatting.py`,
+  `operator_text.py`, `errors.py`, `logging_setup.py`, `exporters/`, `compare.py`,
+  `reporting.py`, `trend.py`, `sequence_document.py` and `recording/` (storage core)
+  import neither `asyncua` nor Qt. `tests/unit/test_layer_boundaries.py` enforces this
+  in subprocesses; extend its module list when adding a pure module.
+- **One composition root.** `session.py` is the only place that constructs transports,
+  services or the per-session object graph. The GUI and the CLIs must not rebuild that
+  wiring.
+- **One client factory.** Only `opcua/session_setup.py` constructs an `asyncua.Client`;
+  one instance per session. Session-less lookups (GetEndpoints, FindServers) use a
+  short-lived channel inside that module and close it again.
+- **One async bridge.** Only `gui/async_runner.py` bridges asyncio and Qt. Widgets never
+  `await`; all OPC UA work runs on the single worker loop and results arrive as plain
+  dataclasses through queued signals. Blocking file work goes through `submit_call()`.
+- **One write path.** Only `opcua/write_service.py` parses and sends values, method
+  calls and metadata writes; every sender requires a keyword-only `authorization`
+  (no default). Node management lives only in `opcua/node_management.py`; FileType
+  transfers only in `opcua/file_transfer.py`; HistoryUpdate only in
+  `opcua/history_service.py`. Architecture tests forbid alternate paths.
+- **One recording writer.** `recording/` owns the SQLite WAL database: one writer
+  thread, transactional batches, bounded drop-newest backpressure with persisted gap
+  evidence. Replay and offline analysis never construct a client and never contact a
+  server. Retention is manual by default; age/size limits are opt-in.
+- **Layout is machine-local, projects are portable.** Dock/grid layout state and
+  settings persist per machine and are never written into a project file. Loading a
+  project or replaying a recording causes **no device activity** — no connect, no
+  subscribe, no send. Hiding a panel never connects, disconnects, subscribes or stops
+  recording.
+- **Honesty rules.** A timeout is `outcome_unknown`, never "failed" or "absent". An
+  acknowledgement is never proof of persistence. Partial, inaccessible or differently
+  scoped data is warned about explicitly. Safety-relevant operator text lives in
+  `operator_text.py`, not in widgets.
+- **Credentials are memory-only.** Passwords and private-key passwords are never
+  persisted, never logged (the redaction filter is eager), and refused by the project
+  document's `assert_no_secrets` check.
+- Verified protocol facts live only in `docs/api-verification.md` (asyncua APIs) and the
+  constants modules. Never invent an asyncua API or a wire constant — verify it against
+  the installed package first and record it.
+
+## Agent workflow
+
+- Roles and their tool restrictions live in `.github/agents/`; scoped rules live in
+  `.github/instructions/`; reusable procedures live in `.github/skills/`. The manual
+  workflow is **Planner → Implementation/Specialist → Tests → Review → Release**
+  (see `docs/agent-workflow.md`).
+- After touching any customization file, run `python3 scripts/validate_customizations.py`
+  and keep it clean (exit 0). Do not loosen the validator to silence a finding; fix the
+  file, or add a deliberate entry to `scripts/customization_allowlist.json` with a reason.
+
+## Conventions
+
+- Public behaviour changes require updating, in the same change: `README.md`,
+  `PROMPT.md` status, `CHANGELOG.md`, and the relevant `tests/`.
+- Test case IDs use a functional namespace (`env.*`, `parser.*`, `protocol.*`,
+  `write.*`) and are displayed verbatim. Never introduce delivery-phase numbering in
+  an ID.
+- Operator-visible text (window title, badges, report headers) carries the version and
+  capability, not a phase number.
+- New versioned documents carry `format` + `version` keys; unknown newer versions are
+  refused with a "written by a newer build" error; loaders filter unknown keys.
+
+## Pitfalls
+
+- Do not commit, tag, push or release without explicit operator authorization; check
+  `git status` first and make backups before bulk edits.
+- The sibling folder `ms-opcua_exds-pyapp` holds an abandoned duplicate of the product
+  brief. Do not edit it; this folder is the workbench target.
+- Windows-only code paths (certificate stores, Qt platform integration) cannot be
+  executed on this Linux host; only monkeypatched unit tests cover them.
+- `uv run pytest` can fail with "Failed to spawn" when `.venv/bin/` scripts keep a
+  foreign shebang after the folder was moved; fix with `uv sync --reinstall`.
+- The customization validator uses a deliberately simple frontmatter parser: keep
+  frontmatter values flat (no nested maps, no `hooks:`), quote descriptions containing
+  colons, and keep skill `name` equal to the folder name.

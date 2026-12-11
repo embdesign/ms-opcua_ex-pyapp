@@ -1,6 +1,6 @@
 ## Plan: OPC UA Workbench greenfield desktop application
 
-Create **OPC UA Workbench** in ms-opcua_exen-pyapp: a new Python/PySide6 application for Windows and Linux, with the existing Explorer’s workflow breadth, durable recording/offline analysis, and VS Code-like ergonomics.
+Create **OPC UA Workbench** in ms-opcua_exqn-pyapp: a new Python/PySide6 application for Windows and Linux, with the existing Explorer’s workflow breadth, durable recording/offline analysis, and VS Code-like ergonomics.
 
 The existing OPC UA Explorer will serve only as a behavioral and testing reference. Application, domain, and protocol code will be written anew using maintained libraries.
 

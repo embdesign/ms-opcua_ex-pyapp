@@ -1,0 +1,104 @@
+[project]
+name = "opcua-workbench"
+version = "0.1.0"
+description = "Desktop OPC UA workbench: dockable multi-session engineering client with browsing, monitoring, guarded operations and durable recordings"
+readme = "README.md"
+requires-python = ">=3.11,<3.14"
+license = { text = "MIT" }
+authors = [{ name = "OPC UA Workbench contributors" }]
+keywords = ["opcua", "industrial", "asyncua", "pyside6", "workbench", "recording"]
+classifiers = [
+    "Environment :: X11 Applications :: Qt",
+    "Intended Audience :: Manufacturing",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Scientific/Engineering",
+    "Topic :: System :: Networking",
+]
+
+# Runtime dependencies are pinned to the exact versions this project is
+# verified against; see docs/api-verification.md.
+dependencies = [
+    "asyncua==2.1.0",
+    # 6.12.0 crashes with "Fatal Python error: none_dealloc: deallocating None" after a few
+    # thousand QTreeWidgetItem rows (Shiboken refcount regression, reproduced in the sibling
+    # Explorer project). 6.11.3 is the verified pin - do not upgrade without a reproducer test.
+    "PySide6==6.11.3",
+    # Client certificate / signing-request creation. A runtime dependency on purpose:
+    # without it a first-time user cannot connect securely.
+    "cryptography==50.0.2",
+]
+
+[project.optional-dependencies]
+# Optional XSD validation of exported NodeSet2 files (Phase 2). Without it the exporter
+# still parses its own output and reports that schema validation was skipped.
+validation = ["lxml>=5.0"]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.2",
+    "pytest-asyncio>=1.0",
+    # Optional parallel runs: `uv run pytest -n auto --dist loadscope`.
+    # Module-scoped `qapp` and free-port demo servers make loadscope safe.
+    "pytest-xdist>=3.6",
+    "lxml>=5.0",
+    # Typing gate over the Qt/asyncua-free modules (`uv run mypy`), see [tool.mypy].
+    "mypy==2.4.1",
+    # Lint gate (`uv run ruff check src tests scripts`), see [tool.ruff].
+    "ruff>=0.17",
+]
+
+[project.scripts]
+opcua-workbench = "opcua_workbench.gui.app:main"
+opcua-wb-demo-server = "opcua_workbench.demo.demo_server:main"
+# The Qt-free headless CLIs (opcua-wb-export, opcua-wb-read, ...) are added with their
+# phases; each is a thin front end over the same services the GUI uses, never a second
+# implementation.
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/opcua_workbench"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+# Test cases are plain functions. Without this, pytest would try to collect the
+# domain dataclasses TestConfig/TestCheck/TestRun/TestProgress as test classes.
+python_classes = ["*Suite"]
+markers = [
+    "integration: starts a demo server and/or a headless QApplication",
+]
+filterwarnings = [
+    "error::DeprecationWarning:opcua_workbench.*",
+]
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+ignore = ["E501"]
+
+# The typing gate (`uv run mypy`) covers the modules that import neither asyncua
+# nor Qt, so they stay testable and typable without either dependency. The rest
+# of the package is guarded by tests and the layering rules instead.
+[tool.mypy]
+python_version = "3.11"
+files = [
+    "src/opcua_workbench/models",
+    "src/opcua_workbench/defaults.py",
+    "src/opcua_workbench/config.py",
+    "src/opcua_workbench/project.py",
+    "src/opcua_workbench/errors.py",
+    "src/opcua_workbench/logging_setup.py",
+    "src/opcua_workbench/formatting.py",
+]
+check_untyped_defs = true
+ignore_missing_imports = true
+warn_unused_ignores = true

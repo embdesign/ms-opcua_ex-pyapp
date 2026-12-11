@@ -1,0 +1,27 @@
+{
+  "_note": "Specific planned files inside already-existing trees that the validator should not require on disk (e.g. docs/api-verification.md before Phase 1). Paths under not-yet-created top-level trees (src/, tests/, packaging/) are skipped automatically; keep this list short and remove entries as the files land, so genuine typos start failing.",
+  "command_prefixes": [
+    "uv",
+    "python3",
+    "python",
+    "git",
+    "source",
+    "pytest",
+    "ruff",
+    "mypy",
+    "pyinstaller",
+    "ldd",
+    "sleep",
+    "kill",
+    "for",
+    "do",
+    "done",
+    "if",
+    "then",
+    "fi",
+    "export",
+    "cd",
+    "echo"
+  ],
+  "path_globs": []
+}

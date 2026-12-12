@@ -680,17 +680,21 @@ class MainWindow(QMainWindow):
     def add_session(self, service=None) -> SessionWorkspace:
         """Open a new, independent session (connecting to the same server twice is fine).
 
-        Without an explicit service the session graph comes from the composition
-        root — the GUI never constructs an ``OpcUaService`` itself. Building a
-        session performs no network I/O.
+        The session graph always comes from the composition root — the GUI never
+        constructs an ``OpcUaService`` or a ``RecordingStore`` itself. When a
+        service is passed in (tests, embedding), it is used as-is and only the
+        recorder comes from a fresh context. Building a session performs no
+        network I/O and creates no recording file.
         """
         self._session_counter += 1
-        session_service = service if service is not None else open_session_context(self._trust_store).service
+        context = open_session_context(self._trust_store)
+        session_service = service if service is not None else context.service
         workspace = SessionWorkspace(
             self._runner,
             session_service,
             self._settings,
             name=f"Session {self._session_counter}",
+            recording=context.recording,
         )
         workspace.changed.connect(self._on_workspace_changed)
         workspace.message.connect(self._on_message)
@@ -736,6 +740,15 @@ class MainWindow(QMainWindow):
                 on_error=lambda message: _logger.warning("Closing the session reported: %s", message),
             )
         workspace.shutdown()
+        # Flush this session's recorder while it is still owned: the writer was
+        # asked to stop in shutdown(), so this join is short and bounded, and it
+        # is the last chance to commit the final batch and checkpoint the WAL.
+        recorder = workspace.recording
+        if recorder is not None:
+            try:
+                recorder.close(timeout=2.0)
+            except Exception as exc:  # noqa: BLE001 - a broken recorder must not block closing
+                _logger.warning("Closing the session recording reported: %s", exc)
         self.unified_monitor_page.unregister(workspace)
         self.editor_grid.remove_editor(workspace)
         self.workspaces.remove(workspace)
@@ -761,6 +774,20 @@ class MainWindow(QMainWindow):
     def services(self) -> list:
         """Every session's service, in session order (the shell releases them)."""
         return [workspace.service for workspace in self.workspaces]
+
+    @property
+    def recordings(self) -> list:
+        """Every session's recording writer, in session order.
+
+        The shutdown path (``gui/app.py``, ``gui_support.close_window``) closes
+        each of these — flush, checkpoint, close — after ``window.shutdown()``
+        and before the worker loop stops.
+        """
+        return [
+            recorder
+            for recorder in (workspace.recording for workspace in self.workspaces)
+            if recorder is not None
+        ]
 
     @property
     def service(self):

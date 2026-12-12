@@ -65,6 +65,7 @@ from ...models import (
 from ...opcua.browse import parse_node_id
 from ...opcua.client_service import OpcUaService
 from ...project import MonitorState
+from ...recording import RecordingTap
 from ...trend import TrendSeries, append_live_point
 from ..async_runner import AsyncRunner
 from ..models_table import Cell, CoalescedRepaint, ModelTable
@@ -95,10 +96,20 @@ class MonitorTab(WorkbenchPage):
     #: Emitted when the monitored-item list or its status text changed.
     items_changed = Signal()
 
-    def __init__(self, runner: AsyncRunner, service: OpcUaService, parent: QWidget | None = None) -> None:
+    def __init__(
+        self,
+        runner: AsyncRunner,
+        service: OpcUaService,
+        parent: QWidget | None = None,
+        *,
+        recording_tap: RecordingTap | None = None,
+    ) -> None:
         super().__init__(parent)
         self._runner = runner
         self._service = service
+        #: The capture tee installed in front of the runner's progress callback.
+        #: None keeps this tab recording-free (tests, standalone use).
+        self._recording_tap = recording_tap
         #: GUI-side connection state pushed by ``set_connected``.
         self._connected = False
         self._endpoint_url = ""
@@ -613,11 +624,23 @@ class MonitorTab(WorkbenchPage):
         self._runner.listen(key, self._on_progress)
         self._set_status(f"Creating a subscription for {len(node_ids)} node(s)…")
         self._runner.submit(
-            lambda: self._service.start_monitor(node_ids, config, emit=self._runner.progress_callback(key)),
+            lambda: self._service.start_monitor(node_ids, config, emit=self._make_emit(key)),
             key=key,
             on_done=self._on_started,
             on_error=self._on_start_failed,
         )
+
+    def _make_emit(self, key: str) -> Any:
+        """The subscription's reporter: record first, then hand to the runner.
+
+        With a tap installed the row is submitted on the asyncio thread before
+        ``progress.emit`` marshals to Qt, so the stored form is the pre-GUI
+        notification. Without a tap this is exactly the plain runner callback.
+        """
+        primary = self._runner.progress_callback(key)
+        if self._recording_tap is None:
+            return primary
+        return self._recording_tap.make_emitter(primary)
 
     def _on_started(self, start: MonitorStart) -> None:
         self._busy = False

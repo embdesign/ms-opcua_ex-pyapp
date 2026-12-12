@@ -80,6 +80,15 @@ def main(argv: list[str] | None = None) -> int:
         return app.exec()
     finally:
         window.shutdown()
+        # Every recorder is flushed while the worker loop is still alive: the
+        # final batch commits and the WAL checkpoints before anything else is
+        # released. A recorder that will not drain names itself (partial), it
+        # never hangs the exit.
+        for recorder in window.recordings:
+            try:
+                recorder.close(timeout=5.0, reason="shutdown")
+            except Exception as exc:  # noqa: BLE001 - best effort on exit
+                _logger.warning("Closing a recording on exit reported: %s", exc)
         # Every session the window opened is released inside the loop — a leaked
         # live client produces the interpreter-exit abort PySide6 is known for.
         for service in list(window.services):

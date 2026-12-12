@@ -23,8 +23,11 @@ The public surface:
 * ``recording.export`` — streamed JSON/CSV writers with an honest coverage
   block; ``recording.retention`` — opt-in segment deletion and pruning.
 
-The mapping from a live notification to a row lives in ``recording.tap``
-(Increment 5); replay lives in ``recording.replay`` (Increment 4).
+* :class:`RecordingTap` — the capture tap: the only place a live notification
+  object becomes a row, installed as a tee in front of the runner's progress
+  callback so what is stored is the pre-GUI-truncation form.
+
+Replay lives in ``recording.replay``.
 """
 
 from __future__ import annotations
@@ -63,6 +66,7 @@ from .schema import (
     WRITER_PRAGMAS,
 )
 from .store import ConnectionFactory, RecordingStore
+from .tap import RecordingTap
 
 __all__ = [
     "DDL_STATEMENTS",
@@ -87,6 +91,7 @@ __all__ = [
     "RecordingRow",
     "RecordingStatus",
     "RecordingStore",
+    "RecordingTap",
     "ReplayController",
     "ReplayItem",
     "ReplayStatus",

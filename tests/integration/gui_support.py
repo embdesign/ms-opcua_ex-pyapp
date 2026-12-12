@@ -97,12 +97,17 @@ def make_window(qapp, tmp_path):
 def close_window(window) -> None:
     """Shut a window down in the same order ``gui.app.main`` uses.
 
-    Every session the window opened (``add_session`` included) is released inside
-    the worker loop, not just the one the test passed in.
+    Every recorder is flushed after the window's UI work stopped and before the
+    worker loop dies, then every session the window opened (``add_session``
+    included) is released inside the worker loop, not just the one the test
+    passed in.
     """
     window.shutdown()
     runner = window._wb_runner
     try:
+        for recorder in window.recordings:
+            with contextlib.suppress(Exception):  # best effort on teardown
+                recorder.close(timeout=5.0, reason="shutdown")
         for service in list(window.services):
             with contextlib.suppress(Exception):  # best effort on teardown
                 runner.run_until_complete(service.shutdown, timeout=6.0)

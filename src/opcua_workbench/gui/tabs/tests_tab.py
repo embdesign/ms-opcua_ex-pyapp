@@ -81,6 +81,9 @@ class TestsTab(QWidget):
     """Runs the bounded read-only suite and writes JSON/HTML reports."""
 
     report_ready = Signal(str)
+    #: Emitted with the finished ``TestRun`` so the session's audit recorder can
+    #: store the outcome without re-reading the summary label.
+    run_finished = Signal(object)
 
     def __init__(
         self,
@@ -424,6 +427,7 @@ class TestsTab(QWidget):
         self._handle = None
         self._run = run
         self._checks = list(run.checks)
+        self.run_finished.emit(run)
         self._set_busy(False)
         self.progress_bar.setRange(0, 1)
         self.progress_bar.setValue(1)

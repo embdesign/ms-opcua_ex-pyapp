@@ -72,6 +72,7 @@ from ...operator_text import (
     condition_refresh_text,
     condition_state_text,
 )
+from ...recording import RecordingTap
 from ..async_runner import AsyncRunner
 from ..models_table import Cell, ModelTable
 from ..selection_marker import SelectionMarker
@@ -99,6 +100,10 @@ class EventsTab(WorkbenchPage):
     sources_changed = Signal()
     #: An operational summary for the shared "Logs & reports" tab.
     report_ready = Signal(str)
+    #: Emitted with the ``ConditionRefreshResult`` of one finished refresh, so
+    #: the session's audit recorder can store the outcome without re-reading
+    #: the status label.
+    condition_refreshed = Signal(object)
 
     def __init__(
         self,
@@ -106,11 +111,15 @@ class EventsTab(WorkbenchPage):
         service: OpcUaService,
         *,
         selection_provider: Callable[[], str | None] | None = None,
+        recording_tap: RecordingTap | None = None,
         parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
         self._runner = runner
         self._service = service
+        #: The capture tee installed in front of the runner's progress callback.
+        #: None keeps this tab recording-free (tests, standalone use).
+        self._recording_tap = recording_tap
         #: GUI-side connection state pushed by ``set_connected``.
         self._connected = False
         self._endpoint_url = ""
@@ -575,13 +584,23 @@ class EventsTab(WorkbenchPage):
         suffix = f" with a server-side filter ({filter_text})" if filter_text else ""
         self._set_status(f"Creating an event subscription for {len(source_ids)} source(s){suffix}…")
         self._submit(
-            lambda: self._service.start_event_monitor(
-                source_ids, config, emit=self._runner.progress_callback(key)
-            ),
+            lambda: self._service.start_event_monitor(source_ids, config, emit=self._make_emit(key)),
             key=key,
             on_done=self._on_started,
             on_error=self._on_start_failed,
         )
+
+    def _make_emit(self, key: str) -> Any:
+        """The subscription's reporter: record first, then hand to the runner.
+
+        With a tap installed the row is submitted on the asyncio thread before
+        ``progress.emit`` marshals to Qt, so the stored event keeps the complete
+        ``fields`` dict — before this page's 300-character message cut.
+        """
+        primary = self._runner.progress_callback(key)
+        if self._recording_tap is None:
+            return primary
+        return self._recording_tap.make_emitter(primary)
 
     def _on_started(self, start: EventStart) -> None:
         self._busy = False
@@ -1019,6 +1038,7 @@ class EventsTab(WorkbenchPage):
             if self._closed:
                 return
             self._set_status(result.summary_text(), error=not result.ok)
+            self.condition_refreshed.emit(result)
             self.report_ready.emit(
                 " ".join(
                     [

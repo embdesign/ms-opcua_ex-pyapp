@@ -24,9 +24,15 @@ from PySide6.QtCore import Signal
 from PySide6.QtWidgets import QStackedWidget, QVBoxLayout, QWidget
 
 from ..config import AppSettings
-from ..models import ConnectionInfo
+from ..models import (
+    STATUS_CANCELLED,
+    STATUS_FAILED,
+    STATUS_PASSED,
+    ConnectionInfo,
+)
 from ..opcua.client_service import OpcUaService
 from ..project import ProjectSession
+from ..recording import RecordingStore, RecordingTap
 from .async_runner import AsyncRunner
 from .focus import FocusMemory
 from .selection_marker import refresh_markers
@@ -79,6 +85,7 @@ class SessionWorkspace(QWidget):
         settings: AppSettings,
         *,
         name: str,
+        recording: RecordingStore | None = None,
         parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
@@ -86,6 +93,15 @@ class SessionWorkspace(QWidget):
         self._service = service
         self._settings = settings
         self._title = name
+        #: The session's recording writer, built by the composition root
+        #: (``session.open_session_context``). ``None`` keeps the session
+        #: recording-free; hiding or showing any page never changes it.
+        self._recording = recording
+        #: The capture tee the monitor and events pages install on their
+        #: subscriptions. It records on the asyncio thread, before the GUI.
+        self._recording_tap = (
+            RecordingTap(recording, session_name=name) if recording is not None else None
+        )
         self._chip_state = "disconnected"
         self._chip_text = "Disconnected"
         self._server_text = ""
@@ -108,9 +124,15 @@ class SessionWorkspace(QWidget):
         self.browser_page = BrowserTab(runner, service, self)
         # "Use browser selection" must read this session's tree, never the shell's
         # first-session compatibility property.
-        self.monitor_page = MonitorTab(runner, service, self)
+        self.monitor_page = MonitorTab(
+            runner, service, self, recording_tap=self._recording_tap
+        )
         self.events_page = EventsTab(
-            runner, service, selection_provider=self.browser_page.current_node_id, parent=self
+            runner,
+            service,
+            selection_provider=self.browser_page.current_node_id,
+            recording_tap=self._recording_tap,
+            parent=self,
         )
         self.history_page = HistoryTab(
             runner, service, selection_provider=self.browser_page.current_node_id, parent=self
@@ -142,6 +164,15 @@ class SessionWorkspace(QWidget):
     @property
     def service(self) -> OpcUaService:
         return self._service
+
+    @property
+    def recording(self) -> RecordingStore | None:
+        """This session's recording writer (``None`` when recording is unavailable)."""
+        return self._recording
+
+    @property
+    def recording_tap(self) -> RecordingTap | None:
+        return self._recording_tap
 
     @property
     def title(self) -> str:
@@ -266,6 +297,11 @@ class SessionWorkspace(QWidget):
     def _wire(self) -> None:
         self.connection_page.connected.connect(self._on_connected)
         self.connection_page.disconnected.connect(self._on_disconnected)
+        # The three loss signals have no other consumer: the recording is where a
+        # dropped link, a background retry and a restored link leave their trace.
+        self.connection_page.connection_lost.connect(self._on_connection_lost)
+        self.connection_page.reconnect_started.connect(self._on_reconnect_started)
+        self.connection_page.connection_restored.connect(self._on_connection_restored)
         self.browser_page.selection_changed.connect(self._on_selection_changed)
         # The address-space tree marks the nodes this session's monitor holds, and
         # the browser's toolbar hands work to the monitor and export pages.
@@ -279,6 +315,56 @@ class SessionWorkspace(QWidget):
         self.export_page.export_finished.connect(self._report)
         self.tests_page.report_ready.connect(self._report)
         self.events_page.report_ready.connect(self._report)
+        # Operation audits: what the operator ran and how it ended, stored once
+        # per press by the recording layer. The guarded-operation kind stays
+        # dormant until the guarded senders arrive with Phase 5.
+        self.tests_page.run_finished.connect(self._on_test_run_finished)
+        self.events_page.condition_refreshed.connect(self._on_condition_refreshed)
+
+    # -- recording hooks ----------------------------------------------------
+    def _note_connection(self, state: str, *, previous: str | None = None, detail: str = "") -> None:
+        if self._recording_tap is not None:
+            self._recording_tap.note_connection(state, previous=previous, detail=detail, source="session")
+
+    def _on_connection_lost(self) -> None:
+        self._note_connection("connection_lost", previous="connected", detail="link dropped")
+
+    def _on_reconnect_started(self) -> None:
+        self._note_connection("reconnecting", previous="connected", detail="reconnect supervisor retrying")
+
+    def _on_connection_restored(self) -> None:
+        self._note_connection("connected", previous="reconnecting", detail="link restored")
+
+    def _on_test_run_finished(self, run: Any) -> None:
+        if self._recording_tap is None:
+            return
+        summary = run.summary()
+        outcome = (
+            STATUS_CANCELLED
+            if run.cancelled
+            else STATUS_FAILED
+            if summary.get("failed", 0)
+            else STATUS_PASSED
+        )
+        self._recording_tap.note_audit(
+            "functional-tests",
+            "functional-tests.run",
+            outcome,
+            detail=run.summary_text().replace("\n", " | "),
+            authority="operator",
+        )
+
+    def _on_condition_refreshed(self, result: Any) -> None:
+        if self._recording_tap is None:
+            return
+        self._recording_tap.note_audit(
+            "condition-refresh",
+            "ConditionRefresh",
+            STATUS_PASSED if getattr(result, "ok", False) else STATUS_FAILED,
+            target=str(getattr(result, "object_node_id", "") or ""),
+            detail=str(getattr(result, "summary_text", lambda: "")()),
+            authority="operator",
+        )
 
     # -- cross-page hand-offs ---------------------------------------------
     def _on_monitored_items_changed(self) -> None:
@@ -388,6 +474,11 @@ class SessionWorkspace(QWidget):
     # -- connection state --------------------------------------------------
     def _on_connected(self, info: ConnectionInfo) -> None:
         self._connection = info
+        self._note_connection(
+            "connected",
+            previous="disconnected",
+            detail=f"{info.endpoint_url} {info.security_policy_label}/{info.security_mode}",
+        )
         for page in self._session_pages:
             page.set_connected(True, info)
         self.export_page.refresh_namespaces()
@@ -407,6 +498,7 @@ class SessionWorkspace(QWidget):
 
     def _on_disconnected(self) -> None:
         self._connection = None
+        self._note_connection("disconnected", previous="connected", detail="session closed")
         for page in self._session_pages:
             page.set_connected(False)
         self._set_state("disconnected", "Disconnected", "")
@@ -415,7 +507,14 @@ class SessionWorkspace(QWidget):
 
     # -- lifecycle ---------------------------------------------------------
     def shutdown(self) -> None:
-        """Stop UI work for this session (the service is released by the shell)."""
+        """Stop UI work for this session (the service is released by the shell).
+
+        The recording is only *asked* to stop here — a non-blocking request; the
+        shell's shutdown path flushes and closes every recorder before the
+        worker loop stops, so the final batch is committed off the GUI thread.
+        """
         self.connection_page.shutdown()
         for page in self._session_pages:
             page.shutdown()
+        if self._recording is not None:
+            self._recording.request_stop()

@@ -523,6 +523,35 @@ def _session_was_lost(reason: str) -> bool:
     return any(marker in text for marker in _SESSION_LOSS_MARKERS)
 
 
+#: Shown when the saved layouts file could not be read and the window fell
+#: back to the default arrangement. The recovery notes are the store's own
+#: ``problems`` list: the operator is told what happened, never silently reset.
+def layout_recovery_text(problems: list[str]) -> str:
+    """One status line describing a layouts-file fallback and its causes."""
+    if not problems:
+        return "Layouts file unavailable; using the default window layout."
+    return (
+        "Layouts file unavailable; using the default window layout ("
+        + "; ".join(problems)
+        + ")."
+    )
+
+
+#: Shown when a saved layout is applied: the arrangement is restored, no
+#: session is touched. Panels the layout does not name keep their current
+#: state, which the line says out loud.
+def layout_applied_text(name: str, restored_panels: int, unknown_panels: list[str]) -> str:
+    """One status line describing the application of a named layout."""
+    text = f"Layout '{name}' applied: {restored_panels} panel(s) restored. No session was touched."
+    if unknown_panels:
+        text += (
+            " The layout names panel(s) this build does not have ("
+            + ", ".join(unknown_panels)
+            + "); they were skipped."
+        )
+    return text
+
+
 def download_status_text(snapshot: AddressSpace) -> str:
     """One-line outcome of a download, shown by the Export page.
 

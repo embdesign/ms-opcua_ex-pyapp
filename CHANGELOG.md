@@ -79,3 +79,33 @@ the installed distribution metadata (`pyproject.toml` is the only place to bump 
   independence, close-last-reopens-one, in-flight browse cancellation, unified
   monitor registration, keyboard navigation and the Inspector hand-off; the
   layout suite gained the description-switch and target-marker rules.
+
+### Added — Phase 3, Increment 2 (named layouts + dock registry)
+- `layouts.py` (pure: no Qt, no asyncua): the versioned named-layouts document
+  (`format`/`version`, atomic writes, unknown keys filtered). A corrupt file
+  yields the default document plus an explicit `problems` note; a document
+  written by a newer build is refused; an unusable or oversized state blob is
+  dropped and named, never half-applied. The saved set is bounded
+  (`MAX_NAMED_LAYOUTS`) and an eviction is reported, never silent. Layouts are
+  machine-local (`layouts.json` next to `settings.json`) and never part of a
+  project file.
+- `gui/dock_registry.py`: `DockSpec`/`DockRegistry` — the only place that calls
+  `saveState`/`restoreState`/`saveGeometry`/`restoreGeometry`. Panels register
+  by stable id (Inspector, Log); a capture is one layout record, applying a
+  layout reports the panels the window does not have instead of faking them,
+  and stale panel entries are pruned on startup.
+- The View menu gained a **Layouts** submenu: apply, **Save current layout…**
+  and **Remove**, plus **Reset to default layout**. The factory arrangement is
+  seeded once as the `Default` layout, so Reset is a real layout, not a special
+  case. The active layout name persists in `AppSettings.active_layout`.
+- Recovery is honest: a corrupt or newer layouts file falls back to the
+  default arrangement and the status bar says so via
+  `operator_text.layout_recovery_text`; applying a layout reports what it
+  restored and which panels it skipped via `operator_text.layout_applied_text`.
+- Tests: `tests/unit/test_layouts.py` (round-trip, version refusal, entry
+  repair, bounds, pruning, secret check) and
+  `tests/integration/test_gui_layouts.py` (registry capture/apply, a saved
+  layout surviving a second window, corrupt/newer-file recovery, stale-panel
+  pruning, and the honesty contract: applying a layout or hiding a panel never
+  touches a connected session). `layouts` joined the pure-module boundary list
+  and the mypy gate.

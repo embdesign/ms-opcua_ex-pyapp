@@ -89,3 +89,14 @@ DEFAULT_FILE_TRANSFER_BYTES = 1_048_576
 MAX_FILE_TRANSFER_BYTES = 4_194_304
 #: Bytes read back after an upload as evidence; the file itself is not re-read.
 MAX_FILE_READ_BACK_BYTES = 4_096
+
+#: Named window layouts (View > Layouts). The saved set is bounded so the menu
+#: stays usable and the document stays small; the oldest entry is evicted when
+#: the limit is reached, and the eviction is reported, never silent.
+MAX_NAMED_LAYOUTS = 12
+#: A layout name is a menu label, not a document; it is trimmed and bounded.
+MAX_LAYOUT_NAME_LENGTH = 60
+#: Upper bound on one opaque Qt state/geometry blob (base64 chars) accepted from
+#: a layouts file. A real window state is a few thousand characters; anything
+#: far beyond that is corrupt or hostile and is dropped with a problem note.
+MAX_LAYOUT_STATE_CHARS = 200_000

@@ -17,13 +17,16 @@ themes, demo server), and the read-only engineering workflows are in place:
 graph-aware browsing and node inspection, bounded address-space downloads,
 JSON/CSV/NodeSet2 export and import, snapshot comparison, server diagnostics, live
 monitoring, events, condition-state reads, history reads, trends, functional checks
-and JSON/HTML reports. The first Phase 3 increment has landed: the window is a
+and JSON/HTML reports. Phase 3 is underway: the window is a
 **multi-session shell** — `gui/session_workspace.py` owns one session's eight pages
 (Connection, Server, Address space, Live monitor, Events, History, Tests, Export)
 and its own service, and the shell hosts any number of them plus the window-level
 pages **All monitors**, **Compare** and **Logs & reports** behind an 11-button
-activity bar. The Inspector dock follows the active session. The Qt-free headless
-CLIs over the same services:
+activity bar. The Inspector dock follows the active session. Panels register in a
+**dock registry** and the arrangement is saved as **named layouts** (View →
+Layouts): a versioned, machine-local document that survives a second window,
+recovers honestly from a corrupt or newer file, and never touches a session when
+applied. The Qt-free headless CLIs over the same services:
 
 ```bash
 uv sync

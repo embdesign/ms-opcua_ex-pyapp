@@ -429,6 +429,9 @@ class AppSettings:
     show_tab_descriptions: bool = False
     #: Appearance: "light", "dark" or "system" (follows the OS palette).
     theme: str = "light"
+    #: The named window layout the window last showed. Machine-local UI state:
+    #: it lives here and in layouts.json, never inside a project file.
+    active_layout: str = "Default"
     #: Endpoints that were connected to successfully, newest first (bounded).
     recent_endpoints: list[str] = field(default_factory=list)
 
@@ -485,6 +488,7 @@ class AppSettings:
             auto_reconnect=bool(data.get("auto_reconnect", True)),
             show_tab_descriptions=bool(data.get("show_tab_descriptions", False)),
             theme=str(data.get("theme", "light")) if str(data.get("theme", "light")) in ("light", "dark", "system") else "light",
+            active_layout=str(data.get("active_layout", "Default")) or "Default",
             recent_endpoints=[
                 str(item)
                 for item in data.get("recent_endpoints", [])
@@ -505,6 +509,7 @@ class AppSettings:
             "auto_reconnect": self.auto_reconnect,
             "show_tab_descriptions": self.show_tab_descriptions,
             "theme": self.theme,
+            "active_layout": self.active_layout,
             "recent_endpoints": list(self.recent_endpoints),
             "profiles": [profile.to_dict() for profile in self.profiles],
         }

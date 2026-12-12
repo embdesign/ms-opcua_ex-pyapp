@@ -22,7 +22,7 @@ patterns from it, never import it, never edit it. The DCP project is likewise un
   guards that every `cli*.py` module, entry point and doc mention stay in step.
   The version is read from the installed distribution metadata; `pyproject.toml` +
   `uv sync` is the only place to bump it.
-- Status: **Phase 3 in progress (Increment 1 landed)** — Phase 2 is complete:
+- Status: **Phase 3 in progress (Increments 1–2 landed)** — Phase 2 is complete:
   the pure domain, protocol layer, composition root, demo server and the
   read-only engineering services are implemented and tested (bounded downloads,
   JSON/CSV/NodeSet2 export/import, comparison, server diagnostics, live
@@ -85,9 +85,9 @@ uv run python scripts/generate_example_nodeset.py  # regenerate examples/demo-no
 
 - **Layering.** `models/`, `config.py`, `defaults.py`, `project.py`, `formatting.py`,
   `operator_text.py`, `errors.py`, `logging_setup.py`, `exporters/`, `compare.py`,
-  `reporting.py`, `trend.py`, `sequence_document.py` and `recording/` (storage core)
-  import neither `asyncua` nor Qt. `tests/unit/test_layer_boundaries.py` enforces this
-  in subprocesses; extend its module list when adding a pure module.
+  `reporting.py`, `trend.py`, `layouts.py`, `sequence_document.py` and `recording/`
+  (storage core) import neither `asyncua` nor Qt. `tests/unit/test_layer_boundaries.py`
+  enforces this in subprocesses; extend its module list when adding a pure module.
 - **One composition root.** `session.py` is the only place that constructs transports,
   services or the per-session object graph. The GUI and the CLIs must not rebuild that
   wiring. `tests/unit/test_layer_boundaries.py` additionally forbids any `OpcUaService(...)`
@@ -120,6 +120,16 @@ uv run python scripts/generate_example_nodeset.py  # regenerate examples/demo-no
   project or replaying a recording causes **no device activity** — no connect, no
   subscribe, no send. Hiding a panel never connects, disconnects, subscribes or stops
   recording.
+- **One layout path.** `layouts.py` (pure) owns the versioned named-layouts document
+  (`format`/`version`, corrupt → default + explicit `problems`, newer refused, bounded
+  set, stale panel entries pruned); `gui/dock_registry.py` (`DockRegistry`) is the
+  **only** place that calls `saveState`/`restoreState`/`saveGeometry`/`restoreGeometry`.
+  Panels register there by stable id (Inspector, Log); the View → Layouts menu, the
+  factory `Default` seed and `AppSettings.active_layout` all go through that pair.
+  Applying a layout is a display decision only — it never touches a session — and it
+  reports the panels it restored and the panels it skipped
+  (`operator_text.layout_applied_text`); a recovered layouts file says so
+  (`operator_text.layout_recovery_text`).
 - **Honesty rules.** A timeout is `outcome_unknown`, never "failed" or "absent". An
   acknowledgement is never proof of persistence. Partial, inaccessible or differently
   scoped data is warned about explicitly. Safety-relevant operator text lives in

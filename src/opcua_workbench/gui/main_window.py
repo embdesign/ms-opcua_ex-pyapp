@@ -37,8 +37,11 @@ from PySide6.QtWidgets import (
 
 from .. import __version__
 from ..config import AppSettings
+from ..layouts import LayoutStore, sanitize_name
+from ..operator_text import layout_applied_text, layout_recovery_text
 from ..session import open_session_context
 from .async_runner import AsyncRunner
+from .dock_registry import DockRegistry
 from .session_workspace import SESSION_PAGES, SessionWorkspace
 from .tab_notice import apply_notices
 from .tabs.compare_tab import CompareTab
@@ -83,6 +86,7 @@ class MainWindow(QMainWindow):
         service,
         settings: AppSettings,
         trust_store=None,
+        layout_store: LayoutStore | None = None,
         parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
@@ -91,6 +95,9 @@ class MainWindow(QMainWindow):
         # New sessions reuse the same trust store, so a certificate approved in one
         # session is trusted in all of them.
         self._trust_store = trust_store if trust_store is not None else service.trust_store
+        # Named window layouts are machine-local UI state: they live in the
+        # config directory next to settings.json and never inside a project file.
+        self.layout_store = layout_store if layout_store is not None else LayoutStore()
         self._session_counter = 0
         self._shut_down = False
 
@@ -113,11 +120,15 @@ class MainWindow(QMainWindow):
         self.workspaces: list[SessionWorkspace] = []
 
         self._build_ui()
+        self.dock_registry = DockRegistry(self)
+        self.dock_registry.register("inspector", "Inspector", self.inspector_dock)
+        self.dock_registry.register("log", "Log", self.log_dock)
         self._build_menus()
         self._wire_window()
 
         self.add_session(service)
         self._apply_show_descriptions()
+        self._prepare_layouts()
         _logger.info("OPC UA Workbench %s started", __version__)
 
     # -- construction ------------------------------------------------------
@@ -241,6 +252,8 @@ class MainWindow(QMainWindow):
         log_action.setText("Log")
         view_menu.addAction(log_action)
         view_menu.addSeparator()
+        self._build_layout_menu(view_menu)
+        view_menu.addSeparator()
         theme_menu = view_menu.addMenu("Appearance")
         for mode in THEME_MODES:
             action = QAction(mode.capitalize(), self)
@@ -254,6 +267,115 @@ class MainWindow(QMainWindow):
         about_action = QAction("&About", self)
         about_action.triggered.connect(self._show_about)
         help_menu.addAction(about_action)
+
+    def _build_layout_menu(self, view_menu) -> None:
+        """The named-layout menu: apply, save, remove and reset the arrangement.
+
+        Layouts are the window's arrangement only. Applying one moves panels and
+        the window; it never connects, disconnects or subscribes anything.
+        """
+        layout_menu = view_menu.addMenu("Layouts")
+        self._layout_menu = layout_menu
+        layout_menu.aboutToShow.connect(self._rebuild_layout_menu)
+        self.save_layout_action = QAction("Save current layout\u2026", self)
+        self.save_layout_action.triggered.connect(lambda _checked=False: self._save_layout_as())
+        layout_menu.addAction(self.save_layout_action)
+        reset_action = QAction("Reset to default layout", self)
+        reset_action.triggered.connect(lambda _checked=False: self._apply_layout("Default"))
+        layout_menu.addAction(reset_action)
+
+    def _rebuild_layout_menu(self) -> None:
+        """Rebuild the apply/remove entries each time the menu opens."""
+        menu = self._layout_menu
+        # Drop everything after the two fixed actions (Save, Reset) added at build.
+        for action in list(menu.actions())[2:]:
+            menu.removeAction(action)
+        names = self.layout_store.names()
+        if not names:
+            return
+        menu.addSeparator()
+        for name in names:
+            action = QAction(name, self)
+            action.setCheckable(True)
+            action.setChecked(self._settings.active_layout == name)
+            action.triggered.connect(lambda _checked=False, n=name: self._apply_layout(n))
+            menu.addAction(action)
+        menu.addSeparator()
+        for name in names:
+            remove = QAction(f"Remove '{name}'", self)
+            remove.triggered.connect(lambda _checked=False, n=name: self._remove_layout(n))
+            menu.addAction(remove)
+
+    # -- named layouts -----------------------------------------------------
+    def _prepare_layouts(self) -> None:
+        """Load the layout set, seed the factory Default, and apply the active one.
+
+        A corrupt or newer layouts file is reported through the status bar via
+        ``layout_recovery_text`` — the operator is told the window fell back,
+        never silently reset.
+        """
+        document = self.layout_store.load()
+        if document.problems:
+            _logger.warning("%s", layout_recovery_text(document.problems))
+        if self.layout_store.get("Default") is None:
+            # Capture the factory arrangement once so "Reset" has something to
+            # return to and the Default entry is a real layout, not a special case.
+            self.layout_store.put(self.dock_registry.capture("Default"))
+            self.layout_store.save()
+        # Drop panel entries this build no longer has, so applying a layout can
+        # never resurrect a panel that no longer exists.
+        dropped = self.layout_store.prune(self.dock_registry.panel_ids())
+        if dropped:
+            _logger.info("Dropped stale layout panel entries: %s", ", ".join(dropped))
+        active = self._settings.active_layout
+        if self.layout_store.get(active) is None:
+            active = "Default"
+        self._apply_layout(active, startup=True)
+
+    def _apply_layout(self, name: str, startup: bool = False) -> None:
+        layout = self.layout_store.get(name)
+        if layout is None:
+            self._on_message(f"No saved layout named '{name}'.", 4000)
+            return
+        restored, unknown = self.dock_registry.apply(layout)
+        self._settings.active_layout = name
+        self._settings.save()
+        self._on_message(layout_applied_text(name, restored, unknown), 5000)
+        if not startup:
+            _logger.info("Applied layout '%s' (%d panel(s), %d unknown).", name, restored, len(unknown))
+
+    def _save_layout_as(self) -> None:
+        from PySide6.QtWidgets import QInputDialog
+
+        name, accepted = QInputDialog.getText(
+            self, "Save layout", "Name for this window layout:", text="My layout"
+        )
+        if not accepted:
+            return
+        name = sanitize_name(name)
+        if not name:
+            self._on_message("A layout needs a name.", 4000)
+            return
+        evicted = self.layout_store.put(self.dock_registry.capture(name))
+        self.layout_store.save()
+        self._settings.active_layout = name
+        self._settings.save()
+        message = f"Layout '{name}' saved."
+        if evicted:
+            message = f"{message} {evicted}"
+        self._on_message(message, 5000)
+        _logger.info("Saved layout '%s'", name)
+
+    def _remove_layout(self, name: str) -> None:
+        if name == "Default":
+            self._on_message("The default layout cannot be removed.", 4000)
+            return
+        if self.layout_store.remove(name):
+            self.layout_store.save()
+            if self._settings.active_layout == name:
+                self._settings.active_layout = "Default"
+                self._settings.save()
+            self._on_message(f"Layout '{name}' removed.", 4000)
 
     def _wire_window(self) -> None:
         self.compare_page.message.connect(self._on_compare_message)

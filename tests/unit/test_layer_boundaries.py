@@ -38,6 +38,7 @@ _PURE_MODULES = (
     "opcua_workbench.compare",
     "opcua_workbench.reporting",
     "opcua_workbench.trend",
+    "opcua_workbench.layouts",
 )
 
 _PROBE = """

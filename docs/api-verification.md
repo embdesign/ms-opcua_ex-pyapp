@@ -90,6 +90,16 @@ Environment: `Python 3.11.2 · asyncua 2.1.0 · PySide6 6.11.3 · uv`.
 | `Subscription.unsubscribe(handles)` / `Subscription.delete()` | Both coroutines. `delete()` alone can leave items behind, so stop unsubscribes the accepted handles first and deletes the subscription afterwards. |
 | `Subscription` lifetime | One subscription per session is enough for every node: a second `subscribe_data_change` call on a live subscription adds items instead of creating a second subscription. |
 
+## Live events
+
+| API | Verified behaviour |
+|---|---|
+| `Subscription.subscribe_events(sourcenode, evtypes=BaseEventType, evfilter=None, queuesize=0)` | Coroutine returning **one** integer handle. With no filter it builds one from the event type; for `BaseEventType` it also drops the WhereClause. |
+| Event object | The handler receives an `asyncua.common.events.Event` whose **attributes are named after the selected browse paths** — `EventType`, `SourceNode`, `SourceName`, `Time`, `ReceiveTime`, `Severity`, `Message`, `EventId` — and a nested field keeps its path, e.g. `AckedState/Id`. `vars(event)` also holds `server_handle`/`select_clauses`/`event_fields`/`data_types`/`emitting_node`, which are not fields. |
+| Default filter breadth | The auto-built filter also selects the condition fields (`ConditionClassId`, `ConditionSubClassId`, …) even for a plain `BaseEventType` subscription; the client must therefore report them as *not stated*, not as empty strings. |
+| Non-notifier node | Subscribing to a node without the `SubscribeToEvents` bit is **refused by the server** and asyncua raises `UaStatusCodeError` (`BadServiceUnsupported` against the demo server); the item is not silently accepted. |
+| Server side | `Server.get_event_generator(etype=None, emitting_node=ObjectIds.Server)` is a coroutine that sets `SubscribeToEvents` on the emitting node; `generator.event.Severity = …` then `await generator.trigger(message=…)` sends one event. Without that generator the demo Server object has no notifier bit. |
+
 ## Demo server (tests only)
 
 | API | Verified behaviour |

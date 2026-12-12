@@ -82,10 +82,21 @@ def test_only_monitor_session_creates_subscriptions() -> None:
     pattern = re.compile(r"create_subscription\s*\(")
     offenders = []
     for path in sorted((SRC / "opcua").glob("*.py")):
-        if path.name == "monitor_session.py":
+        if path.name in {"monitor_session.py", "event_session.py"}:
             continue
         if pattern.search(path.read_text(encoding="utf-8")):
             offenders.append(path.name)
+    assert offenders == []
+
+
+def test_only_event_session_subscribes_to_events() -> None:
+    pattern = re.compile(r"subscribe_events\s*\(")
+    offenders = []
+    for path in sorted(SRC.rglob("*.py")):
+        if path.name == "event_session.py":
+            continue
+        if pattern.search(path.read_text(encoding="utf-8")):
+            offenders.append(str(path.relative_to(SRC)))
     assert offenders == []
 
 

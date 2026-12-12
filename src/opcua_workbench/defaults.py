@@ -72,6 +72,15 @@ DEFAULT_MONITOR_KEEP_ROWS = 2_000
 MIN_MONITOR_KEEP_ROWS = 100
 MAX_MONITOR_KEEP_ROWS = 50_000
 
+#: Live events (Phase 2). One user-started event subscription; the queue is the
+#: server-side FIFO depth and the kept rows bound the client table.
+DEFAULT_EVENT_QUEUE_SIZE = 20
+MIN_EVENT_QUEUE_SIZE = 1
+MAX_EVENT_QUEUE_SIZE = 1_000
+DEFAULT_EVENT_KEEP_ROWS = 2_000
+MIN_EVENT_KEEP_ROWS = 100
+MAX_EVENT_KEEP_ROWS = 50_000
+
 #: Named layouts: a name is a short label, not a path.
 MAX_LAYOUT_NAME_LENGTH = 60
 DEFAULT_LAYOUT_NAME = "default"

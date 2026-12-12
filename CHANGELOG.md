@@ -7,6 +7,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Phase 2 (fifth increment): a user-started live event subscription (`models/event.py`,
+  `opcua/event_session.py`) — one per session with a clamped publishing interval, queue depth and
+  kept rows; a notification keeps every field the server filled in and reports an empty field as
+  *not stated*. The demo server emits one severity-cycled event per second when updates are on.
+- **Events…** on the Sessions page opens the **Live events** editor (notifier node, options,
+  Start/Stop/Clear, bounded table, complete field list of the selected event). Notifications
+  stream through a persistent runner listener.
 - Phase 2 (fourth increment): a user-started live monitor (`models/monitor.py`,
   `opcua/monitor_session.py`) — one data-change subscription per session with clamped publishing/
   sampling intervals, queue size and kept rows, refused nodes kept with their StatusCode, and
@@ -49,8 +56,8 @@ All notable changes to this project are documented here. The format follows
 - Demo server with `opcua-wb-demo-server`, plus `--version` and `--self-check` flags on the GUI.
 - CI workflow (ruff, mypy, validator, unit matrix 3.11–3.13, offscreen Linux suite, Windows unit)
   and the Qt runtime composite action.
-- 142 unit and integration tests (109 unit, 33 integration), including the end-to-end GUI slices,
-  the live-monitor streaming case and the Qt stability guard.
+- 154 unit and integration tests (116 unit, 38 integration), including the end-to-end GUI slices,
+  the streaming monitor and event cases and the Qt stability guard.
 ### Security
 
 - Passwords and private-key passwords are memory-only, redacted in logs, and refused by every

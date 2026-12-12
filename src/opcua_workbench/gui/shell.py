@@ -35,6 +35,7 @@ from .inspector import InspectorPanel
 from .log_dock import LogDock
 from .pages.address_space_page import AddressSpacePage
 from .pages.compare_page import ComparePage
+from .pages.events_page import EventsPage
 from .pages.export_page import ExportPage
 from .pages.monitor_page import MonitorPage
 from .pages.not_built_page import NotBuiltPage
@@ -73,6 +74,7 @@ class WorkbenchWindow(QMainWindow):
         self._export_page: ExportPage | None = None
         self._server_page: ServerStatusPage | None = None
         self._monitor_page: MonitorPage | None = None
+        self._events_page: EventsPage | None = None
         self._shut_down = False
 
         self.setWindowTitle(f"OPC UA Workbench {__version__}")
@@ -199,6 +201,7 @@ class WorkbenchWindow(QMainWindow):
             sessions.status_changed.connect(self._set_status)
             sessions.session_ready.connect(self._on_session_ready)
             sessions.server_status_requested.connect(self._on_server_status_requested)
+            sessions.events_requested.connect(self._on_events_requested)
             page = sessions
         elif spec.id == "address_space":
             address_space = AddressSpacePage(self._runner, self._manager, self)
@@ -272,6 +275,18 @@ class WorkbenchWindow(QMainWindow):
         self._monitor_page.set_context(self._manager.active)
         self._monitor_page.add_node(node_id)
         self._set_status(f"Live monitor opened for {node_id}. Press Start to subscribe.")
+
+    @property
+    def events_page(self) -> EventsPage | None:
+        return self._events_page
+
+    def _on_events_requested(self) -> None:
+        if self._events_page is None:
+            self._events_page = EventsPage(self._runner, self._manager, self)
+            self._events_page.status_changed.connect(self._set_status)
+        self.editor_grid.open_editor("tool:events", "Live events", self._events_page)
+        self._events_page.set_context(self._manager.active)
+        self._set_status("Live events opened. Choose a notifier node and press Start.")
 
     def _on_export_requested(self, node_id: str) -> None:
         if self._export_page is None:
@@ -378,6 +393,8 @@ class WorkbenchWindow(QMainWindow):
             self._server_page.shutdown()
         if self._monitor_page is not None:
             self._monitor_page.shutdown()
+        if self._events_page is not None:
+            self._events_page.shutdown()
         for page in self._pages.values():
             close = getattr(page, "shutdown", None)
             if callable(close):

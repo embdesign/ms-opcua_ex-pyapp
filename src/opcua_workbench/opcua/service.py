@@ -20,6 +20,7 @@ from ..models import (
     ChildEntry,
     ConnectionInfo,
     DiscoveryResult,
+    EventConfig,
     MonitorConfig,
     MonitoredItem,
     NamespaceEntry,
@@ -31,6 +32,7 @@ from ..models import (
 from . import diagnostics, node_reader, traversal
 from .client_factory import discover as discover_impl
 from .client_factory import fingerprint_of, normalise_url, open_session, safe_disconnect, select_endpoint
+from .event_session import EventCallback, LiveEvents
 from .monitor_session import LiveMonitor, SampleCallback
 
 _logger = logging.getLogger(__name__)
@@ -53,6 +55,7 @@ class WorkbenchService:
         self._namespace_index: dict[int, str] = {}
         self._discovery: DiscoveryResult | None = None
         self._monitor: LiveMonitor | None = None
+        self._events: LiveEvents | None = None
         self._state = SessionState.CLOSED
 
     # -- facts ------------------------------------------------------------
@@ -153,6 +156,7 @@ class WorkbenchService:
 
     async def disconnect(self) -> None:
         await self.stop_monitor()
+        await self.stop_events()
         client = self._client
         self._client = None
         self._connection = None
@@ -242,6 +246,29 @@ class WorkbenchService:
         self._monitor = None
         if monitor is not None:
             await monitor.stop()
+
+    # -- events -----------------------------------------------------------
+    @property
+    def events_active(self) -> bool:
+        return self._events is not None and self._events.is_active
+
+    async def start_events(
+        self, source_node_id: str, config: EventConfig, emit: EventCallback
+    ) -> str:
+        """Start the one event subscription of this session; refuses a second one."""
+        if self.events_active:
+            raise ConnectionFailedError("An event subscription is already running; stop it first.")
+        client = self._require_client()
+        events = LiveEvents(emit)
+        watched = await events.start(client, source_node_id, config)
+        self._events = events
+        return watched
+
+    async def stop_events(self) -> None:
+        events = self._events
+        self._events = None
+        if events is not None:
+            await events.stop()
 
 
 __all__ = ["WorkbenchService"]

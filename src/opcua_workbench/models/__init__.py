@@ -19,6 +19,7 @@ from .comparison import (
     Difference,
 )
 from .discovery import DiscoveryResult, EndpointInfo, ServerApplication
+from .event import STANDARD_EVENT_FIELDS, EventConfig, EventRecord
 from .graph import BrowseOptions, ChildEntry, NodeAttribute, NodeDetails, clean_node_id
 from .layout import LayoutDocument
 from .monitor import MonitorConfig, MonitoredItem, MonitorSample
@@ -42,6 +43,8 @@ __all__ = [
     "EXTRA_IN_CANDIDATE",
     "Edge",
     "EndpointInfo",
+    "EventConfig",
+    "EventRecord",
     "KIND_LABELS",
     "LayoutDocument",
     "MISSING_IN_CANDIDATE",
@@ -57,6 +60,7 @@ __all__ = [
     "ServerApplication",
     "ServerStatusSnapshot",
     "SessionState",
+    "STANDARD_EVENT_FIELDS",
     "TraversalConfig",
     "clean_node_id",
     "isoformat",

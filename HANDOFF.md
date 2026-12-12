@@ -11,11 +11,12 @@ editor grid and the Inspector/Log docks, and every gate is green.
 
 ## Current status (2026-12-12)
 
-Phase 0 and Phase 1 are complete, and four Phase 2 increments (bounded download + JSON/CSV export;
+Phase 0 and Phase 1 are complete, and five Phase 2 increments (bounded download + JSON/CSV export;
   offline snapshot comparison with a JSON report; ServerStatus diagnostics with a status snapshot;
-  a user-started live monitor) are implemented. Everything is uncommitted on branch `devel_ds`.
+  a user-started live monitor; a user-started live event subscription) are implemented. The
+  diagnostics and monitoring work is committed as `57c66ef`; the events increment is uncommitted.
 
-- 142 tests pass (109 unit, 33 integration) in ~66 s; ruff and mypy are clean; the customization
+- 154 tests pass (116 unit, 38 integration) in ~86 s; ruff and mypy are clean; the customization
   validator exits 0.
 - `uv run opcua-workbench --version` prints `0.1.0`.
 - `QT_QPA_PLATFORM=offscreen uv run opcua-workbench --self-check` starts and exits cleanly.
@@ -44,9 +45,9 @@ Phase 0 and Phase 1 are complete, and four Phase 2 increments (bounded download 
 | Command | Result |
 |---|---|
 | `uv run ruff check src tests scripts` | All checks passed |
-| `uv run mypy` | Success, 17 source files |
-| `uv run pytest tests/unit -q` | 109 passed |
-| `QT_QPA_PLATFORM=offscreen uv run pytest -q` | 142 passed |
+| `uv run mypy` | Success, 18 source files |
+| `uv run pytest tests/unit -q` | 116 passed |
+| `QT_QPA_PLATFORM=offscreen uv run pytest -q` | 154 passed |
 | `python3 scripts/validate_customizations.py` | customizations ok |
 | `uv run opcua-workbench --version` | `0.1.0` |
 | `QT_QPA_PLATFORM=offscreen uv run opcua-workbench --self-check` | exit 0 |
@@ -67,8 +68,8 @@ Phase 0 and Phase 1 are complete, and four Phase 2 increments (bounded download 
 
 ## Next actions
 
-1. Phase 2 continued: events, condition state, history, trends and reports — following the module
-   map in `PLAN.md`.
+1. Phase 2 continued: condition state, history, trends and reports — following the module map in
+   `PLAN.md`.
 2. A live comparison side (download inside the Compare page) so export-then-load is not mandatory.
 3. Add the certificate-approval flow before claiming any secure workflow.
 4. Keep the layering tests growing with every new pure module.
@@ -86,6 +87,9 @@ Phase 0 and Phase 1 are complete, and four Phase 2 increments (bounded download 
 - The live monitor is one data-change subscription per session with no recording: its samples are
   only rows in the table, so they are gone when the editor is cleared or the monitor stops. The
   status-change notifications are logged, not shown as rows, and nothing subscribes to events.
+- The live event subscription shows notifications only: there is no stored-event history read, no
+  ConditionRefresh and no condition state yet, and event rows are not recorded. The demo server is
+  the only event emitter exercised, so a server that never emits shows an empty table by design.
 - The GUI cancel path (runner.cancel → `cancelled` signal → "partial snapshot discarded") is wired
   but only the cooperative `should_stop` path is covered by a test; the async bridge's own cancel
   path is tested separately in `tests/integration/test_async_runner.py`.

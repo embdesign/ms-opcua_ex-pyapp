@@ -58,6 +58,8 @@ class DemoModel:
     samples: Any
     device_config: Any
     update_task: asyncio.Task[Any] | None = None
+    event_generator: Any = None
+    event_task: asyncio.Task[Any] | None = None
 
 
 def find_free_port(host: str = "127.0.0.1") -> int:
@@ -131,6 +133,21 @@ async def _update_values(model: DemoModel, interval: float = 1.0) -> None:
             _logger.debug("Demo value update failed: %s", exc)
 
 
+async def _emit_events(model: DemoModel, generator: Any, interval: float = 1.0) -> None:
+    """A slow, deterministic event stream so an event test sees notifications."""
+    step = 0
+    while True:
+        await asyncio.sleep(interval)
+        step += 1
+        try:
+            generator.event.Severity = 100 + (step % 3) * 100
+            await generator.trigger(message=f"Demo event {step}")
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:  # pragma: no cover - a stopped server must not kill the task
+            _logger.debug("Demo event emission failed: %s", exc)
+
+
 async def start_demo_server(
     *,
     host: str = "127.0.0.1",
@@ -150,17 +167,24 @@ async def start_demo_server(
     )
     await model.server.start()
     if update_values:
+        # The event generator sets SubscribeToEvents on the Server object, which a
+        # client needs before its event MonitoredItem can be accepted.
+        model.event_generator = await model.server.get_event_generator()
         model.update_task = asyncio.create_task(_update_values(model))
+        model.event_task = asyncio.create_task(_emit_events(model, model.event_generator))
     _logger.info("Demo server listening on %s", endpoint)
     return model
 
 
 async def stop_demo_server(model: DemoModel) -> None:
-    task = model.update_task
-    if task is not None:
+    for task in (model.update_task, model.event_task):
+        if task is None:
+            continue
         task.cancel()
         with contextlib.suppress(asyncio.CancelledError, Exception):
             await task
+    model.update_task = None
+    model.event_task = None
     await model.server.stop()
 
 

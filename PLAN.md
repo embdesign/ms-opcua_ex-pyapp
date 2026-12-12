@@ -92,6 +92,23 @@ Product contract and phases: `PROMPT.md`. Working rules: `AGENTS.md`. Verified l
 - Tests: 109 unit + 33 integration (142 total), including the live sample, the refused-node, the
   second-monitor refusal, the disconnect-stops-subscription case and the end-to-end GUI monitor.
 
+**Phase 2 — fifth increment (2026-12-13)**
+
+- `models/event.py` + `opcua/event_session.py`: one user-started event subscription per session.
+  `EventConfig` clamps the publishing interval, the server-side queue depth and the kept rows; a
+  notification becomes an `EventRecord` that keeps every field the server filled in (standard
+  fields plus nested paths such as `AckedState/Id`), and a field the server left empty is reported
+  as *not stated*. Nothing polls, nothing is retried, and `unsubscribe` + `delete` always run.
+- The demo server emits one severity-cycled event per second when updates are enabled
+  (`Server.get_event_generator()` + `trigger(message=…)`), so the behaviour is observable without
+  customer hardware.
+- GUI: **Events…** on the Sessions page opens the **Live events** editor (notifier node, options,
+  Start/Stop/Clear, a bounded table and the selected event's complete field list). Notifications
+  stream through a persistent runner listener, so they keep arriving after the start task ends.
+- Tests: 116 unit + 38 integration (154 total), including the event fields, the second-subscription
+  refusal, the non-notifier refusal with its StatusCode, disconnect-stops-subscription and the
+  end-to-end GUI event stream.
+
 ## 2. Module map
 
 ```
@@ -99,17 +116,17 @@ src/opcua_workbench/
   app.py                    GUI entry (lazy Qt import)
   defaults.py  errors.py  config.py  project.py  layouts.py
   logging_setup.py  operator_text.py
-  models/                   common comparison discovery graph server_status sessions layout space
-                            monitor
+  models/                   common comparison discovery event graph server_status sessions layout
+                            space monitor
   compare.py                pure snapshot comparison
-  opcua/                    client_factory diagnostics monitor_session node_reader security service
-                            traversal ua_names
+  opcua/                    client_factory diagnostics event_session monitor_session node_reader
+                            security service traversal ua_names
   exporters/                address_space address_space_loader comparison status (JSON + CSV)
   gui/                      app async_runner theme activity dock_registry editor_grid
                             shell session_manager session_context browser_model
                             inspector log_dock tab_notice table_clipboard
-  gui/pages/                sessions address_space export compare monitor server_status settings
-                            not_built
+  gui/pages/                sessions address_space export compare monitor events server_status
+                            settings not_built
   demo/                     demo_server
 ```
 
@@ -118,9 +135,9 @@ src/opcua_workbench/
 | Gate | Result |
 |---|---|
 | `uv run ruff check src tests scripts` | clean |
-| `uv run mypy` | clean (17 files) |
-| `uv run pytest tests/unit -q` | 109 passed |
-| `QT_QPA_PLATFORM=offscreen uv run pytest -q` | 142 passed |
+| `uv run mypy` | clean (18 files) |
+| `uv run pytest tests/unit -q` | 116 passed |
+| `QT_QPA_PLATFORM=offscreen uv run pytest -q` | 154 passed |
 | `python3 scripts/validate_customizations.py` | exit 0 |
 | `uv run opcua-workbench --version` | prints `0.1.0` |
 | `QT_QPA_PLATFORM=offscreen uv run opcua-workbench --self-check` | starts and exits through shutdown |

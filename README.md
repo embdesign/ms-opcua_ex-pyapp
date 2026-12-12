@@ -87,15 +87,29 @@ node the server answers with a Null value is shown as **not stated**, never as z
 4. **Stop** unsubscribes and deletes the subscription. Disconnecting does the same, and a sample is
    never a claim that the device is healthy: a refused item stays refused, and no retry happens.
 
+### Live events
+
+1. With a session connected, press **Events…** on the Sessions page. The **Live events** editor
+   opens on the Server object (`i=2253`), the notifier most servers emit from; change the node if
+   your server uses another event source.
+2. Press **Start**. One event subscription is created for the session; the status line names the
+   interval and queue depth it uses, and a node the server refuses is reported with its StatusCode.
+3. Every notification adds a row (received time, event time, severity, source, message, type).
+   Selecting a row shows **every field the server sent**, including nested ones such as
+   `AckedState/Id`; a field the server left empty reads *not stated*, never zero.
+4. **Stop** unsubscribes and deletes the subscription, and disconnecting does the same. Events
+   arrive only if the server emits them — the page never polls and never retries.
+
 ## What this build deliberately does not do
 
 - No write, method call, node management or file transfer. There is no write path in the code.
 - No secure connection yet: endpoint discovery and selection exist and a secure request is refused
   rather than downgraded, but the certificate-approval dialog arrives with the security work.
-- No events, condition state, history, trends or reports yet — those are the next Phase 2
-  increments; server status is a single read with no history. Comparison is offline: export two
-  snapshots first. The live monitor is the only subscription and it is user-started: no background
-  scanning, no polling and no retry. Recordings and Sequences state that they are not built.
+- No condition state, history, trends or reports yet — those are the next Phase 2 increments;
+  server status is a single read with no history. Comparison is offline: export two snapshots
+  first. The live monitor and the live event subscription are the only subscriptions, and both are
+  user-started: no background scanning, no polling and no retry. Recordings and Sequences state
+  that they are not built.
 
 ## Layout and settings
 

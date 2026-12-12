@@ -77,6 +77,18 @@ def test_only_the_async_runner_imports_asyncio_in_the_gui() -> None:
     assert offenders == []
 
 
+def test_only_monitor_session_creates_subscriptions() -> None:
+    """One subscription path: a page must not build its own subscription."""
+    pattern = re.compile(r"create_subscription\s*\(")
+    offenders = []
+    for path in sorted((SRC / "opcua").glob("*.py")):
+        if path.name == "monitor_session.py":
+            continue
+        if pattern.search(path.read_text(encoding="utf-8")):
+            offenders.append(path.name)
+    assert offenders == []
+
+
 def test_the_write_path_does_not_exist_before_phase_five() -> None:
     """Phase 1 must not quietly grow a write path."""
     assert not (SRC / "writes").exists()

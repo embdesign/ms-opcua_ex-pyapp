@@ -36,7 +36,9 @@ from .log_dock import LogDock
 from .pages.address_space_page import AddressSpacePage
 from .pages.compare_page import ComparePage
 from .pages.export_page import ExportPage
+from .pages.monitor_page import MonitorPage
 from .pages.not_built_page import NotBuiltPage
+from .pages.server_status_page import ServerStatusPage
 from .pages.sessions_page import SessionsPage
 from .pages.settings_page import SettingsPage
 from .session_context import SessionContext
@@ -69,6 +71,8 @@ class WorkbenchWindow(QMainWindow):
         self._pages: dict[str, object] = {}
         self._activity_actions: dict[str, QAction] = {}
         self._export_page: ExportPage | None = None
+        self._server_page: ServerStatusPage | None = None
+        self._monitor_page: MonitorPage | None = None
         self._shut_down = False
 
         self.setWindowTitle(f"OPC UA Workbench {__version__}")
@@ -194,12 +198,14 @@ class WorkbenchWindow(QMainWindow):
             sessions = SessionsPage(self._runner, self._manager, self._settings, self)
             sessions.status_changed.connect(self._set_status)
             sessions.session_ready.connect(self._on_session_ready)
+            sessions.server_status_requested.connect(self._on_server_status_requested)
             page = sessions
         elif spec.id == "address_space":
             address_space = AddressSpacePage(self._runner, self._manager, self)
             address_space.status_changed.connect(self._set_status)
             address_space.details_requested.connect(self._on_details_requested)
             address_space.export_requested.connect(self._on_export_requested)
+            address_space.monitor_requested.connect(self._on_monitor_requested)
             page = address_space
         elif spec.id == "compare":
             compare = ComparePage(self._runner, self)
@@ -239,8 +245,33 @@ class WorkbenchWindow(QMainWindow):
 
     # -- inspector --------------------------------------------------------
     @property
+    def server_status_page(self) -> ServerStatusPage | None:
+        return self._server_page
+
+    def _on_server_status_requested(self) -> None:
+        if self._server_page is None:
+            self._server_page = ServerStatusPage(self._runner, self._manager, self)
+            self._server_page.status_changed.connect(self._set_status)
+        self.editor_grid.open_editor("tool:server", "Server status", self._server_page)
+        self._server_page.set_context(self._manager.active)
+        self._server_page.refresh()
+
+    @property
     def export_page(self) -> ExportPage | None:
         return self._export_page
+
+    @property
+    def monitor_page(self) -> MonitorPage | None:
+        return self._monitor_page
+
+    def _on_monitor_requested(self, node_id: str) -> None:
+        if self._monitor_page is None:
+            self._monitor_page = MonitorPage(self._runner, self._manager, self)
+            self._monitor_page.status_changed.connect(self._set_status)
+        self.editor_grid.open_editor("tool:monitor", "Live monitor", self._monitor_page)
+        self._monitor_page.set_context(self._manager.active)
+        self._monitor_page.add_node(node_id)
+        self._set_status(f"Live monitor opened for {node_id}. Press Start to subscribe.")
 
     def _on_export_requested(self, node_id: str) -> None:
         if self._export_page is None:
@@ -343,6 +374,10 @@ class WorkbenchWindow(QMainWindow):
         self._shut_down = True
         if self._export_page is not None:
             self._export_page.shutdown()
+        if self._server_page is not None:
+            self._server_page.shutdown()
+        if self._monitor_page is not None:
+            self._monitor_page.shutdown()
         for page in self._pages.values():
             close = getattr(page, "shutdown", None)
             if callable(close):

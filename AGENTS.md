@@ -21,13 +21,14 @@ it, never import it, never edit it. The DCP project is likewise untouched. The s
   their phases; `tests/unit/test_cli_registration.py` keeps modules, entry points and docs in step.
   The version is read from installed distribution metadata, so `pyproject.toml` + `uv sync` is the
   only place to bump it.
-- Status: **Phase 2 in progress (verified 2026-12-12)** — Phase 1 is complete (connect → browse →
-  inspect → disconnect) and two Phase 2 increments have landed: a bounded address-space download
-  with honest coverage reporting and versioned JSON/CSV export, and an offline comparison of two
-  snapshots with a versioned JSON report. 100 unit and 25 integration tests pass, ruff and mypy are
-  clean and the customization validator exits 0. Diagnostics, monitoring, events, condition state,
-  history, trends and reports are next. Do not advertise a later phase as done before its gates are
-  green.
+- Status: **Phase 2 in progress (verified 2026-12-13)** — Phase 1 is complete (connect → browse →
+  inspect → disconnect) and four Phase 2 increments have landed: a bounded address-space download
+  with honest coverage reporting and versioned JSON/CSV export, an offline comparison of two
+  snapshots with a versioned JSON report, a ServerStatus/BuildInfo/OperationLimits read with a
+  versioned status snapshot, and a user-started live monitor (one data-change subscription per
+  session, bounded rows, no retry). 109 unit and 33 integration tests pass, ruff and mypy are clean
+  and the customization validator exits 0. Events, condition state, history, trends and reports are
+  next. Do not advertise a later phase as done before its gates are green.
 
 ## Commands (verified)
 
@@ -72,6 +73,12 @@ uv run opcua-wb-demo-server                   # local demo server on a free port
 - **One client factory.** Only `opcua/client_factory.py` constructs an `asyncua.Client`; one
   instance per session. Session-less lookups use a short-lived client inside that module and close
   it again.
+- **One subscription path.** `opcua/monitor_session.py` (`LiveMonitor`) is the only place that calls
+  `create_subscription`/`subscribe_data_change`; `tests/unit/test_layer_boundaries.py` enforces it.
+  A monitor is user-started, bounded and passive: it never polls, never retries, never writes, and
+  its samples arrive as plain `models.MonitorSample` objects on the asyncio thread. The page must
+  keep the runner listener alive after the start task completes (`runner.listen`, not `on_progress`)
+  and remove it on stop, error and shutdown, so a sample can never reach a dead widget.
 - **One composition root.** `opcua/service.py` (`WorkbenchService`) is the only place that wires a
   session's client, readers and caches together. GUI pages and, later, the CLIs must not rebuild
   that wiring.

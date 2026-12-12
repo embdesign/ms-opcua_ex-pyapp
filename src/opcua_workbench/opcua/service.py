@@ -20,14 +20,18 @@ from ..models import (
     ChildEntry,
     ConnectionInfo,
     DiscoveryResult,
+    MonitorConfig,
+    MonitoredItem,
     NamespaceEntry,
     NodeDetails,
+    ServerStatusSnapshot,
     SessionState,
     TraversalConfig,
 )
-from . import node_reader, traversal
+from . import diagnostics, node_reader, traversal
 from .client_factory import discover as discover_impl
 from .client_factory import fingerprint_of, normalise_url, open_session, safe_disconnect, select_endpoint
+from .monitor_session import LiveMonitor, SampleCallback
 
 _logger = logging.getLogger(__name__)
 
@@ -48,6 +52,7 @@ class WorkbenchService:
         self._namespaces: list[NamespaceEntry] = []
         self._namespace_index: dict[int, str] = {}
         self._discovery: DiscoveryResult | None = None
+        self._monitor: LiveMonitor | None = None
         self._state = SessionState.CLOSED
 
     # -- facts ------------------------------------------------------------
@@ -147,6 +152,7 @@ class WorkbenchService:
             )
 
     async def disconnect(self) -> None:
+        await self.stop_monitor()
         client = self._client
         self._client = None
         self._connection = None
@@ -199,6 +205,43 @@ class WorkbenchService:
             progress=progress,
             should_stop=should_stop,
         )
+
+    async def read_server_status(self) -> ServerStatusSnapshot:
+        """Read the standard ServerStatus/BuildInfo/OperationLimits nodes once."""
+        client = self._require_client()
+        session = getattr(client.uaclient, "session", None)
+        if session is None:
+            raise ConnectionFailedError("The session is not open on the client.")
+        return await diagnostics.read_server_status(session, endpoint_url=self.endpoint_url)
+
+    # -- monitoring -------------------------------------------------------
+    @property
+    def monitor_active(self) -> bool:
+        return self._monitor is not None and self._monitor.is_active
+
+    async def start_monitor(
+        self, node_ids: list[str], config: MonitorConfig, emit: SampleCallback
+    ) -> list[MonitoredItem]:
+        """Start the one user-started subscription; refuses a second one."""
+        if self.monitor_active:
+            raise ConnectionFailedError("A monitor is already running; stop it first.")
+        client = self._require_client()
+        monitor = LiveMonitor(emit)
+        items = await monitor.start(client, node_ids, config)
+        self._monitor = monitor
+        return items
+
+    async def monitor_add(self, node_ids: list[str], config: MonitorConfig) -> list[MonitoredItem]:
+        client = self._require_client()
+        if self._monitor is None or not self._monitor.is_active:
+            raise ConnectionFailedError("No monitor is running.")
+        return await self._monitor.add(client, node_ids, config)
+
+    async def stop_monitor(self) -> None:
+        monitor = self._monitor
+        self._monitor = None
+        if monitor is not None:
+            await monitor.stop()
 
 
 __all__ = ["WorkbenchService"]

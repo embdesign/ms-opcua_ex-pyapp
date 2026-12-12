@@ -50,6 +50,7 @@ class AddressSpacePage(QWidget):
 
     details_requested = Signal(str)
     export_requested = Signal(str)
+    monitor_requested = Signal(str)
     status_changed = Signal(str)
 
     def __init__(
@@ -97,6 +98,9 @@ class AddressSpacePage(QWidget):
         self.export_button = QPushButton("Download & export…", self)
         self.export_button.clicked.connect(self._on_export_clicked)
         target_row.addWidget(self.export_button)
+        self.monitor_button = QPushButton("Monitor…", self)
+        self.monitor_button.clicked.connect(self._on_monitor_clicked)
+        target_row.addWidget(self.monitor_button)
 
         self.model = NodeTreeModel(self)
         self.model.browse_requested.connect(self._request_browse)
@@ -201,6 +205,11 @@ class AddressSpacePage(QWidget):
     def _on_export_clicked(self) -> None:
         node_id = self.start_edit.text().strip() or "i=85"
         self.export_requested.emit(node_id)
+
+    def _on_monitor_clicked(self) -> None:
+        selected = self._context.selected_node if self._context is not None else ""
+        node_id = selected or self.start_edit.text().strip() or "i=85"
+        self.monitor_requested.emit(node_id)
 
     def _on_expanded(self, index: QModelIndex) -> None:
         """QTreeView does not reliably call fetchMore itself; ask the model once."""

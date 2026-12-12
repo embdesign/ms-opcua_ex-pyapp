@@ -43,6 +43,7 @@ class SessionsPage(QWidget):
     """Connection form and the session facts."""
 
     session_ready = Signal(object)  # SessionContext
+    server_status_requested = Signal()
     status_changed = Signal(str)
 
     def __init__(
@@ -77,11 +78,15 @@ class SessionsPage(QWidget):
         self.disconnect_button = QPushButton("Disconnect", self)
         self.disconnect_button.clicked.connect(self._on_disconnect)
         self.disconnect_button.setEnabled(False)
+        self.server_status_button = QPushButton("Server status…", self)
+        self.server_status_button.clicked.connect(self._on_server_status_clicked)
+        self.server_status_button.setEnabled(False)
 
         buttons = QHBoxLayout()
         buttons.addWidget(self.discover_button)
         buttons.addWidget(self.connect_button)
         buttons.addWidget(self.disconnect_button)
+        buttons.addWidget(self.server_status_button)
         buttons.addStretch(1)
 
         form = QFormLayout()
@@ -196,6 +201,12 @@ class SessionsPage(QWidget):
             on_error=functools.partial(self._on_error, "Disconnect"),
         )
 
+    def _on_server_status_clicked(self) -> None:
+        if not self._context.is_connected:
+            self._set_status("Connect a session before reading the server status.")
+            return
+        self.server_status_requested.emit()
+
     def _on_disconnected(self, _result: object = None) -> None:
         self._context.set_connection(None)
         self._set_busy(False)
@@ -212,6 +223,7 @@ class SessionsPage(QWidget):
     def _refresh(self) -> None:
         connected = self._context.is_connected
         self.disconnect_button.setEnabled(connected and not self._busy)
+        self.server_status_button.setEnabled(connected and not self._busy)
         self.info_label.setText(self._context.label() if connected else "")
         if not connected and not self._busy:
             self.connect_button.setEnabled(True)
@@ -221,6 +233,7 @@ class SessionsPage(QWidget):
         self.discover_button.setEnabled(not busy)
         self.connect_button.setEnabled(not busy)
         self.disconnect_button.setEnabled(not busy and self._context.is_connected)
+        self.server_status_button.setEnabled(not busy and self._context.is_connected)
 
     def _set_status(self, text: str) -> None:
         self.status_label.setText(text)

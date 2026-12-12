@@ -151,6 +151,58 @@ def _dedupe(entries: list[ChildEntry]) -> list[ChildEntry]:
     return list(seen.values())
 
 
+async def read_value_payloads(
+    session: Any,
+    node_ids: list[str],
+    *,
+    chunk_size: int = DEFAULT_READ_ATTRIBUTE_CHUNK_NODES,
+) -> dict[str, tuple[Any, str]]:
+    """Read the Value attribute of many nodes; returns ``(payload, status)`` per node.
+
+    The payload is the decoded Python value (``None`` when the server answers Good
+    with a Null variant); callers decide what a missing fact means.
+    """
+    normalised = [parse_node_id(item).to_string() for item in node_ids]
+    payloads: dict[str, tuple[Any, str]] = {}
+    for chunk in _chunks(normalised, chunk_size):
+        params = ua.ReadParameters()
+        params.MaxAge = 0
+        params.TimestampsToReturn = ua.TimestampsToReturn.Neither
+        for node_text in chunk:
+            value_id = ua.ReadValueId()
+            value_id.NodeId = ua.NodeId.from_string(node_text)
+            value_id.AttributeId = ua.AttributeIds.Value
+            params.NodesToRead.append(value_id)
+        try:
+            results = await session.read(params)
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:
+            raise BrowseError(f"Reading {len(chunk)} value(s) failed: {exc}.") from exc
+        if len(results) != len(chunk):
+            raise BrowseError(
+                f"The server returned {len(results)} value result(s) for {len(chunk)} requested; "
+                "the reply is incomplete."
+            )
+        for node_text, result in zip(chunk, results, strict=True):
+            if result.StatusCode.is_good():
+                payloads[node_text] = (_variant_value(result), "Good")
+            else:
+                payloads[node_text] = (None, status_name(result.StatusCode))
+    return payloads
+
+
+async def read_values(
+    session: Any,
+    node_ids: list[str],
+    *,
+    chunk_size: int = DEFAULT_READ_ATTRIBUTE_CHUNK_NODES,
+) -> dict[str, tuple[str, str]]:
+    """Value text and status per node, for display purposes."""
+    payloads = await read_value_payloads(session, node_ids, chunk_size=chunk_size)
+    return {node_id: (format_value(payload), status) for node_id, (payload, status) in payloads.items()}
+
+
 async def read_snapshots(
     session: Any,
     node_ids: list[str],

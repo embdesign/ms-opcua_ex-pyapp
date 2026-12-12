@@ -63,6 +63,35 @@ Product contract and phases: `PROMPT.md`. Working rules: `AGENTS.md`. Verified l
 - Tests: 100 unit + 25 integration (125 total), including namespace-index independence, the
   budget/depth/unread-value scope cases, and the end-to-end GUI comparison.
 
+**Phase 2 — third increment (2026-12-12)**
+
+- `models/server_status.py` + `opcua/diagnostics.py`: one read of ServerStatus, BuildInfo,
+  NamespaceArray/ServerArray and the seven OperationLimits values; every field carries its
+  StatusCode, and a Good-with-Null answer becomes "not stated by the server".
+- `node_reader.read_value_payloads()`: the typed-value reader behind diagnostics (the inspector and
+  the download keep using `read_snapshots`).
+- `exporters/status.py`: versioned `opcua-workbench-server-status` JSON snapshot.
+- GUI: **Server status…** on the Sessions page opens a read-only diagnostics editor (state, times,
+  service level, auditing, shutdown, build info, array counts, operation limits, unstated facts)
+  with Refresh and Export snapshot.
+- Tests: 104 unit + 28 integration (132 total), including the demo's Null-valued standard nodes.
+
+**Phase 2 — fourth increment (2026-12-13)**
+
+- `models/monitor.py` + `opcua/monitor_session.py`: one user-started data-change subscription per
+  session. `MonitorConfig` clamps the publishing interval, sampling interval, queue size and the
+  kept row count; a refused node keeps its StatusCode instead of being dropped; a notification
+  becomes a `MonitorSample` with value text, status and both timestamps. Nothing polls, nothing is
+  retried, and `unsubscribe`+`delete` always run on stop.
+- `WorkbenchService.start_monitor` / `monitor_add` / `stop_monitor`: the composition root owns the
+  subscription, refuses a second monitor, and stops it before a disconnect.
+- GUI: **Monitor…** on the Address space page opens the **Live monitor** editor (node list with
+  add/remove, an `OptionsRow` naming every non-default interval, Start/Stop/Clear, a bounded
+  table of samples, and a per-item accept/refuse line). Samples stream through a persistent runner
+  listener, so they keep arriving after the start task completes.
+- Tests: 109 unit + 33 integration (142 total), including the live sample, the refused-node, the
+  second-monitor refusal, the disconnect-stops-subscription case and the end-to-end GUI monitor.
+
 ## 2. Module map
 
 ```
@@ -70,25 +99,28 @@ src/opcua_workbench/
   app.py                    GUI entry (lazy Qt import)
   defaults.py  errors.py  config.py  project.py  layouts.py
   logging_setup.py  operator_text.py
-  models/                   common comparison discovery graph sessions layout space
+  models/                   common comparison discovery graph server_status sessions layout space
+                            monitor
   compare.py                pure snapshot comparison
-  opcua/                    client_factory node_reader security service traversal ua_names
-  exporters/                address_space address_space_loader comparison (JSON + CSV)
+  opcua/                    client_factory diagnostics monitor_session node_reader security service
+                            traversal ua_names
+  exporters/                address_space address_space_loader comparison status (JSON + CSV)
   gui/                      app async_runner theme activity dock_registry editor_grid
                             shell session_manager session_context browser_model
                             inspector log_dock tab_notice table_clipboard
-  gui/pages/                sessions address_space export compare settings not_built
+  gui/pages/                sessions address_space export compare monitor server_status settings
+                            not_built
   demo/                     demo_server
 ```
 
-## 3. Verification (2026-12-11)
+## 3. Verification (2026-12-13)
 
 | Gate | Result |
 |---|---|
 | `uv run ruff check src tests scripts` | clean |
-| `uv run mypy` | clean (13 files) |
-| `uv run pytest tests/unit -q` | 100 passed |
-| `QT_QPA_PLATFORM=offscreen uv run pytest -q` | 125 passed |
+| `uv run mypy` | clean (17 files) |
+| `uv run pytest tests/unit -q` | 109 passed |
+| `QT_QPA_PLATFORM=offscreen uv run pytest -q` | 142 passed |
 | `python3 scripts/validate_customizations.py` | exit 0 |
 | `uv run opcua-workbench --version` | prints `0.1.0` |
 | `QT_QPA_PLATFORM=offscreen uv run opcua-workbench --self-check` | starts and exits through shutdown |
@@ -103,8 +135,9 @@ src/opcua_workbench/
 - One active session in the UI (the manager holds a list; side-by-side editing is Phase 3).
 - Layout persistence covers dock geometry and the active activity; open editors and split
   proportions are in-memory only until Phase 3.
-- Comparison, diagnostics, monitoring, events, condition state, history, trends and reports are not
-  built yet (comparison is snapshot-only: export first, then load both sides).
+- Comparison, monitoring, events, condition state, history, trends and reports are not built yet
+  (comparison is snapshot-only: export first, then load both sides; server status is one read with
+  no history).
 - No bundles, no Windows verification (the code is platform-neutral but only Linux was executed).
 
 ## 5. Next phases

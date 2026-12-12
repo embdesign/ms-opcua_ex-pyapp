@@ -21,12 +21,15 @@ from .comparison import (
 from .discovery import DiscoveryResult, EndpointInfo, ServerApplication
 from .graph import BrowseOptions, ChildEntry, NodeAttribute, NodeDetails, clean_node_id
 from .layout import LayoutDocument
+from .monitor import MonitorConfig, MonitoredItem, MonitorSample
+from .server_status import BuildInfo, OperationLimit, ServerStatusSnapshot
 from .sessions import ConnectionInfo, SessionState
 from .space import AddressSpace, DownloadProgress, Edge, NodeRecord, TraversalConfig
 
 __all__ = [
     "AddressSpace",
     "BrowseOptions",
+    "BuildInfo",
     "CHANGED",
     "COMPARISON_KINDS",
     "ChildEntry",
@@ -42,12 +45,17 @@ __all__ = [
     "KIND_LABELS",
     "LayoutDocument",
     "MISSING_IN_CANDIDATE",
+    "MonitorConfig",
+    "MonitorSample",
+    "MonitoredItem",
     "NOT_COMPARABLE",
     "NamespaceEntry",
     "NodeAttribute",
     "NodeDetails",
     "NodeRecord",
+    "OperationLimit",
     "ServerApplication",
+    "ServerStatusSnapshot",
     "SessionState",
     "TraversalConfig",
     "clean_node_id",

@@ -66,6 +66,30 @@ Environment: `Python 3.11.2 · asyncua 2.1.0 · PySide6 6.11.3 · uv`.
 | `TimestampsToReturn.Both` | Needed for the Value timestamps; structural attributes simply carry no timestamps. |
 | ValueRank `0` | The demo `Samples` array reports `0`; the inspector and the export both render that as "one or more dimensions". |
 
+## Server status (Phase 2)
+
+| API | Verified behaviour |
+|---|---|
+| `i=2259` ServerStatus/State | `Int32`; `ua.ServerState(0).name` is `Running` on the demo. |
+| `i=2267` ServiceLevel | `Byte`; the demo answers `255`. |
+| `i=2994` Auditing | The demo answers **Good with a Null variant**; the snapshot records it as "not stated by the server", never as `False`. |
+| `i=2992`/`i=2993` SecondsTillShutdown/ShutdownReason | Good + Null on the demo; also "not stated". |
+| `i=2258`/`i=2257` CurrentTime/StartTime | `DateTime` values; ordering is asserted by the test. |
+| `i=2262…2266` BuildInfo | ProductUri, ManufacturerName, SoftwareVersion, BuildNumber (String), BuildDate (DateTime). |
+| `i=2255`/`i=2254` NamespaceArray/ServerArray | Arrays; the snapshot keeps counts only. |
+| `i=11704` OperationLimits and children | `MaxNodesPerRead` 11705, `MaxNodesPerWrite` 11707, `MaxNodesPerMethodCall` 11709, `MaxNodesPerBrowse` 11710, `MaxNodesPerTranslateBrowsePathsToNodeIds` 11712, `MaxNodesPerNodeManagement` 11713, `MaxMonitoredItemsPerCall` 11714. A limit the server does not state is listed with `value=None` and a non-Good status. |
+| Reading shape | Values are read once with `TimestampsToReturn.Neither`; the per-node StatusCode decides whether a field is a fact. |
+
+## Live subscriptions
+
+| API | Verified behaviour |
+|---|---|
+| `Client.create_subscription(period_ms, handler)` | **A coroutine**; the publishing interval is milliseconds as a float, and the handler is any object with `datachange_notification`/`status_change_notification`/`event_notification`. |
+| `Subscription.subscribe_data_change(nodes, queuesize=…, sampling_interval=…)` | Coroutine; returns one entry per node — an integer server handle for an accepted item, or a `ua.StatusCode` for a refused one (a single node yields a bare value, not a list). |
+| Handler payload | `datachange_notification(node, value, data)`; the DataValue (status, source and server timestamp) is `data.monitored_item.Value`, and `node.nodeid` is the monitored NodeId. |
+| `Subscription.unsubscribe(handles)` / `Subscription.delete()` | Both coroutines. `delete()` alone can leave items behind, so stop unsubscribes the accepted handles first and deletes the subscription afterwards. |
+| `Subscription` lifetime | One subscription per session is enough for every node: a second `subscribe_data_change` call on a live subscription adds items instead of creating a second subscription. |
+
 ## Demo server (tests only)
 
 | API | Verified behaviour |

@@ -36,6 +36,16 @@ async def demo_model():
 
 
 @pytest_asyncio.fixture
+async def updating_demo():
+    """A demo server that changes Temperature/Speed once per second."""
+    model = await start_demo_server(port=0, update_values=True)
+    try:
+        yield model
+    finally:
+        await stop_demo_server(model)
+
+
+@pytest_asyncio.fixture
 async def service(demo_model, tmp_path):
     """Depends on ``demo_model`` so the session closes before the server stops."""
     del demo_model

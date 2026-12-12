@@ -68,21 +68,42 @@ QT_QPA_PLATFORM=offscreen uv run opcua-workbench --self-check     # starts and e
    accordingly.
 4. **Export report…** writes the versioned comparison JSON, including the scope and warnings.
 
+### Server status
+
+With a session connected, press **Server status…** on the Sessions page. The editor reads
+ServerStatus, BuildInfo and OperationLimits once and shows each field with its status: a standard
+node the server answers with a Null value is shown as **not stated**, never as zero or false.
+**Refresh** re-reads; **Export snapshot…** writes the versioned JSON observation.
+
+### Live monitor
+
+1. With a session connected, select a node in the Address space and press **Monitor…**. The **Live
+   monitor** editor opens with that node in its list; add or remove further nodes there.
+2. Press **Start**. One data-change subscription is created for the session; the status line names
+   the interval it uses and the per-item line lists every node the server refused with its status.
+3. Samples arrive with their value, status and both timestamps. The table keeps a bounded number
+   of rows (the oldest are dropped, and the Options row names that bound when it is not the
+   default); **Clear** empties it.
+4. **Stop** unsubscribes and deletes the subscription. Disconnecting does the same, and a sample is
+   never a claim that the device is healthy: a refused item stays refused, and no retry happens.
+
 ## What this build deliberately does not do
 
 - No write, method call, node management or file transfer. There is no write path in the code.
 - No secure connection yet: endpoint discovery and selection exist and a secure request is refused
   rather than downgraded, but the certificate-approval dialog arrives with the security work.
-- No comparison of live servers (export two snapshots and compare them offline), no diagnostics,
-  monitoring, events, history, trends or reports yet — those are the next Phase 2 increments;
-  Recordings and Sequences state that they are not built.
+- No events, condition state, history, trends or reports yet — those are the next Phase 2
+  increments; server status is a single read with no history. Comparison is offline: export two
+  snapshots first. The live monitor is the only subscription and it is user-started: no background
+  scanning, no polling and no retry. Recordings and Sequences state that they are not built.
 
 ## Layout and settings
 
 Settings and named layouts are machine-local, in the per-user configuration directory
 (`~/.config/opcua-workbench` on Linux, `%APPDATA%\opcua-workbench` on Windows). A layout records
-dock geometry only. Project documents (Phase 2) record endpoints and start nodes, never credentials
-and never geometry. **Hiding a panel or loading a layout never connects, disconnects or subscribes.**
+dock geometry only. A future project document will record endpoints and start nodes, never
+credentials and never geometry. **Hiding a panel or loading a layout never connects, disconnects or
+subscribes.**
 
 ## Architecture
 

@@ -28,10 +28,14 @@ def wait_for_port(port: int, timeout: float = 60.0) -> None:
     raise TimeoutError(f"127.0.0.1:{port} did not open within {timeout:.0f} s")
 
 
-def start_demo_server_process(port: int, *args: str) -> subprocess.Popen[str]:
+def start_demo_server_process(port: int, *args: str, no_updates: bool = True) -> subprocess.Popen[str]:
     """Start the demo server as a subprocess (the runner owns its own loop)."""
+    command = [sys.executable, "-m", DEMO_MODULE, "--port", str(port)]
+    if no_updates:
+        command.append("--no-updates")
+    command.extend(args)
     process = subprocess.Popen(
-        [sys.executable, "-m", DEMO_MODULE, "--port", str(port), "--no-updates", *args],
+        command,
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         text=True,

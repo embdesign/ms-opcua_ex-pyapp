@@ -42,6 +42,7 @@ from ..defaults import (
     MIN_RECORDING_BATCH_SIZE,
     MIN_RECORDING_FLUSH_INTERVAL_MS,
     MIN_RECORDING_QUEUE_ITEMS,
+    RECORDING_CLOSE_BUSY_TIMEOUT_MS,
 )
 from ..errors import RecordingError
 from ..models.common import iso_utc, utc_now
@@ -61,6 +62,12 @@ from .schema import (
     SCHEMA_VERSION,
     WRITER_PRAGMAS,
 )
+
+#: PRAGMAs applied on top of the writer set by the **close path** only: a writer
+#: parked inside its own transaction holds the write lock, and shutdown must not
+#: wait out the full writer busy timeout for it. A close-path write that still
+#: cannot proceed names itself in ``status().problems``.
+CLOSE_PRAGMAS: tuple[tuple[str, str], ...] = (("busy_timeout", str(RECORDING_CLOSE_BUSY_TIMEOUT_MS)),)
 
 #: The sentinel that wakes the writer thread for a stop.
 _STOP = object()
@@ -500,17 +507,26 @@ class RecordingStore:
             self._pending_gaps.clear()
         return [gap for gap in gaps if gap.dropped_count > 0]
 
-    def _flush_pending_gaps(self) -> None:
-        """Persist pending gap evidence on a fresh connection (close path)."""
+    def _flush_pending_gaps(self) -> bool:
+        """Persist pending gap evidence on a fresh connection (close path).
+
+        Returns ``True`` when the evidence reached the database. A writer parked
+        inside its own transaction holds the write lock, so this connection uses
+        the short close-path busy timeout; if the write still cannot proceed the
+        gaps stay pending and the failure is named in ``status().problems`` — a
+        drop is never silently forgotten.
+        """
         gaps = self._take_pending_gaps()
         if not gaps or self._segment_id is None:
-            return
+            return True
         try:
             connection = self._connect(self._path)
-        except sqlite3.Error:  # pragma: no cover - nothing left to do
-            return
+        except sqlite3.Error as error:
+            self._note_unwritten_gaps(gaps, error)
+            return False
         try:
             _apply_pragmas(connection, WRITER_PRAGMAS)
+            _apply_pragmas(connection, CLOSE_PRAGMAS)
             connection.execute("BEGIN IMMEDIATE")
             cursor = connection.execute(
                 "INSERT INTO batch (segment_id, committed_utc, rows, counts_json) VALUES (?, ?, ?, ?)",
@@ -530,10 +546,26 @@ class RecordingStore:
                     gap.values(),
                 )
             connection.commit()
-        except sqlite3.Error:  # pragma: no cover - a failed gap write is best-effort
+        except sqlite3.Error as error:
             connection.rollback()
+            self._note_unwritten_gaps(gaps, error)
+            return False
         finally:
             connection.close()
+        return True
+
+    def _note_unwritten_gaps(self, gaps: list[GapRow], error: BaseException) -> None:
+        """Name a close-path gap write that could not proceed.
+
+        A writer parked inside its own transaction holds the write lock, so a
+        gap row physically cannot be written while it is stuck. The drop counts
+        already live in ``_dropped_by_table``; naming the failure in
+        ``_writer_error`` keeps the loss honest instead of silent.
+        """
+        if not gaps:
+            return
+        with self._counter_lock:
+            self._writer_error = f"gap evidence could not be written while the writer held the lock: {error}"
 
     def _fail(self, kind: GapKind, message: str, lost: list[RecordingRow] | None = None) -> None:
         """Record a writer failure as an explicit partial state, never a silent one.
@@ -564,10 +596,13 @@ class RecordingStore:
             dropped = sum(self._dropped_by_table.values())
         try:
             connection = self._connect(self._path)
-        except sqlite3.Error:  # pragma: no cover - nothing left to do
+        except sqlite3.Error as error:
+            with self._counter_lock:
+                self._writer_error = f"segment state could not be written: {error}"
             return
         try:
             _apply_pragmas(connection, WRITER_PRAGMAS)
+            _apply_pragmas(connection, CLOSE_PRAGMAS)
             connection.execute(
                 "UPDATE segment SET state = ?, close_reason = ?, stopped_utc = ?,"
                 " samples_written = ?, events_written = ?, dropped_total = ? WHERE id = ?",
@@ -586,8 +621,12 @@ class RecordingStore:
                 # A failed checkpoint is not fatal: the rows are already committed.
                 with contextlib.suppress(sqlite3.Error):  # pragma: no cover
                     connection.execute("PRAGMA wal_checkpoint(TRUNCATE)")
-        except sqlite3.Error:  # pragma: no cover - best effort on close
+        except sqlite3.Error as error:
             connection.rollback()
+            # The final state could not be persisted: say so instead of letting a
+            # stale ``recording`` row read as if the segment were still live.
+            with self._counter_lock:
+                self._writer_error = f"segment state could not be written: {error}"
         finally:
             connection.close()
 

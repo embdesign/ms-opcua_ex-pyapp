@@ -122,6 +122,11 @@ DEFAULT_RECORDING_FLUSH_INTERVAL_MS = 250.0
 MIN_RECORDING_FLUSH_INTERVAL_MS = 10.0
 MAX_RECORDING_FLUSH_INTERVAL_MS = 10_000.0
 
+#: How long a close-path write waits for the write lock. The close path must
+#: return promptly even when the writer thread is parked inside its own
+#: transaction, so it does not inherit the writer's 5 s busy timeout.
+RECORDING_CLOSE_BUSY_TIMEOUT_MS = 750
+
 #: Rows one recording preview/log table keeps in the GUI (the store keeps all).
 DEFAULT_RECORDING_KEEP_ROWS = 2_000
 

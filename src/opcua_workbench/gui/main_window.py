@@ -44,11 +44,12 @@ from ..layouts import LayoutStore, NamedLayout, sanitize_name
 from ..operator_text import layout_applied_text, layout_panes_text, layout_recovery_text
 from ..project import PROJECT_FILE_FILTER, PROJECT_SUFFIX, ProjectFile
 from ..session import open_session_context
-from ..shortcuts import CommandRegistry, standard_registry
+from ..shortcuts import CommandRegistry, page_jump_specs, standard_registry
 from .async_runner import AsyncRunner
 from .command_palette import CommandPalette
 from .dock_registry import DockRegistry
 from .editor_grid import EditorGridController
+from .focus import FocusMemory, first_focusable
 from .session_workspace import SESSION_PAGES, SessionWorkspace
 from .settings_dialog import SettingsDialog
 from .tab_notice import apply_notices
@@ -108,6 +109,8 @@ class MainWindow(QMainWindow):
         self.layout_store = layout_store if layout_store is not None else LayoutStore()
         self._session_counter = 0
         self._shut_down = False
+        #: Focus memory for the window-level pages (the sessions keep their own).
+        self._focus = FocusMemory()
 
         self.setWindowTitle(f"OPC UA Workbench {__version__}")
         self.setMinimumSize(900, 600)
@@ -129,7 +132,13 @@ class MainWindow(QMainWindow):
 
         #: The command registry the menus, the palette and the conflict report
         #: all consume. Each id is bound to a window handler as the menus build.
+        #: The Alt+1..9 page jumps are built from the page list here so the
+        #: conflict report and the palette see exactly the keys the bar offers.
         self.commands: CommandRegistry = standard_registry()
+        self._page_jump_ids: list[str] = []
+        for spec in page_jump_specs(self._all_page_ids()):
+            self.commands.register(spec)
+            self._page_jump_ids.append(spec.command_id)
         self._actions: dict[str, QAction] = {}
         self._command_palette: CommandPalette | None = None
         self._settings_dialog: SettingsDialog | None = None
@@ -159,15 +168,55 @@ class MainWindow(QMainWindow):
                 return (min(1280, available.width() - 80), min(800, available.height() - 80))
         return (1280, 800)
 
+    def _clamp_into_available_geometry(self) -> None:
+        """Keep the window on a screen that exists (multi-monitor honesty).
+
+        A saved layout or a restored geometry can name a position on a monitor
+        that is no longer connected. The window is then moved into the
+        available geometry of the screen that now owns its centre, clamped so
+        the title bar and the status bar stay reachable. The 900 × 600 minimum
+        is never broken: on a screen too small for it the window keeps its
+        minimum and sits at the available geometry's origin.
+        """
+        from PySide6.QtWidgets import QApplication
+
+        app = QApplication.instance()
+        if app is None:
+            return
+        screens = app.screens()
+        if not screens:
+            return
+        frame = self.frameGeometry()
+        centre = frame.center()
+        for screen in screens:
+            if screen.availableGeometry().contains(centre):
+                return  # the window already sits on a live screen
+        # No screen owns the centre: land on the primary screen, clamped inside.
+        available = screens[0].availableGeometry()
+        position = self.pos()
+        x = max(available.left(), min(position.x(), available.right() - self.width() + 1))
+        y = max(available.top(), min(position.y(), available.bottom() - self.height() + 1))
+        if self.width() > available.width() or self.height() > available.height():
+            x, y = available.left(), available.top()
+        if (x, y) != (position.x(), position.y()):
+            self.move(x, y)
+            _logger.info("Moved the window into the available geometry of the primary screen.")
+
+    def showEvent(self, event) -> None:  # noqa: N802 - Qt naming
+        super().showEvent(event)
+        self._clamp_into_available_geometry()
+
     def _build_ui(self) -> None:
         central = QWidget(self)
         root = QHBoxLayout(central)
         root.setContentsMargins(0, 0, 0, 0)
         root.setSpacing(0)
 
-        # Activity bar.
+        # Activity bar. The buttons are glyph-only, so each carries an accessible
+        # name equal to its tooltip — a screen reader must never read a glyph.
         bar = QFrame(central)
         bar.setObjectName("activityBar")
+        bar.setAccessibleName("Activity bar")
         bar.setFixedWidth(48)
         bar_layout = QVBoxLayout(bar)
         bar_layout.setContentsMargins(0, 0, 0, 0)
@@ -175,17 +224,22 @@ class MainWindow(QMainWindow):
         self._page_buttons: dict[str, QPushButton] = {}
         self._page_group = QButtonGroup(self)
         self._page_group.setExclusive(True)
-        for page_id, name in self._all_page_ids():
+        for index, (page_id, name) in enumerate(self._all_page_ids()):
             button = QPushButton(_GLYPHS.get(page_id, "?"))
             button.setObjectName("activityButton")
             button.setCheckable(True)
             button.setToolTip(name)
+            button.setAccessibleName(name)
+            button.setAccessibleDescription(
+                f"Show the {name} page." + (f" Shortcut: Alt+{index + 1}." if index < 9 else "")
+            )
             button.clicked.connect(lambda _checked=False, pid=page_id: self._show_page(pid))
             self._page_group.addButton(button)
             self._page_buttons[page_id] = button
             bar_layout.addWidget(button)
         bar_layout.addStretch(1)
         root.addWidget(bar)
+        self._activity_bar = bar
 
         # Central area: the editor grid (splitter panes of tabbed session
         # editors) plus the window-level pages. The grid owns arrangement only;
@@ -204,15 +258,20 @@ class MainWindow(QMainWindow):
 
         self.setCentralWidget(central)
 
-        # Docks.
+        # Docks. Their accessible names match the registry titles so a screen
+        # reader announces the panel, not an empty title bar.
+        self.inspector_dock.setAccessibleName("Inspector")
+        self.log_dock.setAccessibleName("Log")
         self.addDockWidget(Qt.RightDockWidgetArea, self.inspector_dock)
         self.addDockWidget(Qt.BottomDockWidgetArea, self.log_dock)
         self.inspector_dock.setMinimumWidth(320)
 
         # Status bar.
         self.status_message = QLabel("Ready.")
+        self.status_message.setAccessibleName("Status message")
         self.statusBar().addWidget(self.status_message, 1)
         self.session_label = QLabel("no session")
+        self.session_label.setAccessibleName("Active session")
         self.statusBar().addPermanentWidget(self.session_label)
 
     def _all_page_ids(self) -> tuple[tuple[str, str], ...]:
@@ -270,6 +329,7 @@ class MainWindow(QMainWindow):
             "project.save": self._on_save_project,
             "view.page.next": lambda: self.step_page(1),
             "view.page.previous": lambda: self.step_page(-1),
+            "view.focus.cycle": self._focus_next_area,
             "view.descriptions": self._on_show_descriptions_toggled,
             "editor.split": self._split_active_editor,
             "editor.orientation": self._toggle_split_orientation,
@@ -287,6 +347,45 @@ class MainWindow(QMainWindow):
         }
         for command_id, handler in bindings.items():
             self.commands.bind(command_id, handler)  # type: ignore[arg-type]
+        # One handler per page jump, closing over its page id.
+        for page_id in self._page_buttons:
+            jump_id = f"view.page.jump.{page_id}"
+            if self.commands.get(jump_id) is not None:
+                self.commands.bind(jump_id, lambda pid=page_id: self._show_page(pid))  # type: ignore[arg-type]
+
+    # -- keyboard focus cycling --------------------------------------------
+    def _focus_areas(self) -> list[QWidget]:
+        """The keyboard areas F6 walks: activity bar, editors, then the docks.
+
+        Hidden docks are skipped, so the cycle never lands on a panel the
+        operator closed. The list is rebuilt each press because docks are shown
+        and hidden at runtime.
+        """
+        areas: list[QWidget] = [self._activity_bar]
+        areas.append(self.editor_grid if self.stack.currentWidget() is self.editor_grid else self.stack)
+        for panel_id in ("inspector", "log"):
+            dock = self.dock_registry.dock(panel_id)
+            if dock is not None and not dock.isHidden():
+                areas.append(dock)
+        return areas
+
+    def _focus_next_area(self) -> None:
+        """F6: move the keyboard to the next area (bar -> editors -> docks -> bar)."""
+        areas = self._focus_areas()
+        if not areas:
+            return
+        focused = self.focusWidget()
+        position = -1
+        if focused is not None:
+            for index, area in enumerate(areas):
+                if area is focused or area.isAncestorOf(focused):
+                    position = index
+                    break
+        target = areas[(position + 1) % len(areas)]
+        landing = first_focusable(target)
+        if landing is not None:
+            landing.setFocus(Qt.FocusReason.OtherFocusReason)
+            self._on_message(f"Focus: {target.accessibleName() or target.objectName()}.", 2500)
 
     def _report_shortcut_conflicts(self) -> None:
         """Say out loud when two commands share a chord; never rebind silently."""
@@ -368,10 +467,17 @@ class MainWindow(QMainWindow):
         self.show_descriptions_action.blockSignals(False)
         self.commands.set_checked("view.descriptions", self._settings.show_tab_descriptions)
         view_menu.addSeparator()
+        #: One row per page, built from the registry so the Alt+N shortcut, the
+        #: palette entry and the conflict report all describe the same command.
+        self._page_jump_actions: dict[str, QAction] = {}
         for page_id, name in self._all_page_ids():
-            action = QAction(name, self)
-            action.triggered.connect(lambda _checked=False, pid=page_id: self._show_page(pid))
-            view_menu.addAction(action)
+            jump_id = f"view.page.jump.{page_id}"
+            if self.commands.get(jump_id) is not None:
+                self._page_jump_actions[page_id] = self._command_action(jump_id, view_menu, text=name)
+            else:  # pragma: no cover - a page beyond Alt+9 keeps a plain row
+                action = QAction(name, self)
+                action.triggered.connect(lambda _checked=False, pid=page_id: self._show_page(pid))
+                view_menu.addAction(action)
         view_menu.addSeparator()
         inspector_action = self.inspector_dock.toggleViewAction()
         inspector_action.setText("Inspector")
@@ -482,6 +588,15 @@ class MainWindow(QMainWindow):
             )
         self._settings.active_layout = name
         self._settings.save()
+        # A layout restore moves panels around; the caret returns to where the
+        # operator left it on the visible page rather than to the tab order's start.
+        if self.stack.currentWidget() is self.editor_grid:
+            self.workspace.restore_focus()
+        else:
+            current = self.current_page_id()
+            page = self._window_pages.get(current)
+            if page is not None:
+                self._focus.restore(current, page)
         self._on_message(layout_applied_text(name, restored, unknown, panes_note), 5000)
         if not startup:
             _logger.info("Applied layout '%s' (%d panel(s), %d unknown).", name, restored, len(unknown))
@@ -655,12 +770,15 @@ class MainWindow(QMainWindow):
     def _activate_workspace(self, workspace: SessionWorkspace) -> None:
         if workspace not in self.workspaces:
             return
+        if self.stack.currentWidget() in self._window_pages.values():
+            self._focus.note(self.current_page_id(), self.focusWidget())
         self.editor_grid.show_editor(workspace)
         self.stack.setCurrentWidget(self.editor_grid)
         self.inspector_dock.set_service(workspace.service)
         self.inspector_dock.panel.set_connected(workspace.chip_state == "connected", workspace.connection)
         self._refresh_status(workspace)
         self._sync_page_button(workspace.current_page_id())
+        workspace.restore_focus()
 
     # -- projects ----------------------------------------------------------
     def project_state(self) -> ProjectFile:
@@ -791,12 +909,19 @@ class MainWindow(QMainWindow):
     def _show_page(self, page_id: str) -> None:
         window_page = self._window_pages.get(page_id)
         if window_page is not None:
+            previous = self.current_page_id()
+            if previous in self._window_pages and previous != page_id:
+                self._focus.note(previous, self.focusWidget())
             self.stack.setCurrentWidget(window_page)
+            self._focus.restore(page_id, window_page)
             self._sync_page_button(page_id)
             return
         workspace = self.active_workspace or (self.workspaces[0] if self.workspaces else None)
         if workspace is None:  # pragma: no cover - defensive
             return
+        if self.stack.currentWidget() in self._window_pages.values():
+            # Leaving a window-level page: remember where its caret was.
+            self._focus.note(self.current_page_id(), self.focusWidget())
         if workspace.show_page(page_id):
             self.stack.setCurrentWidget(self.editor_grid)
             self._sync_page_button(page_id)
@@ -945,7 +1070,9 @@ class MainWindow(QMainWindow):
         if self._shut_down:
             return
         self._shut_down = True
+        self._focus.clear()
         for workspace in self.workspaces:
+            workspace.clear_focus_memory()
             workspace.shutdown()
         self.unified_monitor_page.shutdown()
         self.compare_page.shutdown()

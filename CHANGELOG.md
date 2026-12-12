@@ -263,3 +263,44 @@ the installed distribution metadata (`pyproject.toml` is the only place to bump 
   sessions, a smuggled password is refused before use and never echoed, a
   cancelled dialog changes nothing, the File-menu actions come from the
   registry, and a secure profile round-trips through the document).
+
+### Added — Phase 3, Increment 7 (keyboard navigation, focus memory, accessibility)
+- **Focus memory** (`gui/focus.py`): `FocusMemory` remembers the last focused
+  widget per page and restores it when the page is shown again — returning to
+  a page returns the caret to where the operator left it, and a first visit
+  lands on the page's declared first focusable control. A deleted widget is
+  dropped honestly (never touched), a focus-less switch keeps the previous
+  memory, and `SessionWorkspace` / `MainWindow` route every page switch,
+  editor activation and layout restore through it. Shutdown clears the memory.
+- **Keyboard navigation**: `F6` (`view.focus.cycle`) walks the keyboard
+  between the activity bar, the editor grid and the visible docks — a hidden
+  dock is skipped, never landed on, and each hop names the area it landed in
+  through the status line. `Alt+1`…`Alt+9` (`view.page.jump.<id>`, generated
+  by `shortcuts.page_jump_specs`) jump to the first nine pages; the titles
+  name the page ("Go to page 3: Live monitor"), the View menu's page rows
+  carry the same chords, and the palette finds each jump by page name. The
+  last pages stay reachable through the bar, the menu and `Ctrl+PgUp/PgDn`.
+  The shipped keymap — page jumps included — reports **no conflicts**.
+- **Accessible names**: the activity bar and every glyph-only button carry an
+  `accessibleName` equal to the page name (never the glyph), the docks read
+  `Inspector` / `Log`, the status bar's message and session labels, the
+  connection chip / status / error labels and every `ModelTable` (header-derived,
+  e.g. `Table: Policy, Mode, Tokens, URL`, mirrored on the header) are named;
+  a page status label without an explicit name is named centrally in
+  `TabRuntime._set_status`. Names describe the widget, never an invented
+  protocol fact.
+- **Multi-monitor honesty**: the window restores into the available geometry of
+  the screen matching its saved position, and when that screen is gone the
+  window is clamped back into a live screen instead of opening off-desktop
+  (`showEvent` → `_clamp_into_available_geometry`); the 900×600 minimum and
+  the initial-size clamp are unchanged.
+- Tests: `tests/integration/test_gui_navigation.py` (conflict-free shipped
+  keymap with and without a window, `Alt+1..9` stop at nine and match the
+  View-menu rows, a jump shows its page and an unknown id is refused, F6
+  cycles `grid → inspector → log → bar` and skips a hidden dock, every
+  registered command has a live handler and the palette finds its jumps) and
+  `tests/integration/test_gui_accessibility.py` (focus memory restores a
+  non-first widget across a page round-trip and falls back on a first visit,
+  every activity button/dock/chip/label/table carries a non-empty accessible
+  name, a window parked on a vanished monitor is moved back and a window on a
+  live screen is left alone).

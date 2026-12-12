@@ -16,7 +16,7 @@ is testable without a QApplication and the GUI layer maps them to
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -232,6 +232,13 @@ STANDARD_COMMANDS: tuple[CommandSpec, ...] = (
     ),
     _spec("view.page.next", "Next page", CATEGORY_VIEW, "Ctrl+PgDown"),
     _spec("view.page.previous", "Previous page", CATEGORY_VIEW, "Ctrl+PgUp"),
+    _spec(
+        "view.focus.cycle",
+        "Focus next area",
+        CATEGORY_VIEW,
+        "F6",
+        description="Move the keyboard between the activity bar, the editors and the docks.",
+    ),
     _spec("view.descriptions", "Show page descriptions", CATEGORY_VIEW, checkable=True, toggle=True),
     _spec("editor.split", "Split editor right", CATEGORY_EDITOR, "Ctrl+\\"),
     _spec("editor.orientation", "Toggle split orientation", CATEGORY_EDITOR, "Ctrl+|"),
@@ -252,3 +259,31 @@ STANDARD_COMMANDS: tuple[CommandSpec, ...] = (
 def standard_registry() -> CommandRegistry:
     """A registry holding the shipped keymap, unbound."""
     return CommandRegistry(list(STANDARD_COMMANDS))
+
+
+#: How many pages the Alt+1..9 jump covers (the number keys, not the whole bar).
+MAX_PAGE_JUMP_KEYS = 9
+
+
+def page_jump_specs(page_ids: Sequence[tuple[str, str]]) -> list[CommandSpec]:
+    """The ``Alt+1`` … ``Alt+9`` page-jump commands for one page list.
+
+    The page list lives in the GUI (activity-bar order), so the window builds
+    these and registers them into its own registry — the conflict report and the
+    palette then see the same keys the bar offers. Only the first
+    :data:`MAX_PAGE_JUMP_KEYS` pages get a number key; the rest stay reachable
+    through the bar, the View menu and ``Ctrl+PgUp/PgDn``. Each command carries
+    the page name in its title so the palette reads *Go to page 3: Address space*.
+    """
+    specs: list[CommandSpec] = []
+    for index, (page_id, name) in enumerate(page_ids[:MAX_PAGE_JUMP_KEYS]):
+        specs.append(
+            _spec(
+                f"view.page.jump.{page_id}",
+                f"Go to page {index + 1}: {name}",
+                CATEGORY_VIEW,
+                f"Alt+{index + 1}",
+                description=f"Show the {name} page.",
+            )
+        )
+    return specs

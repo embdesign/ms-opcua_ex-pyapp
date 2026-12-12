@@ -369,6 +369,7 @@ class ModelTable(QTableView):
         overflow: str = DROP_OLDEST,
         mono_columns: Iterable[int] = (),
         word_wrap: bool = False,
+        accessible_name: str | None = None,
         parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
@@ -382,6 +383,12 @@ class ModelTable(QTableView):
         self.setAlternatingRowColors(True)
         self.setWordWrap(word_wrap)
         self.selectionModel().selectionChanged.connect(self._emit_selection_changed)
+        # A screen reader must announce what the table holds, never an empty name.
+        # The headers already say it, so they are the default; a page may name
+        # the table more precisely.
+        name = accessible_name or ("Table: " + ", ".join(headers) if headers else "Table")
+        self.setAccessibleName(name)
+        self.horizontalHeader().setAccessibleName(name)
 
     def _emit_selection_changed(self, *_args: Any) -> None:
         self.itemSelectionChanged.emit()

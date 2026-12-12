@@ -44,6 +44,9 @@ class TabRuntime:
             return
         label.setText(("⚠ " if error else "") + message)
         label.setObjectName("errorLabel" if error else "hintLabel")
+        if not label.accessibleName():
+            # A screen reader must announce the page's status line, not silence.
+            label.setAccessibleName(f"{self.__class__.__name__} status")
         self._restyle(label)
 
     @staticmethod

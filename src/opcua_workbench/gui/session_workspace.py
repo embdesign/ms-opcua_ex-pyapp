@@ -28,6 +28,7 @@ from ..models import ConnectionInfo
 from ..opcua.client_service import OpcUaService
 from ..project import ProjectSession
 from .async_runner import AsyncRunner
+from .focus import FocusMemory
 from .selection_marker import refresh_markers
 from .tab_notice import apply_notices
 from .tabs.browser_tab import BrowserTab
@@ -91,6 +92,9 @@ class SessionWorkspace(QWidget):
         self._connection: ConnectionInfo | None = None
         #: Set by the shell: show every page description in full.
         self._verbose_notices = False
+        #: Remembers the focused control per page so returning to a page returns
+        #: the caret to where the operator left it (see gui/focus.py).
+        self._focus = FocusMemory()
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -170,12 +174,41 @@ class SessionWorkspace(QWidget):
             apply_notices(page, self._verbose_notices)
 
     # -- page switching ----------------------------------------------------
+    @property
+    def focus_memory(self) -> FocusMemory:
+        """The per-page focus memory (exposed for tests and the shell)."""
+        return self._focus
+
+    def _note_focus(self, page_id: str) -> None:
+        """Record the focused control of the page that is about to be hidden.
+
+        Only a control that actually lives inside the outgoing page counts; a
+        focus that already sits elsewhere (a dock, a window-level page) must not
+        overwrite the page's memory, so it is ignored and the last real focus is
+        kept.
+        """
+        page = self._pages.get(page_id)
+        focused = self.focusWidget()
+        if page is not None and focused is not None and page.isAncestorOf(focused):
+            self._focus.note(page_id, focused)
+
     def show_page(self, page_id: str) -> bool:
-        """Select the page named ``page_id``; unknown or empty ids keep the current one."""
+        """Select the page named ``page_id``; unknown or empty ids keep the current one.
+
+        The outgoing page's focused control is remembered and the incoming
+        page's is restored, so a page round-trip returns the caret to where it
+        was (or to the page's first control on a first visit).
+        """
         page = self._pages.get((page_id or "").strip())
         if page is None:
             return False
+        previous = self.current_page_id()
+        if previous == page_id:
+            self.page_changed.emit(page_id)
+            return True
+        self._note_focus(previous)
         self.stack.setCurrentWidget(page)
+        self._focus.restore(page_id, page)
         self.page_changed.emit(page_id)
         return True
 
@@ -184,6 +217,14 @@ class SessionWorkspace(QWidget):
             if page is self.stack.currentWidget():
                 return page_id
         return ""
+
+    def restore_focus(self) -> bool:
+        """Re-apply the current page's remembered focus (after a layout restore)."""
+        page_id = self.current_page_id()
+        page = self._pages.get(page_id)
+        if page is None:
+            return False
+        return self._focus.restore(page_id, page)
 
     def step_page(self, step: int) -> None:
         """Move to the next/previous page of this session, wrapping around."""
@@ -198,9 +239,14 @@ class SessionWorkspace(QWidget):
         """Make the page hosting ``widget`` visible; return whether it was found."""
         if widget is None:
             return False
-        for page in self._pages.values():
+        for page_id, page in self._pages.items():
             if page is widget or page.isAncestorOf(widget):
-                self.stack.setCurrentWidget(page)
+                previous = self.current_page_id()
+                if previous != page_id:
+                    self._note_focus(previous)
+                    self.stack.setCurrentWidget(page)
+                    self._focus.restore(page_id, page)
+                    self.page_changed.emit(page_id)
                 return True
         return False
 
@@ -321,6 +367,10 @@ class SessionWorkspace(QWidget):
     def _report(self, text: Any) -> None:
         """Prefix operator-facing summaries with the session name."""
         self.report.emit(f"[{self._title}] {text}")
+
+    def clear_focus_memory(self) -> None:
+        """Forget every remembered focus (the session is going away)."""
+        self._focus.clear()
 
     @property
     def _session_pages(self) -> tuple[Any, ...]:

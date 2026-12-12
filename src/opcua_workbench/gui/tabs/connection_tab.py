@@ -99,6 +99,7 @@ class ConnectionPage(WorkbenchPage):
         header.addStretch(1)
         self.chip = QLabel("Disconnected")
         self.chip.setObjectName("chip")
+        self.chip.setAccessibleName("Connection state")
         header.addWidget(self.chip)
         layout.addLayout(header)
 
@@ -200,6 +201,7 @@ class ConnectionPage(WorkbenchPage):
 
         self.status_label = QLabel("Idle.")
         self.status_label.setObjectName("hintLabel")
+        self.status_label.setAccessibleName("Connection status")
         self.status_label.setWordWrap(True)
         layout.addWidget(self.status_label)
 
@@ -207,6 +209,7 @@ class ConnectionPage(WorkbenchPage):
         #: status line stays a running commentary; this names what went wrong.
         self.error_label = QLabel()
         self.error_label.setObjectName("errorLabel")
+        self.error_label.setAccessibleName("Connection error")
         self.error_label.setWordWrap(True)
         self.error_label.hide()
         layout.addWidget(self.error_label)

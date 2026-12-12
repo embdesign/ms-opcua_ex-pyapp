@@ -22,7 +22,7 @@ patterns from it, never import it, never edit it. The DCP project is likewise un
   guards that every `cli*.py` module, entry point and doc mention stay in step.
   The version is read from the installed distribution metadata; `pyproject.toml` +
   `uv sync` is the only place to bump it.
-- Status: **Phase 3 in progress (Increments 1–6 landed)** — Phase 2 is complete:
+- Status: **Phase 3 in progress (Increments 1–7 landed)** — Phase 2 is complete:
   the pure domain, protocol layer, composition root, demo server and the
   read-only engineering services are implemented and tested (bounded downloads,
   JSON/CSV/NodeSet2 export/import, comparison, server diagnostics, live
@@ -187,6 +187,24 @@ uv run python scripts/generate_example_nodeset.py  # regenerate examples/demo-no
   a project causes **no device activity**: it fills widgets and returns.
   A page that contributes project state exposes one `*_state()` getter and one
   `apply_*_state()` setter — never a second copy of the fields in the window.
+- **One focus path.** `gui/focus.py` (`FocusMemory`) is the only widget-focus
+  memory: `SessionWorkspace` notes the focused widget before every page switch
+  and restores it (or the page's declared first focusable) after; the window
+  does the same for its own pages and re-applies it after a layout restore.
+  Focus memory is display-only — it never connects, subscribes or sends, a
+  deleted widget is dropped (never touched), and shutdown clears it. Keyboard
+  routes come from the command registry only: `F6` (`view.focus.cycle`) walks
+  bar → editors → visible docks (a hidden dock is skipped), `Alt+1..9`
+  (`page_jump_specs`) jump to the first nine pages, and the shipped keymap
+  must stay conflict-free — `conflicts()` is a test assertion, never a warning
+  to ignore. No widget may install a competing shortcut, and the single
+  Ctrl+C copy binding stays `WidgetWithChildrenShortcut`.
+- **Accessible names are part of the widget.** Every glyph-only activity
+  button, dock, chip, status/error label and `ModelTable` carries a
+  non-empty `accessibleName` that describes the widget (a bar button's name
+  equals its tooltip; a table's name is derived from its headers). Names
+  never carry an invented protocol fact, and a page status label without an
+  explicit name is named centrally in `TabRuntime._set_status`.
 - **A dropped link is never a connected chip.** `ConnectionPage` polls
   `service.connection_state()` only while connected; with the reconnect
   supervisor enabled (the setting the *connect* used, not the current checkbox)

@@ -45,7 +45,15 @@ when it does not, never a connected chip — and an inline error label that
 names a refused connect. The File menu saves and loads **projects**
 (Ctrl+S / Ctrl+O): every session's connection profile and editor state in one
 versioned, secret-free document; loading replaces the sessions, restores their
-editors, and connects, subscribes and sends nothing. The Qt-free headless CLIs over the same services:
+editors, and connects, subscribes and sends nothing. The keyboard is a first-class
+route through the window: **F6** walks the activity bar, the editors and the visible
+docks, **Alt+1…9** jump to the pages (the View menu and the palette carry the same
+commands, and the shipped keymap reports no conflicts), and **focus memory**
+(`gui/focus.py`) returns the caret to the widget you left when a page or layout
+comes back. Every glyph-only button, dock, chip, status label and table carries an
+**accessible name** a screen reader can read, and a window whose saved position sits
+on a monitor that is gone is clamped back into a live screen instead of opening
+off-desktop. The Qt-free headless CLIs over the same services:
 
 ```bash
 uv sync

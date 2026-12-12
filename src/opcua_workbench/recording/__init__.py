@@ -17,24 +17,42 @@ The public surface:
 * The schema constants (:data:`SCHEMA_VERSION`, :data:`DDL_STATEMENTS`,
   :data:`WRITER_PRAGMAS`, :data:`READER_PRAGMAS`) — the versioned document
   identity that readers check before trusting a file.
+* :func:`open_recording` / :class:`RecordingCatalog` — the only reader: a
+  ``mode=ro`` connection, bounded paged queries and a trend built by the one
+  series builder in ``trend.py``.
+* ``recording.export`` — streamed JSON/CSV writers with an honest coverage
+  block; ``recording.retention`` — opt-in segment deletion and pruning.
 
 The mapping from a live notification to a row lives in ``recording.tap``
-(Increment 2); offline querying in ``recording.query`` and replay in
-``recording.replay`` arrive with later increments.
+(Increment 5); replay lives in ``recording.replay`` (Increment 4).
 """
 
 from __future__ import annotations
 
+from .export import (
+    EVENT_COLUMNS,
+    EXPORT_FORMAT,
+    EXPORT_VERSION,
+    SAMPLE_COLUMNS,
+    ExportReport,
+    export_recording_csv,
+    export_recording_json,
+)
+from .query import RecordingCatalog, open_recording
 from .records import (
     AuditRow,
+    BatchInfo,
     ConnectionRow,
     EventRow,
     GapRow,
     RecordingRow,
     RecordingStatus,
     SegmentInfo,
+    StreamInfo,
     ValueSampleRow,
+    redact_row,
 )
+from .retention import PruneReport, delete_segment, prune
 from .schema import (
     DDL_STATEMENTS,
     READER_PRAGMAS,
@@ -47,19 +65,34 @@ from .store import ConnectionFactory, RecordingStore
 
 __all__ = [
     "DDL_STATEMENTS",
+    "EVENT_COLUMNS",
+    "EXPORT_FORMAT",
+    "EXPORT_VERSION",
     "READER_PRAGMAS",
     "ROW_TABLES",
+    "SAMPLE_COLUMNS",
     "SCHEMA_FIRST_VERSION",
     "SCHEMA_VERSION",
     "WRITER_PRAGMAS",
     "AuditRow",
+    "BatchInfo",
     "ConnectionFactory",
     "ConnectionRow",
     "EventRow",
+    "ExportReport",
     "GapRow",
+    "PruneReport",
+    "RecordingCatalog",
     "RecordingRow",
     "RecordingStatus",
     "RecordingStore",
     "SegmentInfo",
+    "StreamInfo",
     "ValueSampleRow",
+    "delete_segment",
+    "export_recording_csv",
+    "export_recording_json",
+    "open_recording",
+    "prune",
+    "redact_row",
 ]

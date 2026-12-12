@@ -54,6 +54,7 @@ from .records import (
     RecordingStatus,
     SegmentInfo,
     ValueSampleRow,
+    redact_row,
 )
 from .schema import (
     DDL_STATEMENTS,
@@ -203,7 +204,11 @@ class RecordingStore:
 
         Returns ``True`` when the row was accepted. A rejected row — a full
         queue or a stopped store — is counted and persisted as gap evidence.
+        Every free-text field is passed through the shared secret redactor here,
+        the one point a row must cross on its way to disk, so a registered
+        password is never persisted in a recording either.
         """
+        redact_row(row)
         if not self.is_active() or self._segment_id is None:
             self._record_drop(row, GapKind.OVERFLOW, "recording is not running")
             if self._segment_id is not None:

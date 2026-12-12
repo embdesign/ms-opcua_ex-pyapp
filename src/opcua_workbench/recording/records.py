@@ -8,12 +8,20 @@ that carries the row — the durability witness links every row to its batch.
 These records are the storage form of the notification models; the mapping from
 a ``MonitorNotification``/``EventNotification`` to a row lives in
 :mod:`opcua_workbench.recording.tap`, not here.
+
+:func:`redact_row` is the storage-side half of the credentials-are-memory-only
+rule: every free-text field of a row passes the shared
+:class:`~opcua_workbench.logging_setup.SecretRedactor` at the store's single
+``submit()`` choke point, so a registered password can never be persisted in a
+recording either.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass, field
 from typing import Any, ClassVar
+
+from ..logging_setup import REDACTOR
 
 
 @dataclass(slots=True)
@@ -36,6 +44,8 @@ class ValueSampleRow:
     batch_id: int | None = None
 
     table: ClassVar[str] = "value_sample"
+    #: Free-text fields that pass the secret redactor at ``submit()``.
+    redacted_columns: ClassVar[tuple[str, ...]] = ("value_text", "value_json")
     columns: ClassVar[tuple[str, ...]] = (
         "segment_id",
         "stream_id",
@@ -91,6 +101,13 @@ class EventRow:
     batch_id: int | None = None
 
     table: ClassVar[str] = "event_record"
+    #: Free-text fields that pass the secret redactor at ``submit()``.
+    redacted_columns: ClassVar[tuple[str, ...]] = (
+        "message",
+        "fields_json",
+        "event_type",
+        "source_name",
+    )
     columns: ClassVar[tuple[str, ...]] = (
         "segment_id",
         "sequence",
@@ -142,6 +159,8 @@ class ConnectionRow:
     batch_id: int | None = None
 
     table: ClassVar[str] = "connection_record"
+    #: Free-text fields that pass the secret redactor at ``submit()``.
+    redacted_columns: ClassVar[tuple[str, ...]] = ("detail",)
     columns: ClassVar[tuple[str, ...]] = (
         "segment_id",
         "state",
@@ -179,6 +198,8 @@ class AuditRow:
     batch_id: int | None = None
 
     table: ClassVar[str] = "audit_record"
+    #: Free-text fields that pass the secret redactor at ``submit()``.
+    redacted_columns: ClassVar[tuple[str, ...]] = ("detail", "target")
     columns: ClassVar[tuple[str, ...]] = (
         "segment_id",
         "kind",
@@ -220,6 +241,8 @@ class GapRow:
     batch_id: int | None = None
 
     table: ClassVar[str] = "gap_record"
+    #: Free-text fields that pass the secret redactor at ``submit()``.
+    redacted_columns: ClassVar[tuple[str, ...]] = ("reason",)
     columns: ClassVar[tuple[str, ...]] = (
         "segment_id",
         "stream_id",
@@ -248,6 +271,49 @@ class GapRow:
 
 #: The union of row types the writer accepts.
 RecordingRow = ValueSampleRow | EventRow | ConnectionRow | AuditRow | GapRow
+
+
+def redact_row(row: RecordingRow) -> RecordingRow:
+    """Run the shared secret redactor over the row's free-text fields.
+
+    The store calls this once at ``submit()``, the single point every row passes
+    on its way to disk. A value registered with
+    :func:`opcua_workbench.logging_setup.register_secret` (a password, a key
+    password) is therefore replaced before the row is queued, so it can never
+    appear in the database file, its ``-wal``/``-shm`` sidecars or any export —
+    the same rule the log already enforces, extended to stored rows.
+    """
+    for column in row.redacted_columns:
+        value = getattr(row, column)
+        if isinstance(value, str) and value:
+            setattr(row, column, REDACTOR.redact(value))
+    return row
+
+
+@dataclass(slots=True)
+class StreamInfo:
+    """One sampled node inside a segment, as the writer's stream bookkeeping stored it."""
+
+    id: int
+    segment_id: int
+    node_id: str
+    first_seen_utc: str | None = None
+    last_seen_utc: str | None = None
+    sample_count: int = 0
+    dropped_count: int = 0
+
+
+@dataclass(slots=True)
+class BatchInfo:
+    """One committed transaction as the durability witness stored it."""
+
+    id: int
+    segment_id: int
+    committed_utc: str
+    rows: int
+    counts_json: str = "{}"
+    first_id: int | None = None
+    last_id: int | None = None
 
 
 @dataclass(slots=True)

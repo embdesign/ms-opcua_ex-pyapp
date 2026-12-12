@@ -147,6 +147,10 @@ node the server answers with a Null value is shown as **not stated**, never as z
 
 ## Layout and settings
 
+The **Log** dock is a bounded model-backed view: it keeps the newest lines (5 000 by default) and
+its count line names how many older ones it dropped, so a silent truncation cannot happen. The filter
+narrows what is already captured — it never re-reads or re-runs anything.
+
 Settings and named layouts are machine-local, in the per-user configuration directory
 (`~/.config/opcua-workbench` on Linux, `%APPDATA%\opcua-workbench` on Windows). A layout records
 dock geometry only. A project document records endpoints, start nodes and the open page — never

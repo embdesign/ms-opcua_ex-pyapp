@@ -7,6 +7,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Phase 3 (fourth increment): the Log dock's bound is named — every evicted row is counted and the
+  count line reports `N older line(s) dropped (keep M)`, so a truncation is never silent. Copying now
+  uses the shared table-clipboard path.
 - Phase 3 (third increment): **File → Open/Save/Save-as project** (`Ctrl+O`, `Ctrl+S`) over the
   versioned, secret-free `project.py` document. A project records endpoint, start node and page; it
   carries no geometry and no credentials, and loading one fills the fields and opens the recorded
@@ -92,10 +95,10 @@ All notable changes to this project are documented here. The format follows
 - Demo server with `opcua-wb-demo-server`, plus `--version` and `--self-check` flags on the GUI.
 - CI workflow (ruff, mypy, validator, unit matrix 3.11–3.13, offscreen Linux suite, Windows unit)
   and the Qt runtime composite action.
-- 225 unit and integration tests (164 unit, 61 integration), including the end-to-end GUI slices,
+- 228 unit and integration tests (164 unit, 64 integration), including the end-to-end GUI slices,
   the streaming monitor and event cases, the condition-state and history reads, the trend view, the
   functional checks, the NodeSet2 round-trip, the settings editor, the command palette, the project
-  round trip and the Qt stability guard.
+  round trip, the log bound and the Qt stability guard.
 ### Security
 
 - Passwords and private-key passwords are memory-only, redacted in logs, and refused by every

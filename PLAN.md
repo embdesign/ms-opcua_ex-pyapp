@@ -234,8 +234,7 @@ src/opcua_workbench/
 - **Phase 2**: complete — bounded download, JSON/CSV/NodeSet2 export/import, comparison,
   diagnostics, live monitoring, events, condition state, history, trends, checks and reports.
 - **Phase 3**: settings registry and searchable editor, command palette and shortcut report,
-  projects (all landed), system theme, model/view tables and logs, accessibility, side-by-side
-  sessions.
+  projects, model/view logs (all landed), system theme, accessibility, side-by-side sessions.
 - **Phase 4**: SQLite WAL recording, drop-newest backpressure with gap evidence, offline replay.
 - **Phase 5**: guarded writes/calls, sequences, Qt-free CLIs, architecture tests.
 - **Phase 6**: full gates, Windows tests, bundles, release workflow, native checks.
@@ -272,3 +271,12 @@ src/opcua_workbench/
   File menu gains Open/Save/Save-as as registry commands (`Ctrl+O`, `Ctrl+S`).
 - Tests: 164 unit + 61 integration (225 total), including the round trip, the "no device activity"
   assertion, a newer-version refusal and the File-menu commands.
+
+**Phase 3 — fourth increment (2026-12-13)**
+
+- The Log dock's bound is now honest: `LogListModel.dropped` counts every evicted row, the count line
+  names it (`N older line(s) dropped (keep M)`), and Clear resets the counter because the operator
+  asked for it. Copying goes through `gui/table_clipboard.py`, so the dock no longer touches the
+  clipboard itself.
+- Tests: 164 unit + 64 integration (228 total), including the eviction, the reset and the rendered
+  count line.

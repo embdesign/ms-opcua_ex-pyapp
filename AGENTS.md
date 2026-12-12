@@ -28,9 +28,10 @@ it, never import it, never edit it. The DCP project is likewise untouched. The s
   window command once, which the menus, the key bindings ("Go" = Alt+1..6) and the command palette
   (`Ctrl+Shift+P`) all consume; and a project document can be saved and opened from the File menu
   (endpoint, start node and page only — no credentials, no geometry, and a load connects nothing).
-  164 unit and 61 integration tests pass, ruff and mypy are clean and the customization validator
-  exits 0. Model/view logs and focus/accessibility are next; do not advertise a later phase as done
-  before its gates are green.
+  The Log dock is a bounded model-backed view whose dropped rows are counted and named. 164 unit and
+  64 integration tests pass, ruff and mypy are clean and the customization validator exits 0.
+  Focus/accessibility, the system theme and side-by-side sessions are next; do not advertise a later
+  phase as done before its gates are green.
 
 ## Commands (verified)
 
@@ -111,6 +112,10 @@ uv run opcua-wb-demo-server                   # local demo server on a free port
   `WorkbenchWindow.project_state`/`save_project`/`open_project` are the only window entry points and
   the File menu's commands are registry commands. Loading a project fills the endpoint and start-node
   fields and opens the recorded activity — it never discovers, connects, subscribes or sends.
+- **A bounded view names its bound.** The Log dock keeps `DEFAULT_LOG_KEEP_ROWS` entries in a
+  `QAbstractListModel`; `dropped` counts every evicted row and the count line says
+  "*N* older line(s) dropped (keep M)". A dropped row is never silent, and copying goes through
+  `gui/table_clipboard.py`, never `QGuiApplication.clipboard()` in a widget.
 - **Trends are views, never queries.** `trend.py` (pure) extracts the single numbers from a
   `HistoryResult` it is given, counts what it skipped (arrays, structures, unparsable text) and sets
   `time_based` only when every point has a timestamp; `gui/trend_chart.py` only paints that series.

@@ -23,7 +23,7 @@ from PySide6.QtWidgets import (
 from ..defaults import DEFAULT_LOG_KEEP_ROWS
 from ..logging_setup import LogBus, LogEntry
 from .async_runner import AsyncRunner
-from .table_clipboard import install_copy_support
+from .table_clipboard import copy_selection, install_copy_support
 from .theme import monospace_font
 
 
@@ -33,6 +33,7 @@ class LogListModel(QAbstractListModel):
     def __init__(self, capacity: int = DEFAULT_LOG_KEEP_ROWS, parent=None) -> None:
         super().__init__(parent)
         self.capacity = max(1, int(capacity))
+        self.dropped = 0
         self._entries: list[LogEntry] = []
 
     def rowCount(self, parent: QModelIndex = QModelIndex()) -> int:
@@ -54,6 +55,7 @@ class LogListModel(QAbstractListModel):
         if overflow:
             self.beginRemoveRows(QModelIndex(), 0, overflow - 1)
             del self._entries[:overflow]
+            self.dropped += overflow
             self.endRemoveRows()
         row = len(self._entries)
         self.beginInsertRows(QModelIndex(), row, row)
@@ -65,6 +67,7 @@ class LogListModel(QAbstractListModel):
             return
         self.beginResetModel()
         self._entries.clear()
+        self.dropped = 0
         self.endResetModel()
 
     def entries(self) -> list[LogEntry]:
@@ -143,8 +146,12 @@ class LogDock(QWidget):
     def _update_count(self) -> None:
         shown = self.proxy.rowCount()
         total = self.model.rowCount()
-        text = f"{total} line(s)" if shown == total else f"{shown} of {total} line(s)"
-        self.count_label.setText(text)
+        parts = [f"{total} line(s)" if shown == total else f"{shown} of {total} line(s)"]
+        if self.model.dropped:
+            parts.append(
+                f"{self.model.dropped} older line(s) dropped (keep {self.model.capacity})"
+            )
+        self.count_label.setText(" · ".join(parts))
 
     # -- actions ----------------------------------------------------------
     def _on_clear(self) -> None:
@@ -152,15 +159,7 @@ class LogDock(QWidget):
         self._update_count()
 
     def _on_copy(self) -> None:
-        indexes = self.view.selectionModel().selectedIndexes() if self.view.selectionModel() else []
-        lines = [str(index.data(Qt.ItemDataRole.DisplayRole)) for index in indexes]
-        if not lines:
-            return
-        from PySide6.QtGui import QGuiApplication
-
-        clipboard = QGuiApplication.clipboard()
-        if clipboard is not None:
-            clipboard.setText("\n".join(lines))
+        copy_selection(self.view)
 
     def _on_export(self) -> None:
         path, _selected = QFileDialog.getSaveFileName(

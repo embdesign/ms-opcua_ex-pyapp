@@ -34,6 +34,7 @@ from .editor_grid import EditorGrid
 from .inspector import InspectorPanel
 from .log_dock import LogDock
 from .pages.address_space_page import AddressSpacePage
+from .pages.checks_page import ChecksPage
 from .pages.compare_page import ComparePage
 from .pages.condition_page import ConditionPage
 from .pages.events_page import EventsPage
@@ -79,6 +80,7 @@ class WorkbenchWindow(QMainWindow):
         self._events_page: EventsPage | None = None
         self._condition_page: ConditionPage | None = None
         self._history_page: HistoryPage | None = None
+        self._checks_page: ChecksPage | None = None
         self._shut_down = False
 
         self.setWindowTitle(f"OPC UA Workbench {__version__}")
@@ -206,6 +208,7 @@ class WorkbenchWindow(QMainWindow):
             sessions.session_ready.connect(self._on_session_ready)
             sessions.server_status_requested.connect(self._on_server_status_requested)
             sessions.events_requested.connect(self._on_events_requested)
+            sessions.checks_requested.connect(self._on_checks_requested)
             page = sessions
         elif spec.id == "address_space":
             address_space = AddressSpacePage(self._runner, self._manager, self)
@@ -293,6 +296,18 @@ class WorkbenchWindow(QMainWindow):
     @property
     def history_page(self) -> HistoryPage | None:
         return self._history_page
+
+    @property
+    def checks_page(self) -> ChecksPage | None:
+        return self._checks_page
+
+    def _on_checks_requested(self) -> None:
+        if self._checks_page is None:
+            self._checks_page = ChecksPage(self._runner, self._manager, self)
+            self._checks_page.status_changed.connect(self._set_status)
+        self.editor_grid.open_editor("tool:checks", "Checks", self._checks_page)
+        self._checks_page.set_context(self._manager.active)
+        self._checks_page.run()
 
     def _on_history_requested(self, node_id: str) -> None:
         if self._history_page is None:
@@ -431,6 +446,8 @@ class WorkbenchWindow(QMainWindow):
             self._condition_page.shutdown()
         if self._history_page is not None:
             self._history_page.shutdown()
+        if self._checks_page is not None:
+            self._checks_page.shutdown()
         for page in self._pages.values():
             close = getattr(page, "shutdown", None)
             if callable(close):

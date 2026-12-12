@@ -7,6 +7,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Phase 2 (eighth increment): a trend view of history values (`trend.py`, `gui/trend_chart.py`) that
+  extracts the single numbers of one read, counts skipped samples and falls back to row order when
+  the values carry no timestamps. The History page paints it; it never queries.
+- Phase 2 (ninth increment): read-only functional checks (`models/checks.py`, `opcua/checks.py`) with
+  passed/failed/skipped vocabulary, and versioned `opcua-workbench-check-report` JSON/HTML reports
+  (`reporting.py`, every HTML value escaped). **Checks…** on the Sessions page runs them and exports.
 - Phase 2 (seventh increment): the one `HistoryRead` implementation (`models/history.py`,
   `opcua/history_service.py`) — one raw read per node with a bounded `NumValuesPerNode`, every value
   with its own status and timestamps, and an honest report for a refused window, an empty answer, a
@@ -68,9 +74,9 @@ All notable changes to this project are documented here. The format follows
 - Demo server with `opcua-wb-demo-server`, plus `--version` and `--self-check` flags on the GUI.
 - CI workflow (ruff, mypy, validator, unit matrix 3.11–3.13, offscreen Linux suite, Windows unit)
   and the Qt runtime composite action.
-- 177 unit and integration tests (128 unit, 49 integration), including the end-to-end GUI slices,
-  the streaming monitor and event cases, the condition-state and history reads and the Qt stability
-  guard.
+- 190 unit and integration tests (137 unit, 53 integration), including the end-to-end GUI slices,
+  the streaming monitor and event cases, the condition-state and history reads, the trend view, the
+  functional checks and the Qt stability guard.
 ### Security
 
 - Passwords and private-key passwords are memory-only, redacted in logs, and refused by every

@@ -11,13 +11,14 @@ editor grid and the Inspector/Log docks, and every gate is green.
 
 ## Current status (2026-12-12)
 
-Phase 0 and Phase 1 are complete, and seven Phase 2 increments (bounded download + JSON/CSV export;
+Phase 0 and Phase 1 are complete, and nine Phase 2 increments (bounded download + JSON/CSV export;
   offline snapshot comparison with a JSON report; ServerStatus diagnostics with a status snapshot;
   a user-started live monitor; a user-started live event subscription; an on-demand condition-state
-  read; a bounded raw history read) are implemented. Everything through the condition-state
-  increment is committed as `8585606`; the history increment is uncommitted.
+  read; a bounded raw history read; a trend view of the values already read; read-only functional
+  checks with versioned JSON/HTML reports) are implemented. NodeSet2 export/import is the last
+  Phase 2 item.
 
-- 177 tests pass (128 unit, 49 integration) in ~130 s; ruff and mypy are clean; the customization
+- 190 tests pass (137 unit, 53 integration) in ~105 s; ruff and mypy are clean; the customization
   validator exits 0.
 - `uv run opcua-workbench --version` prints `0.1.0`.
 - `QT_QPA_PLATFORM=offscreen uv run opcua-workbench --self-check` starts and exits cleanly.
@@ -46,9 +47,9 @@ Phase 0 and Phase 1 are complete, and seven Phase 2 increments (bounded download
 | Command | Result |
 |---|---|
 | `uv run ruff check src tests scripts` | All checks passed |
-| `uv run mypy` | Success, 20 source files |
-| `uv run pytest tests/unit -q` | 128 passed |
-| `QT_QPA_PLATFORM=offscreen uv run pytest -q` | 177 passed |
+| `uv run mypy` | Success, 23 source files |
+| `uv run pytest tests/unit -q` | 137 passed |
+| `QT_QPA_PLATFORM=offscreen uv run pytest -q` | 190 passed |
 | `python3 scripts/validate_customizations.py` | customizations ok |
 | `uv run opcua-workbench --version` | `0.1.0` |
 | `QT_QPA_PLATFORM=offscreen uv run opcua-workbench --self-check` | exit 0 |
@@ -69,9 +70,9 @@ Phase 0 and Phase 1 are complete, and seven Phase 2 increments (bounded download
 
 ## Next actions
 
-1. Phase 2 continued: trends, functional checks and reports — following the module map in
-   `PLAN.md`.
-2. A live comparison side (download inside the Compare page) so export-then-load is not mandatory.
+1. NodeSet2 export/import — the last Phase 2 item — following the module map in `PLAN.md`.
+2. Then Phase 3 (workbench ergonomics): settings registry, command palette, model/view tables,
+   projects and focus/accessibility.
 3. Add the certificate-approval flow before claiming any secure workflow.
 4. Keep the layering tests growing with every new pure module.
 
@@ -101,6 +102,10 @@ Phase 0 and Phase 1 are complete, and seven Phase 2 increments (bounded download
   in this request" rather than "no history". The history read returns values newest first when
   unbounded and oldest first for a bounded window (server behaviour, not re-sorted). The demo seeds
   its own `DemoHistoryStorage` because the subscription-backed storage coalesces bursts.
+- The trend chart plots one read only: no live monitor chart, no zoom, no aggregation. A value that
+  is not a single number is counted as skipped, never coerced.
+- The functional checks are a fixed read-only list with no per-check selection and no write checks;
+  the report writers are deliberately dumb (they serialise the run they are given).
 - The GUI cancel path (runner.cancel → `cancelled` signal → "partial snapshot discarded") is wired
   but only the cooperative `should_stop` path is covered by a test; the async bridge's own cancel
   path is tested separately in `tests/integration/test_async_runner.py`.

@@ -17,6 +17,7 @@ from ..errors import ConnectionFailedError, SecurityError
 from ..models import (
     AddressSpace,
     BrowseOptions,
+    CheckRun,
     ChildEntry,
     ConditionState,
     ConnectionInfo,
@@ -32,7 +33,7 @@ from ..models import (
     SessionState,
     TraversalConfig,
 )
-from . import condition_state, diagnostics, history_service, node_reader, traversal
+from . import checks, condition_state, diagnostics, history_service, node_reader, traversal
 from .client_factory import discover as discover_impl
 from .client_factory import fingerprint_of, normalise_url, open_session, safe_disconnect, select_endpoint
 from .event_session import EventCallback, LiveEvents
@@ -236,6 +237,12 @@ class WorkbenchService:
         if session is None:
             raise ConnectionFailedError("The session is not open on the client.")
         return await history_service.read_history(session, node_id, query)
+
+    async def run_checks(self) -> CheckRun:
+        """Run the read-only functional checks once (no write, no retry)."""
+        client = self._client
+        session = getattr(getattr(client, "uaclient", None), "session", None)
+        return await checks.run_checks(session, self._connection, self._namespaces)
 
     # -- monitoring -------------------------------------------------------
     @property

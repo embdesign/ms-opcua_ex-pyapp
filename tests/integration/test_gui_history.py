@@ -57,6 +57,12 @@ def test_history_reads_the_window_and_names_the_outcome(qapp, tmp_path) -> None:
         assert page.result is not None
         assert page.result.node_id == "ns=2;s=HistoryValue"
 
+        # The chart is a view of the same values, never a second query.
+        series = page.chart.series()
+        assert series.node_id == "ns=2;s=HistoryValue"
+        assert series.count() == 3
+        assert series.minimum() == 1.0 and series.maximum() == 3.0
+
         # Refresh re-reads the same node and keeps the same values.
         page.refresh_button.click()
         assert pump_until(qapp, lambda: page.model.rowCount() == 3, 30)

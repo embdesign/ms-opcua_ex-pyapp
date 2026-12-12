@@ -123,6 +123,15 @@ Environment: `Python 3.11.2 · asyncua 2.1.0 · PySide6 6.11.3 · uv`.
 | Server-side storage | `Server.historize_node_data_change(node)` stores through a **10 ms publish subscription**, so several writes inside one publish interval are coalesced into fewer stored values. `HistoryManager.set_storage(...)` accepts any `HistoryStorageInterface`; the demo replaces it with a storage that takes its own seed values and then ignores subscription writes, which is the only way to get a timing-independent series. `HistoryStorageInterface.save_node_value` requires the node to be registered first (`new_historized_node`), and a storage-level registration is idempotent only if the subclass makes it so — `HistoryDict.new_historized_node` raises for a node it already knows. |
 | Timestamps on write | A `DataValue` written with a `SourceTimestamp` older than the value currently on the node can be stored with the server's own "now" instead (seen on the first seeded write), so a test must not assume the timestamp it supplied was kept. |
 
+## Functional checks
+
+| Fact | Verified behaviour |
+|---|---|
+| `i=2259` ServerStatus.State | Readable as a Value; the demo answers the enumeration value `0` (`Running`). Reported as the raw value, never mapped to an invented label. |
+| `i=2255` NamespaceArray | Readable as an array of namespace URIs; the demo array contains `http://opcfoundation.org/UA/`, `urn:freeopcua:python:server` and `urn:opcua-workbench:demo`, which is how a check can address a demo variable by namespace *index*. |
+| `i=85` Objects | Browsable with the shared bounded browse (6 children on the demo) and its BrowseName reads as `Objects`. |
+| Disconnected session | With no client, every check is *skipped*; nothing is guessed and nothing is marked as failed. |
+
 ## Demo server (tests only)
 
 | API | Verified behaviour |

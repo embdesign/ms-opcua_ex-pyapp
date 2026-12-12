@@ -6,6 +6,7 @@ public name so callers use ``from opcua_workbench.models import ...``.
 
 from __future__ import annotations
 
+from .checks import CHECK_IDS, CHECK_STATUSES, FAILED, PASSED, SKIPPED, CheckResult, CheckRun
 from .common import NamespaceEntry, isoformat, utc_now
 from .comparison import (
     CHANGED,
@@ -39,9 +40,13 @@ __all__ = [
     "BrowseOptions",
     "BuildInfo",
     "CHANGED",
+    "CHECK_IDS",
+    "CHECK_STATUSES",
     "COMPARISON_KINDS",
     "CONDITION_RETAIN_PROPERTY",
     "CONDITION_STATE_COMPONENTS",
+    "CheckResult",
+    "CheckRun",
     "ChildEntry",
     "ComparisonConfig",
     "ComparisonResult",
@@ -55,6 +60,7 @@ __all__ = [
     "EndpointInfo",
     "EventConfig",
     "EventRecord",
+    "FAILED",
     "HistoryQuery",
     "HistoryResult",
     "HistorySample",
@@ -70,9 +76,11 @@ __all__ = [
     "NodeDetails",
     "NodeRecord",
     "OperationLimit",
+    "PASSED",
     "ServerApplication",
     "ServerStatusSnapshot",
     "SessionState",
+    "SKIPPED",
     "STANDARD_EVENT_FIELDS",
     "TraversalConfig",
     "clean_node_id",

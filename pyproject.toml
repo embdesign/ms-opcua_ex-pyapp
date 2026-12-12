@@ -80,6 +80,7 @@ ignore = ["E501"]
 "src/opcua_workbench/gui/browser_model.py" = ["B008"]
 "src/opcua_workbench/gui/log_dock.py" = ["B008"]
 "src/opcua_workbench/gui/pages/compare_page.py" = ["B008"]
+"src/opcua_workbench/gui/pages/checks_page.py" = ["B008"]
 "src/opcua_workbench/gui/pages/condition_page.py" = ["B008"]
 "src/opcua_workbench/gui/pages/events_page.py" = ["B008"]
 "src/opcua_workbench/gui/pages/history_page.py" = ["B008"]
@@ -101,6 +102,8 @@ files = [
     "src/opcua_workbench/layouts.py",
     "src/opcua_workbench/logging_setup.py",
     "src/opcua_workbench/operator_text.py",
+    "src/opcua_workbench/reporting.py",
+    "src/opcua_workbench/trend.py",
 ]
 check_untyped_defs = true
 ignore_missing_imports = true

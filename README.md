@@ -120,18 +120,31 @@ node the server answers with a Null value is shown as **not stated**, never as z
    the page names every limit: a refused window, an empty window (which is *not* proof that the
    node has no history), a result that reached the value bound, or a continuation point the server
    left unread.
-4. **Refresh** re-reads the same request. Nothing is written and nothing is polled.
+4. **Refresh** re-reads the same request. Nothing is written and nothing is polled. The chart below
+   the table plots the single numbers of the same read (never a second query); a value that is not
+   one number is counted as skipped, and a read without timestamps is plotted in row order.
+
+### Checks and reports
+
+1. With a session connected, press **Checks…** on the Sessions page. Six read-only checks run once:
+   the connection, `ServerStatus.State`, the namespace array, browsing Objects, reading a
+   BrowseName and reading one variable value.
+2. Each row states *passed*, *failed* (with the server's StatusCode) or *skipped* (with the reason);
+   nothing is written, retried or assumed.
+3. **Export JSON…** or **Export HTML…** writes the versioned `opcua-workbench-check-report`
+   document. Every HTML value is escaped.
 
 ## What this build deliberately does not do
 
 - No write, method call, node management or file transfer. There is no write path in the code.
 - No secure connection yet: endpoint discovery and selection exist and a secure request is refused
   rather than downgraded, but the certificate-approval dialog arrives with the security work.
-- No trends, functional checks or reports yet — those are the next Phase 2 increments; server
-  status is a single read with no history. Comparison is offline: export two snapshots first. The
-  live monitor and the live event subscription are the only subscriptions, and both are
-  user-started: no background scanning, no polling and no retry. Condition state and history are
-  one read on demand, never tracked. Recordings and Sequences state that they are not built.
+- No NodeSet2 export or import yet — that is the last Phase 2 item; server status is a single read
+  with no history. Comparison is offline: export two snapshots first. The live monitor and the live
+  event subscription are the only subscriptions, and both are user-started: no background scanning,
+  no polling and no retry. Condition state and history are one read on demand, never tracked; a
+  trend is a view of values already read, never a second query. Recordings and Sequences state that
+  they are not built.
 
 ## Layout and settings
 

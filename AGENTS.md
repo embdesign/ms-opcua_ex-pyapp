@@ -22,15 +22,16 @@ it, never import it, never edit it. The DCP project is likewise untouched. The s
   The version is read from installed distribution metadata, so `pyproject.toml` + `uv sync` is the
   only place to bump it.
 - Status: **Phase 2 in progress (verified 2026-12-13)** — Phase 1 is complete (connect → browse →
-  inspect → disconnect) and seven Phase 2 increments have landed: a bounded address-space download
+  inspect → disconnect) and nine Phase 2 increments have landed: a bounded address-space download
   with honest coverage reporting and versioned JSON/CSV export, an offline comparison of two
   snapshots with a versioned JSON report, a ServerStatus/BuildInfo/OperationLimits read with a
   versioned status snapshot, a user-started live monitor (one data-change subscription per
   session, bounded rows, no retry), a user-started live event subscription that keeps every field
-  the server filled in, an on-demand condition-state read, and a bounded raw history read. 128 unit
-  and 49 integration tests pass, ruff and mypy are clean and the customization validator exits 0.
-  Trends, functional checks and reports are next. Do not advertise a later phase as done before its
-  gates are green.
+  the server filled in, an on-demand condition-state read, a bounded raw history read, a trend view
+  of the values already read, and read-only functional checks with versioned JSON/HTML reports.
+  137 unit and 53 integration tests pass, ruff and mypy are clean and the customization validator
+  exits 0. NodeSet2 export/import is the last Phase 2 item. Do not advertise a later phase as done
+  before its gates are green.
 
 ## Commands (verified)
 
@@ -93,6 +94,15 @@ uv run opcua-wb-demo-server                   # local demo server on a free port
   values and whether the server still holds more. A refused window or an empty answer is reported,
   never turned into "the node has no history"; a continuation point is reported and released, never
   paged silently.
+- **Trends are views, never queries.** `trend.py` (pure) extracts the single numbers from a
+  `HistoryResult` it is given, counts what it skipped (arrays, structures, unparsable text) and sets
+  `time_based` only when every point has a timestamp; `gui/trend_chart.py` only paints that series.
+  It never reads, subscribes, interpolates or resamples.
+- **Checks are read-only and reports are dumb writers.** `opcua/checks.py` runs the fixed read-only
+  check list (`env.*`, `protocol.*`) once per press: a refused read is *failed* with its
+  StatusCode, a missing prerequisite is *skipped* with its reason, and nothing is written or
+  retried. `reporting.py` (pure) serialises the `CheckRun` it is given as a versioned
+  `opcua-workbench-check-report` JSON or HTML document and escapes every HTML value.
 - **One composition root.** `opcua/service.py` (`WorkbenchService`) is the only place that wires a
   session's client, readers and caches together. GUI pages and, later, the CLIs must not rebuild
   that wiring.

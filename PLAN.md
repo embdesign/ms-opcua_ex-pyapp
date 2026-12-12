@@ -139,6 +139,30 @@ Product contract and phases: `PROMPT.md`. Working rules: `AGENTS.md`. Verified l
 - Tests: 128 unit + 49 integration (177 total), including the seeded series, the bound/continuation
   case, an empty window, a node without history and the GUI read.
 
+**Phase 2 — eighth increment (2026-12-13)**
+
+- `trend.py` (pure): `build_trend_series(result)` extracts the single numbers of one history read in
+  the order returned, counts the samples it skipped, and sets `time_based` only when every point has
+  a timestamp (otherwise the chart uses row order rather than inventing a time).
+- `gui/trend_chart.py`: paints that series only — no read, no subscription, no resampling — and
+  states the range, the count and what was skipped.
+- The History page shows the chart of the values it just read, with the skipped count in the
+  problems line.
+- Tests: 132 unit + 49 integration (181 total), including the skipped-value and no-timestamp cases.
+
+**Phase 2 — ninth increment (2026-12-13)**
+
+- `models/checks.py` + `opcua/checks.py`: the fixed read-only check list (`env.connection`,
+  `env.server_status`, `env.namespace_array`, `protocol.browse_objects`,
+  `protocol.read_browse_name`, `protocol.read_value`). A refused read is *failed* with its
+  StatusCode, a missing prerequisite (no session, no demo namespace) is *skipped* with its reason.
+- `reporting.py` (pure): versioned `opcua-workbench-check-report` JSON and HTML writers; every HTML
+  value is escaped.
+- GUI: **Checks…** on the Sessions page opens an editor with Run checks, the result table and
+  JSON/HTML export through the worker executor.
+- Tests: 137 unit + 53 integration (190 total), including a disconnected run (all skipped), a
+  connected demo run (all passed) and the GUI export.
+
 ## 2. Module map
 
 ```
@@ -146,18 +170,19 @@ src/opcua_workbench/
   app.py                    GUI entry (lazy Qt import)
   defaults.py  errors.py  config.py  project.py  layouts.py
   logging_setup.py  operator_text.py
-  models/                   common comparison condition discovery event graph history
+  models/                   checks common comparison condition discovery event graph history
                             server_status sessions layout space monitor
   compare.py                pure snapshot comparison
-  opcua/                    client_factory condition_state diagnostics event_session
+  trend.py  reporting.py    pure trend view and versioned check reports
+  opcua/                    checks client_factory condition_state diagnostics event_session
                             history_service monitor_session node_reader security service traversal
                             ua_names
   exporters/                address_space address_space_loader comparison status (JSON + CSV)
   gui/                      app async_runner theme activity dock_registry editor_grid
-                            shell session_manager session_context browser_model
+                            shell session_manager session_context browser_model trend_chart
                             inspector log_dock tab_notice table_clipboard
   gui/pages/                sessions address_space export compare monitor events condition history
-                            server_status settings not_built
+                            checks server_status settings not_built
   demo/                     demo_server
 ```
 
@@ -166,9 +191,9 @@ src/opcua_workbench/
 | Gate | Result |
 |---|---|
 | `uv run ruff check src tests scripts` | clean |
-| `uv run mypy` | clean (20 files) |
-| `uv run pytest tests/unit -q` | 128 passed |
-| `QT_QPA_PLATFORM=offscreen uv run pytest -q` | 177 passed |
+| `uv run mypy` | clean (23 files) |
+| `uv run pytest tests/unit -q` | 137 passed |
+| `QT_QPA_PLATFORM=offscreen uv run pytest -q` | 190 passed |
 | `python3 scripts/validate_customizations.py` | exit 0 |
 | `uv run opcua-workbench --version` | prints `0.1.0` |
 | `QT_QPA_PLATFORM=offscreen uv run opcua-workbench --self-check` | starts and exits through shutdown |

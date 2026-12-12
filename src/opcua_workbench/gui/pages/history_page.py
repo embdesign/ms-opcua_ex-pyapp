@@ -32,11 +32,13 @@ from ...defaults import (
 )
 from ...errors import InvalidNodeIdError
 from ...models import HistoryQuery, HistoryResult, HistorySample, clean_node_id, isoformat, utc_now
+from ...trend import build_trend_series
 from ..async_runner import AsyncRunner, TaskHandle
 from ..session_context import SessionContext
 from ..session_manager import SessionManager
 from ..tab_notice import OptionsRow, TabNotice
 from ..table_clipboard import install_table_copy
+from ..trend_chart import TrendChart
 
 SUMMARY = "Read the stored values of one node, once per press."
 DETAIL = (
@@ -171,6 +173,8 @@ class HistoryPage(QWidget):
         self.view.setEditTriggers(QTableView.EditTrigger.NoEditTriggers)
         install_table_copy(self.view)
 
+        self.chart = TrendChart(self)
+
         self.problems_label = QLabel("", self)
         self.problems_label.setObjectName("mutedLabel")
         self.problems_label.setWordWrap(True)
@@ -187,6 +191,7 @@ class HistoryPage(QWidget):
         layout.addWidget(self.options)
         layout.addLayout(actions)
         layout.addWidget(self.view, 1)
+        layout.addWidget(self.chart, 1)
         layout.addWidget(self.problems_label)
         layout.addWidget(self.status_label)
 
@@ -274,7 +279,10 @@ class HistoryPage(QWidget):
     def _on_read(self, result: HistoryResult) -> None:
         self._result = result
         self.model.set_samples(result.samples)
-        self.problems_label.setText("\n".join(result.problems))
+        series = build_trend_series(result)
+        self.chart.set_series(series)
+        problems = list(result.problems) + list(series.problems)
+        self.problems_label.setText("\n".join(problems))
         self._set_status(f"{result.node_id}: {result.summary()}.")
         self.refresh_button.setEnabled(True)
 

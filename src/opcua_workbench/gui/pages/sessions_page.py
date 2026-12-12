@@ -45,6 +45,7 @@ class SessionsPage(QWidget):
     session_ready = Signal(object)  # SessionContext
     server_status_requested = Signal()
     events_requested = Signal()
+    checks_requested = Signal()
     status_changed = Signal(str)
 
     def __init__(
@@ -85,6 +86,9 @@ class SessionsPage(QWidget):
         self.events_button = QPushButton("Events…", self)
         self.events_button.clicked.connect(self._on_events_clicked)
         self.events_button.setEnabled(False)
+        self.checks_button = QPushButton("Checks…", self)
+        self.checks_button.clicked.connect(self._on_checks_clicked)
+        self.checks_button.setEnabled(False)
 
         buttons = QHBoxLayout()
         buttons.addWidget(self.discover_button)
@@ -92,6 +96,7 @@ class SessionsPage(QWidget):
         buttons.addWidget(self.disconnect_button)
         buttons.addWidget(self.server_status_button)
         buttons.addWidget(self.events_button)
+        buttons.addWidget(self.checks_button)
         buttons.addStretch(1)
 
         form = QFormLayout()
@@ -218,6 +223,12 @@ class SessionsPage(QWidget):
             return
         self.events_requested.emit()
 
+    def _on_checks_clicked(self) -> None:
+        if not self._context.is_connected:
+            self._set_status("Connect a session before running the checks.")
+            return
+        self.checks_requested.emit()
+
     def _on_disconnected(self, _result: object = None) -> None:
         self._context.set_connection(None)
         self._set_busy(False)
@@ -236,6 +247,7 @@ class SessionsPage(QWidget):
         self.disconnect_button.setEnabled(connected and not self._busy)
         self.server_status_button.setEnabled(connected and not self._busy)
         self.events_button.setEnabled(connected and not self._busy)
+        self.checks_button.setEnabled(connected and not self._busy)
         self.info_label.setText(self._context.label() if connected else "")
         if not connected and not self._busy:
             self.connect_button.setEnabled(True)
@@ -247,6 +259,7 @@ class SessionsPage(QWidget):
         self.disconnect_button.setEnabled(not busy and self._context.is_connected)
         self.server_status_button.setEnabled(not busy and self._context.is_connected)
         self.events_button.setEnabled(not busy and self._context.is_connected)
+        self.checks_button.setEnabled(not busy and self._context.is_connected)
 
     def _set_status(self, text: str) -> None:
         self.status_label.setText(text)

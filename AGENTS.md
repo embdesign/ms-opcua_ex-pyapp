@@ -22,7 +22,7 @@ patterns from it, never import it, never edit it. The DCP project is likewise un
   guards that every `cli*.py` module, entry point and doc mention stay in step.
   The version is read from the installed distribution metadata; `pyproject.toml` +
   `uv sync` is the only place to bump it.
-- Status: **Phase 3 in progress (Increments 1–4 landed)** — Phase 2 is complete:
+- Status: **Phase 3 in progress (Increments 1–5 landed)** — Phase 2 is complete:
   the pure domain, protocol layer, composition root, demo server and the
   read-only engineering services are implemented and tested (bounded downloads,
   JSON/CSV/NodeSet2 export/import, comparison, server diagnostics, live
@@ -161,6 +161,18 @@ uv run python scripts/generate_example_nodeset.py  # regenerate examples/demo-no
   invents a key — `tests/unit/test_settings_registry.py` fails on drift. Managed
   keys (`recent_endpoints`, `profiles`) stay read-only rows there; a rejected value
   names itself and nothing is written.
+- **One table path.** `gui/models_table.py` owns the table layer: every data
+  table is a `ModelTable` (a read-only `QTableView`) over one bounded `RowModel`
+  of plain `Cell` records — no `QTableWidget`/`QTableWidgetItem` in a page.
+  A log's **Keep rows** bound lives in the model (`max_rows`), evicts the oldest
+  rows, and its `dropped` counter is named in the page's status line; a dropped
+  row is never silent. Monospace columns are a model role (`mono_columns`), not
+  per-item fonts. Repaints that follow notifications go through
+  `CoalescedRepaint`, never a per-notification repaint. The inspection **tree**
+  stays a `QTreeWidget` (lazy loading belongs there). The compatibility surface
+  (`item(r, c)` → `CellHandle`, `itemSelectionChanged`, `setRowCount`,
+  `setRangeSelected`, `currentRow`) exists for call sites and tests — new fill
+  code uses the model API (`row_model`), not the shim.
 - **Honesty rules.** A timeout is `outcome_unknown`, never "failed" or "absent". An
   acknowledgement is never proof of persistence. Partial, inaccessible or differently
   scoped data is warned about explicitly. Safety-relevant operator text lives in

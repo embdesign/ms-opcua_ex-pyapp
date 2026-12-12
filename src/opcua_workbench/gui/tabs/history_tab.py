@@ -21,7 +21,6 @@ from typing import Any
 from PySide6.QtCore import QDateTime, Qt
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
-    QAbstractItemView,
     QCheckBox,
     QComboBox,
     QDateTimeEdit,
@@ -34,8 +33,6 @@ from PySide6.QtWidgets import (
     QPushButton,
     QSpinBox,
     QSplitter,
-    QTableWidget,
-    QTableWidgetItem,
     QVBoxLayout,
     QWidget,
 )
@@ -56,6 +53,7 @@ from ...opcua.browse import parse_node_id
 from ...opcua.client_service import OpcUaService
 from ...trend import build_trend_series
 from ..async_runner import AsyncRunner
+from ..models_table import Cell, ModelTable
 from ..selection_marker import SelectionMarker
 from ..tab_notice import OptionsRow, TabNotice
 from ..theme import ERROR, mono_font
@@ -207,14 +205,9 @@ class HistoryTab(WorkbenchPage):
         self.options.add_stretch(1)
         layout.addWidget(self.options.widget)
 
-        self.values_table = QTableWidget(0, 5)
-        self.values_table.setHorizontalHeaderLabels(
-            ["#", "Source timestamp", "Server timestamp", "Status", "Value"]
+        self.values_table = ModelTable(
+            ["#", "Source timestamp", "Server timestamp", "Status", "Value"], mono_columns=(4,)
         )
-        self.values_table.verticalHeader().setVisible(False)
-        self.values_table.setEditTriggers(QAbstractItemView.NoEditTriggers)
-        self.values_table.setAlternatingRowColors(True)
-        self.values_table.setSelectionBehavior(QAbstractItemView.SelectRows)
         header = self.values_table.horizontalHeader()
         header.setSectionResizeMode(0, QHeaderView.ResizeToContents)
         header.setSectionResizeMode(1, QHeaderView.ResizeToContents)
@@ -323,29 +316,26 @@ class HistoryTab(WorkbenchPage):
     def _fill(self, result: HistoryResult) -> None:
         table = self.values_table
         self._last_result = result
-        table.setRowCount(len(result.values))
+        rows = []
         for row, snapshot in enumerate(result.values):
             value_text = flatten_for_csv(snapshot.value)
             if len(value_text) > _MAX_VALUE_CELL_CHARS:
                 value_text = value_text[: _MAX_VALUE_CELL_CHARS - 1] + "…"
-            values = [
-                str(row + 1),
-                snapshot.source_timestamp or "",
-                snapshot.server_timestamp or "",
-                snapshot.status,
-                value_text,
-            ]
-            for column, text in enumerate(values):
-                item = QTableWidgetItem(text)
-                item.setFlags(item.flags() & ~Qt.ItemIsEditable)
-                if column == 0:
-                    item.setData(HISTORY_PAYLOAD, snapshot)
-                if column == 4:
-                    item.setFont(mono_font(9))
-                    item.setToolTip(json.dumps(snapshot.to_dict(), indent=2, ensure_ascii=False, default=str))
-                if column == 3 and snapshot.status != "Good":
-                    item.setForeground(QColor(ERROR))
-                table.setItem(row, column, item)
+            bad = snapshot.status != "Good"
+            rows.append(
+                [
+                    Cell(text=str(row + 1), data={HISTORY_PAYLOAD: snapshot}),
+                    snapshot.source_timestamp or "",
+                    snapshot.server_timestamp or "",
+                    Cell(text=snapshot.status, foreground=QColor(ERROR) if bad else None),
+                    Cell(
+                        text=value_text,
+                        font=mono_font(9),
+                        tooltip=json.dumps(snapshot.to_dict(), indent=2, ensure_ascii=False, default=str),
+                    ),
+                ]
+            )
+        table.row_model.set_rows(rows)
 
         self.summary_label.setText(result.summary_text())
         self._plot(result)

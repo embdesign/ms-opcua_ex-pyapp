@@ -33,7 +33,11 @@ and never touches a session when applied. Menus, the **command palette**
 (`Ctrl+Shift+P`) and the shortcut-conflict report all read one
 **command registry** (`shortcuts.py`), and the searchable **settings editor**
 (View → Settings…) renders the **settings registry** — every persisted setting
-described once, validated on apply, with managed keys shown read-only. The Qt-free headless CLIs over the same services:
+described once, validated on apply, with managed keys shown read-only. Every
+data table is a bounded **model/view** table (`gui/models_table.py`): the
+notification logs keep their **Keep rows** bound inside the model, name the
+rows they dropped, and repaint on a coalesced timer instead of per
+notification. The Qt-free headless CLIs over the same services:
 
 ```bash
 uv sync

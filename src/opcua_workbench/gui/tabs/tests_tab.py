@@ -28,8 +28,6 @@ from PySide6.QtWidgets import (
     QScrollArea,
     QSpinBox,
     QSplitter,
-    QTableWidget,
-    QTableWidgetItem,
     QVBoxLayout,
     QWidget,
 )
@@ -65,6 +63,7 @@ from ...opcua.client_service import OpcUaService
 from ...project import TestsState
 from ...reporting import write_html_report, write_json_report
 from ..async_runner import AsyncRunner, TaskHandle
+from ..models_table import Cell, ModelTable
 from ..selection_marker import SelectionMarker
 from ..tab_notice import TabNotice
 from ..theme import mono_font
@@ -254,15 +253,8 @@ class TestsTab(QWidget):
 
         splitter = QSplitter(Qt.Vertical)
 
-        self.results_table = QTableWidget(0, 6)
-        self.results_table.setHorizontalHeaderLabels(
-            ["#", "Check", "Category", "Status", "Duration (ms)", "Detail"]
-        )
-        self.results_table.verticalHeader().setVisible(False)
-        self.results_table.setEditTriggers(QAbstractItemView.NoEditTriggers)
-        self.results_table.setSelectionBehavior(QAbstractItemView.SelectRows)
+        self.results_table = ModelTable(["#", "Check", "Category", "Status", "Duration (ms)", "Detail"])
         self.results_table.setSelectionMode(QAbstractItemView.SingleSelection)
-        self.results_table.setAlternatingRowColors(True)
         header = self.results_table.horizontalHeader()
         header.setSectionResizeMode(0, QHeaderView.ResizeToContents)
         header.setSectionResizeMode(1, QHeaderView.ResizeToContents)
@@ -475,28 +467,27 @@ class TestsTab(QWidget):
     # -- results -----------------------------------------------------------
     def _fill_results(self) -> None:
         table = self.results_table
-        table.setRowCount(len(self._checks))
+        rows = []
         for row, check in enumerate(self._checks):
-            values = [
-                str(row + 1),
-                check.name,
-                check.category,
-                check.status,
-                f"{check.duration_ms:.1f}",
-                check.detail,
-            ]
-            for column, value in enumerate(values):
-                item = QTableWidgetItem(value)
-                item.setFlags(item.flags() & ~Qt.ItemIsEditable)
-                item.setToolTip(check.detail or check.error or "")
-                table.setItem(row, column, item)
-            status_item = table.item(row, 3)
+            tooltip = check.detail or check.error or ""
             color = _STATUS_COLORS.get(check.status)
-            if status_item is not None and color:
-                status_item.setForeground(QColor(color))
-                font = status_item.font()
+            status_cell = Cell(text=check.status, tooltip=tooltip)
+            if color:
+                font = mono_font(9)
                 font.setBold(True)
-                status_item.setFont(font)
+                status_cell.foreground = QColor(color)
+                status_cell.font = font
+            rows.append(
+                [
+                    Cell(text=str(row + 1), tooltip=tooltip),
+                    Cell(text=check.name, tooltip=tooltip),
+                    Cell(text=check.category, tooltip=tooltip),
+                    status_cell,
+                    Cell(text=f"{check.duration_ms:.1f}", tooltip=tooltip),
+                    Cell(text=check.detail, tooltip=tooltip),
+                ]
+            )
+        table.row_model.set_rows(rows)
 
     def _on_selection_changed(self) -> None:
         row = self.results_table.currentRow()

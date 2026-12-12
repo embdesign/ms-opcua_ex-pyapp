@@ -21,8 +21,8 @@ import logging
 from pathlib import Path
 from typing import Any
 
-from PySide6.QtCore import Qt, QTimer, Signal
-from PySide6.QtGui import QBrush, QColor
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QComboBox,
@@ -36,8 +36,6 @@ from PySide6.QtWidgets import (
     QPushButton,
     QSpinBox,
     QSplitter,
-    QTableWidget,
-    QTableWidgetItem,
     QVBoxLayout,
     QWidget,
 )
@@ -69,6 +67,7 @@ from ...opcua.client_service import OpcUaService
 from ...project import MonitorState
 from ...trend import TrendSeries, append_live_point
 from ..async_runner import AsyncRunner
+from ..models_table import Cell, CoalescedRepaint, ModelTable
 from ..tab_notice import TabNotice
 from ..theme import ERROR, mono_font
 from ..trend_chart import TrendChart
@@ -121,10 +120,7 @@ class MonitorTab(WorkbenchPage):
         #: The monitored item whose values the chart draws (``None`` = nothing selected).
         self._trend_node: str | None = None
 
-        self._trend_timer = QTimer(self)
-        self._trend_timer.setSingleShot(True)
-        self._trend_timer.setInterval(_TREND_REFRESH_MS)
-        self._trend_timer.timeout.connect(self._refresh_trend)
+        self._trend_refresh = CoalescedRepaint(self._refresh_trend, _TREND_REFRESH_MS, self)
 
         self._build_ui()
         self.set_connected(False)
@@ -274,14 +270,10 @@ class MonitorTab(WorkbenchPage):
         left_layout = QVBoxLayout(left)
         left_layout.setContentsMargins(0, 0, 0, 0)
         left_layout.addWidget(QLabel("Monitored items — latest value (updated in place)"))
-        self.items_table = QTableWidget(0, 6)
-        self.items_table.setHorizontalHeaderLabels(
-            ["NodeId", "Handle", "Status", "Latest value", "Source timestamp", "Count"]
+        self.items_table = ModelTable(
+            ["NodeId", "Handle", "Status", "Latest value", "Source timestamp", "Count"],
+            mono_columns=(3,),
         )
-        self.items_table.verticalHeader().setVisible(False)
-        self.items_table.setEditTriggers(QAbstractItemView.NoEditTriggers)
-        self.items_table.setAlternatingRowColors(True)
-        self.items_table.setSelectionBehavior(QAbstractItemView.SelectRows)
         self.items_table.setSelectionMode(QAbstractItemView.ExtendedSelection)
         header = self.items_table.horizontalHeader()
         header.setSectionResizeMode(0, QHeaderView.Stretch)
@@ -321,14 +313,11 @@ class MonitorTab(WorkbenchPage):
         right_layout = QVBoxLayout(right)
         right_layout.setContentsMargins(0, 0, 0, 0)
         right_layout.addWidget(QLabel("Notifications (newest last)"))
-        self.notifications_table = QTableWidget(0, 5)
-        self.notifications_table.setHorizontalHeaderLabels(
-            ["Received", "NodeId", "Value", "Status", "Source timestamp"]
+        self.notifications_table = ModelTable(
+            ["Received", "NodeId", "Value", "Status", "Source timestamp"],
+            max_rows=DEFAULT_MAX_ROWS,
+            mono_columns=(2,),
         )
-        self.notifications_table.verticalHeader().setVisible(False)
-        self.notifications_table.setEditTriggers(QAbstractItemView.NoEditTriggers)
-        self.notifications_table.setAlternatingRowColors(True)
-        self.notifications_table.setSelectionBehavior(QAbstractItemView.SelectRows)
         self.notifications_table.setSelectionMode(QAbstractItemView.SingleSelection)
         self.notifications_table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeToContents)
         self.notifications_table.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeToContents)
@@ -389,7 +378,7 @@ class MonitorTab(WorkbenchPage):
 
     def shutdown(self) -> None:
         """Stop receiving notifications; the service deletes the subscription on shutdown."""
-        self._trend_timer.stop()
+        self._trend_refresh.stop()
         self._detach_listener()
         super().shutdown()
 
@@ -500,25 +489,24 @@ class MonitorTab(WorkbenchPage):
         self.items_changed.emit()
 
     def _append_item_row(self, node_id: str, status: str) -> int:
-        row = self.items_table.rowCount()
-        self.items_table.insertRow(row)
-        node_item = QTableWidgetItem(node_id)
-        node_item.setData(ITEM_NODE_ID, node_id)
-        node_item.setData(ITEM_HANDLE, None)
-        value_item = QTableWidgetItem("")
-        value_item.setFont(mono_font(9))
-        self.items_table.setItem(row, 0, node_item)
-        self.items_table.setItem(row, 1, QTableWidgetItem(""))
-        self.items_table.setItem(row, 2, QTableWidgetItem(status))
-        self.items_table.setItem(row, 3, value_item)
-        self.items_table.setItem(row, 4, QTableWidgetItem(""))
-        self.items_table.setItem(row, 5, QTableWidgetItem("0"))
+        model = self.items_table.row_model
+        row = model.append_row(
+            [
+                Cell(text=node_id, data={ITEM_NODE_ID: node_id}),
+                "",
+                status,
+                Cell(text="", font=mono_font(9)),
+                "",
+                "0",
+            ]
+        )
+        assert row is not None  # the item list is unbounded
         return row
 
     def _find_item_row(self, node_id: str) -> int | None:
-        for row in range(self.items_table.rowCount()):
-            item = self.items_table.item(row, 0)
-            if item is not None and item.data(ITEM_NODE_ID) == node_id:
+        model = self.items_table.row_model
+        for row in range(model.rowCount()):
+            if model.cell_data(row, 0, ITEM_NODE_ID) == node_id:
                 return row
         return None
 
@@ -526,45 +514,40 @@ class MonitorTab(WorkbenchPage):
         row = self._find_item_row(info.node_id)
         if row is None:
             row = self._append_item_row(info.node_id, info.status)
-        node_item = self.items_table.item(row, 0)
-        if node_item is not None:
-            node_item.setData(ITEM_HANDLE, info.client_handle)
-        handle_item = self.items_table.item(row, 1)
-        if handle_item is not None:
-            handle_item.setText("" if info.client_handle is None else str(info.client_handle))
-        status_item = self.items_table.item(row, 2)
-        if status_item is not None:
-            status_item.setText(info.status if info.ok else f"rejected: {info.status}")
-            status_item.setToolTip(info.detail or info.status)
-            if not info.ok:
-                status_item.setForeground(QColor(ERROR))
+        model = self.items_table.row_model
+        model.set_cell(row, 0, data=(ITEM_HANDLE, info.client_handle))
+        model.set_cell(row, 1, "" if info.client_handle is None else str(info.client_handle))
+        model.set_cell(
+            row,
+            2,
+            info.status if info.ok else f"rejected: {info.status}",
+            tooltip=info.detail or info.status,
+            foreground=None if info.ok else QColor(ERROR),
+            clear_foreground=info.ok,
+        )
         self.items_changed.emit()
 
     def _item_node_ids(self) -> list[str]:
+        model = self.items_table.row_model
         node_ids: list[str] = []
-        for row in range(self.items_table.rowCount()):
-            item = self.items_table.item(row, 0)
-            if item is not None and item.data(ITEM_NODE_ID):
-                node_ids.append(str(item.data(ITEM_NODE_ID)))
+        for row in range(model.rowCount()):
+            node_id = model.cell_data(row, 0, ITEM_NODE_ID)
+            if node_id:
+                node_ids.append(str(node_id))
         return node_ids
 
     def item_snapshot(self) -> list[tuple[str, str, str, str]]:
         """Public read-only view for aggregation: (node_id, status, latest value, source timestamp)."""
+        model = self.items_table.row_model
         rows: list[tuple[str, str, str, str]] = []
-        for row in range(self.items_table.rowCount()):
-            node_item = self.items_table.item(row, 0)
-            if node_item is None:
-                continue
-            node_id = str(node_item.data(ITEM_NODE_ID) or node_item.text())
-            status_item = self.items_table.item(row, 2)
-            value_item = self.items_table.item(row, 3)
-            time_item = self.items_table.item(row, 4)
+        for row in range(model.rowCount()):
+            node_id = model.cell_data(row, 0, ITEM_NODE_ID) or model.cell_text(row, 0)
             rows.append(
                 (
-                    node_id,
-                    status_item.text() if status_item is not None else "",
-                    value_item.text() if value_item is not None else "",
-                    time_item.text() if time_item is not None else "",
+                    str(node_id),
+                    model.cell_text(row, 2),
+                    model.cell_text(row, 3),
+                    model.cell_text(row, 4),
                 )
             )
         return rows
@@ -681,14 +664,11 @@ class MonitorTab(WorkbenchPage):
         self.mode_combo.blockSignals(True)
         self.mode_combo.setCurrentText("Reporting")
         self.mode_combo.blockSignals(False)
-        for row in range(self.items_table.rowCount()):
-            self.items_table.setItem(row, 2, QTableWidgetItem("stopped"))
-            node_item = self.items_table.item(row, 0)
-            if node_item is not None:
-                node_item.setData(ITEM_HANDLE, None)
-            handle_item = self.items_table.item(row, 1)
-            if handle_item is not None:
-                handle_item.setText("")
+        model = self.items_table.row_model
+        for row in range(model.rowCount()):
+            model.set_cell(row, 2, "stopped", clear_foreground=True)
+            model.set_cell(row, 0, data=(ITEM_HANDLE, None))
+            model.set_cell(row, 1, "")
         self._set_status("Monitoring stopped; the subscription was deleted.")
         self._update_controls()
         self._update_counters()
@@ -713,23 +693,17 @@ class MonitorTab(WorkbenchPage):
         self._running = False
         self._subscription_id = None
         self._detach_listener()
-        for row in range(self.items_table.rowCount()):
-            node_item = self.items_table.item(row, 0)
-            if node_item is not None:
-                node_item.setData(ITEM_HANDLE, None)
-            handle_item = self.items_table.item(row, 1)
-            if handle_item is not None:
-                handle_item.setText("")
-            status_item = self.items_table.item(row, 2)
-            if status_item is not None:
-                status_item.setText("resubscribing…")
+        model = self.items_table.row_model
+        for row in range(model.rowCount()):
+            model.set_cell(row, 0, data=(ITEM_HANDLE, None))
+            model.set_cell(row, 1, "")
+            model.set_cell(row, 2, "resubscribing…", clear_foreground=True)
         self._on_start()
 
     def _subscribe_nodes(self, node_ids: list[str], rows: list[int]) -> None:
+        model = self.items_table.row_model
         for row in rows:
-            status_item = self.items_table.item(row, 2)
-            if status_item is not None:
-                status_item.setText("subscribing…")
+            model.set_cell(row, 2, "subscribing…", clear_foreground=True)
 
         def done(infos: list[MonitoredItemInfo]) -> None:
             for info in infos:
@@ -753,13 +727,11 @@ class MonitorTab(WorkbenchPage):
 
     def _subscribe_failed(self, node_ids: list[str], message: str) -> None:
         _logger.warning("Subscribing %s failed: %s", node_ids, message)
+        model = self.items_table.row_model
         for node_id in node_ids:
             row = self._find_item_row(node_id)
             if row is not None:
-                status_item = self.items_table.item(row, 2)
-                if status_item is not None:
-                    status_item.setText(f"failed: {message}")
-                    status_item.setForeground(QColor(ERROR))
+                model.set_cell(row, 2, f"failed: {message}", foreground=QColor(ERROR))
         self._set_status(f"Subscribing failed: {message}", error=True)
         self.items_changed.emit()
 
@@ -843,37 +815,26 @@ class MonitorTab(WorkbenchPage):
         bar = table.verticalScrollBar()
         follow = bar.value() >= bar.maximum() - 2
 
-        row = table.rowCount()
-        table.insertRow(row)
         received = notification.received_at.astimezone().strftime("%H:%M:%S.%f")[:-3]
         value_text = notification.value_text
         if len(value_text) > _VALUE_CELL_CHARS:
             value_text = value_text[: _VALUE_CELL_CHARS - 1] + "…"
-        cells = [
-            received,
-            notification.node_id,
-            value_text,
-            notification.status,
-            notification.source_timestamp or "",
-        ]
-        for column, text in enumerate(cells):
-            item = QTableWidgetItem(text)
-            if column == 0:
-                item.setData(NOTIFICATION_PAYLOAD, notification)
-            if column == 2:
-                item.setFont(mono_font(9))
-                item.setToolTip(notification.value_text)
-            if column == 4 and notification.server_timestamp:
-                item.setToolTip(
-                    f"Source: {notification.source_timestamp or '-'}\n"
-                    f"Server: {notification.server_timestamp}"
-                )
-            if notification.status != "Good" and column == 3:
-                item.setForeground(QColor(ERROR))
-            table.setItem(row, column, item)
-
-        while table.rowCount() > int(self.max_rows_spin.value()):
-            table.removeRow(0)
+        bad = notification.status != "Good"
+        source_tooltip = (
+            f"Source: {notification.source_timestamp or '-'}\nServer: {notification.server_timestamp}"
+            if notification.server_timestamp
+            else ""
+        )
+        model = table.row_model
+        model.append_row(
+            [
+                Cell(text=received, data={NOTIFICATION_PAYLOAD: notification}),
+                notification.node_id,
+                Cell(text=value_text, tooltip=notification.value_text, font=mono_font(9)),
+                Cell(text=notification.status, foreground=QColor(ERROR) if bad else None),
+                Cell(text=notification.source_timestamp or "", tooltip=source_tooltip),
+            ]
+        )
         if follow:
             table.scrollToBottom()
         self._update_counters()
@@ -910,7 +871,7 @@ class MonitorTab(WorkbenchPage):
             )
         if notification.node_id == self._trend_node:
             # Coalesce the redraw, so the paint cost does not follow the notification rate.
-            self._trend_timer.start()
+            self._trend_refresh.request()
 
     def _trim_trends(self) -> None:
         """Drop the oldest points after the "keep rows" bound shrank."""
@@ -922,7 +883,7 @@ class MonitorTab(WorkbenchPage):
                 self._trend_dropped[node_id] = self._trend_dropped.get(node_id, 0) + overflow
 
     def _clear_trends(self) -> None:
-        self._trend_timer.stop()
+        self._trend_refresh.stop()
         self._trends.clear()
         self._trend_dropped.clear()
         self._set_trend_node(None)
@@ -973,36 +934,32 @@ class MonitorTab(WorkbenchPage):
         value_text = notification.value_text
         if len(value_text) > _LATEST_CELL_CHARS:
             value_text = value_text[: _LATEST_CELL_CHARS - 1] + "…"
-        value_item = self.items_table.item(row, 3)
-        if value_item is None:
-            value_item = QTableWidgetItem()
-            value_item.setFont(mono_font(9))
-            self.items_table.setItem(row, 3, value_item)
-        value_item.setText(value_text)
-        value_item.setToolTip(notification.value_text)
-
-        status_item = self.items_table.item(row, 2)
-        if status_item is not None:
-            status_item.setText(notification.status)
-            status_item.setToolTip(f"Last notification: {notification.status}")
-            status_item.setForeground(QColor(ERROR) if notification.status != "Good" else QBrush())
-
-        timestamp_item = self.items_table.item(row, 4)
-        if timestamp_item is not None:
-            timestamp_item.setText(notification.source_timestamp or "")
-            timestamp_item.setToolTip(
+        model = self.items_table.row_model
+        model.set_cell(row, 3, value_text, tooltip=notification.value_text)
+        model.set_cell(
+            row,
+            2,
+            notification.status,
+            tooltip=f"Last notification: {notification.status}",
+            foreground=None if notification.status == "Good" else QColor(ERROR),
+            clear_foreground=notification.status == "Good",
+        )
+        model.set_cell(
+            row,
+            4,
+            notification.source_timestamp or "",
+            tooltip=(
                 f"Source: {notification.source_timestamp or '-'}\n"
                 f"Server: {notification.server_timestamp or '-'}\n"
                 f"Received: {notification.received_at.astimezone().isoformat(timespec='milliseconds')}"
-            )
-
-        count_item = self.items_table.item(row, 5)
-        if count_item is not None:
-            try:
-                count = int(count_item.text() or 0)
-            except ValueError:  # pragma: no cover - defensive
-                count = 0
-            count_item.setText(str(count + 1))
+            ),
+        )
+        count = model.cell_text(row, 5)
+        try:
+            value = int(count or 0)
+        except ValueError:  # pragma: no cover - defensive
+            value = 0
+        model.set_cell(row, 5, str(value + 1))
 
     def _on_pause_toggled(self, paused: bool) -> None:
         self._paused = paused
@@ -1083,9 +1040,7 @@ class MonitorTab(WorkbenchPage):
         return payloads
 
     def _on_max_rows_changed(self, value: int) -> None:
-        table = self.notifications_table
-        while table.rowCount() > int(value):
-            table.removeRow(0)
+        self.notifications_table.row_model.set_max_rows(int(value))
         self._trim_trends()
         self._refresh_trend()
         self._update_counters()
@@ -1159,10 +1114,13 @@ class MonitorTab(WorkbenchPage):
 
     def _update_counters(self) -> None:
         items = self.items_table.rowCount()
-        self.export_log_btn.setEnabled(self.notifications_table.rowCount() > 0)
+        log_model = self.notifications_table.row_model
+        self.export_log_btn.setEnabled(log_model.rowCount() > 0)
         parts = [f"{self._total_notifications} notification(s)", f"{items} monitored item(s)"]
         if self._subscription_id is not None:
             parts.append(f"subscription {self._subscription_id}")
         if self._dropped:
             parts.append(f"{self._dropped} not added while paused")
+        if log_model.dropped:
+            parts.append(f"{log_model.dropped} dropped by the Keep-rows bound")
         self.counters_label.setText(" · ".join(parts))

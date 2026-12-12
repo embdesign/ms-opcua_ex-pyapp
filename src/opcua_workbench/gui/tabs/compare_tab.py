@@ -46,8 +46,6 @@ from PySide6.QtWidgets import (
     QSizePolicy,
     QSpinBox,
     QSplitter,
-    QTableWidget,
-    QTableWidgetItem,
     QVBoxLayout,
     QWidget,
 )
@@ -78,6 +76,7 @@ from ...exporters import load_snapshot_file
 from ...models import TraversalConfig, TraversalProgress
 from ...reporting import write_comparison_html, write_comparison_json
 from ..async_runner import AsyncRunner, TaskHandle, await_with_time_limit
+from ..models_table import Cell, ModelTable
 from ..tab_notice import OptionsRow, TabNotice
 from ..theme import ERROR, mono_font
 from .namespace_scope_dialog import NamespaceScopeDialog
@@ -542,13 +541,8 @@ class CompareTab(QWidget):
         layout.addLayout(filter_row)
 
         splitter = QSplitter(Qt.Horizontal)
-        self.table = QTableWidget(0, len(_COLUMNS))
-        self.table.setHorizontalHeaderLabels(list(_COLUMNS))
-        self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
+        self.table = ModelTable(list(_COLUMNS))
         self.table.setSelectionMode(QAbstractItemView.SingleSelection)
-        self.table.setEditTriggers(QAbstractItemView.NoEditTriggers)
-        self.table.setSortingEnabled(False)
-        self.table.verticalHeader().setVisible(False)
         self.table.setHorizontalScrollMode(QAbstractItemView.ScrollPerPixel)
         header = self.table.horizontalHeader()
         header.setSectionResizeMode(QHeaderView.Interactive)
@@ -1052,13 +1046,15 @@ class CompareTab(QWidget):
         if needle:
             rows = [row for row in rows if needle in " ".join(difference_row(row)).lower()]
         self._rows = rows
-        self.table.setRowCount(len(rows))
-        for position, difference in enumerate(rows):
-            for column, text in enumerate(difference_row(difference)):
-                item = QTableWidgetItem(text)
-                if column == 0:
-                    item.setToolTip(_bucket_hint(difference.kind))
-                self.table.setItem(position, column, item)
+        self.table.row_model.set_rows(
+            [
+                [
+                    Cell(text=text, tooltip=_bucket_hint(difference.kind) if column == 0 else "")
+                    for column, text in enumerate(difference_row(difference))
+                ]
+                for difference in rows
+            ]
+        )
         if rows:
             self.table.selectRow(0)
         else:

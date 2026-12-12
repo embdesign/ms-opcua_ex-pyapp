@@ -24,8 +24,6 @@ from PySide6.QtWidgets import (
     QLabel,
     QPushButton,
     QSplitter,
-    QTableWidget,
-    QTableWidgetItem,
     QVBoxLayout,
     QWidget,
 )
@@ -36,6 +34,7 @@ from ...models import ServerStatusSnapshot
 from ...opcua.client_service import OpcUaService
 from ...opcua.server_diagnostics import SERVER_COUNTER_NODES, SERVER_LIMIT_NODES
 from ..async_runner import AsyncRunner
+from ..models_table import Cell, ModelTable
 from ..tab_notice import TabNotice
 from ..table_clipboard import install_copy_support
 from ..theme import ERROR, mono_font
@@ -106,12 +105,7 @@ class ServerTab(WorkbenchPage):
         status_layout.setContentsMargins(0, 0, 0, 0)
         status_layout.setSpacing(6)
         status_layout.addWidget(QLabel("Status, diagnostics summary and capability limits"))
-        self.values_table = QTableWidget(0, 4)
-        self.values_table.setHorizontalHeaderLabels(["Group", "Item", "Value", "Status"])
-        self.values_table.verticalHeader().setVisible(False)
-        self.values_table.setEditTriggers(QAbstractItemView.NoEditTriggers)
-        self.values_table.setAlternatingRowColors(True)
-        self.values_table.setSelectionBehavior(QAbstractItemView.SelectRows)
+        self.values_table = ModelTable(["Group", "Item", "Value", "Status"], mono_columns=(2,))
         self.values_table.setSelectionMode(QAbstractItemView.ExtendedSelection)
         install_copy_support(self.values_table, on_copied=self._on_table_copied)
         header = self.values_table.horizontalHeader()
@@ -128,12 +122,7 @@ class ServerTab(WorkbenchPage):
         self.monitor_label = QLabel("This session's live monitor: no subscription.")
         self.monitor_label.setObjectName("hintLabel")
         monitor_layout.addWidget(self.monitor_label)
-        self.monitor_table = QTableWidget(0, 4)
-        self.monitor_table.setHorizontalHeaderLabels(["NodeId", "Server handle", "Status", "Sampling (ms)"])
-        self.monitor_table.verticalHeader().setVisible(False)
-        self.monitor_table.setEditTriggers(QAbstractItemView.NoEditTriggers)
-        self.monitor_table.setAlternatingRowColors(True)
-        self.monitor_table.setSelectionBehavior(QAbstractItemView.SelectRows)
+        self.monitor_table = ModelTable(["NodeId", "Server handle", "Status", "Sampling (ms)"], mono_columns=(0,))
         self.monitor_table.setSelectionMode(QAbstractItemView.ExtendedSelection)
         install_copy_support(self.monitor_table, on_copied=self._on_table_copied)
         self.monitor_table.horizontalHeader().setSectionResizeMode(0, QHeaderView.Stretch)
@@ -220,16 +209,17 @@ class ServerTab(WorkbenchPage):
             rows.append(self._row("Limit", name, _text(snapshot.limits.get(name)), snapshot))
 
         table = self.values_table
-        table.setRowCount(len(rows))
-        for index, (group, name, value, status, error) in enumerate(rows):
-            for column, text in enumerate((group, name, value, status)):
-                item = QTableWidgetItem(text)
-                item.setFlags(item.flags() & ~Qt.ItemIsEditable)
-                if column == 2:
-                    item.setFont(mono_font(9))
-                if column == 3 and error:
-                    item.setForeground(QColor(ERROR))
-                table.setItem(index, column, item)
+        table.row_model.set_rows(
+            [
+                [
+                    group,
+                    name,
+                    Cell(text=value, font=mono_font(9)),
+                    Cell(text=status, foreground=QColor(ERROR) if error else None),
+                ]
+                for group, name, value, status, error in rows
+            ]
+        )
 
         self._fill_monitor(snapshot)
         self.last_label.setText(f"Read at {snapshot.received_at.astimezone().strftime('%H:%M:%S')}.")
@@ -258,22 +248,17 @@ class ServerTab(WorkbenchPage):
             self.monitor_label.setText("This session's live monitor: no subscription.")
 
         table = self.monitor_table
-        table.setRowCount(len(items))
-        for row, info in enumerate(items):
-            values = [
-                info.node_id,
-                "" if info.client_handle is None else str(info.client_handle),
-                info.status,
-                f"{info.sampling_interval_ms:.0f}",
+        table.row_model.set_rows(
+            [
+                [
+                    Cell(text=info.node_id, font=mono_font(9)),
+                    "" if info.client_handle is None else str(info.client_handle),
+                    Cell(text=info.status, foreground=QColor(ERROR) if not info.ok else None),
+                    f"{info.sampling_interval_ms:.0f}",
+                ]
+                for info in items
             ]
-            for column, text in enumerate(values):
-                item = QTableWidgetItem(text)
-                item.setFlags(item.flags() & ~Qt.ItemIsEditable)
-                if column == 0:
-                    item.setFont(mono_font(9))
-                if column == 2 and not info.ok:
-                    item.setForeground(QColor(ERROR))
-                table.setItem(row, column, item)
+        )
 
     # -- controls ----------------------------------------------------------
     def _on_export_snapshot(self) -> None:

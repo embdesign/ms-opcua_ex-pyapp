@@ -20,8 +20,6 @@ from PySide6.QtWidgets import (
     QLabel,
     QLineEdit,
     QPushButton,
-    QTableWidget,
-    QTableWidgetItem,
     QTextEdit,
     QVBoxLayout,
     QWidget,
@@ -29,6 +27,7 @@ from PySide6.QtWidgets import (
 
 from ...models import NodeDetails, ValueSnapshot
 from ..async_runner import AsyncRunner
+from ..models_table import Cell, ModelTable
 from .base import TabRuntime
 
 _logger = logging.getLogger(__name__)
@@ -69,11 +68,8 @@ class InspectorPanel(TabRuntime, QWidget):
 
         attributes = QGroupBox("Attributes")
         attribute_layout = QVBoxLayout(attributes)
-        self.attribute_table = QTableWidget(0, 2)
-        self.attribute_table.setHorizontalHeaderLabels(["Attribute", "Value"])
+        self.attribute_table = ModelTable(["Attribute", "Value"])
         self.attribute_table.horizontalHeader().setSectionResizeMode(1, QHeaderView.Stretch)
-        self.attribute_table.verticalHeader().setVisible(False)
-        self.attribute_table.setEditTriggers(QTableWidget.NoEditTriggers)
         attribute_layout.addWidget(self.attribute_table)
         layout.addWidget(attributes, 2)
 
@@ -121,19 +117,13 @@ class InspectorPanel(TabRuntime, QWidget):
         )
 
     def _on_details(self, details: NodeDetails) -> None:
-        rows = [
-            (attribute.attribute, attribute.display or str(attribute.value))
-            for attribute in details.attributes
-        ]
-        self.attribute_table.setRowCount(len(rows))
-        for row, (name, value) in enumerate(rows):
-            self.attribute_table.setItem(row, 0, QTableWidgetItem(name))
-            item = QTableWidgetItem(value)
-            item.setToolTip(value)
-            self.attribute_table.setItem(row, 1, item)
+        attributes = [(attribute.attribute, attribute.display or str(attribute.value)) for attribute in details.attributes]
+        self.attribute_table.row_model.set_rows(
+            [[name, Cell(text=value, tooltip=value)] for name, value in attributes]
+        )
         record = details.record
         self._set_status(
-            f"{record.node_class} {record.node_id} · {len(rows)} attribute(s), "
+            f"{record.node_class} {record.node_id} · {len(attributes)} attribute(s), "
             f"{len(details.references)} reference(s)."
         )
 

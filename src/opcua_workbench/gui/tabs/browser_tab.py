@@ -22,8 +22,6 @@ from PySide6.QtWidgets import (
     QPushButton,
     QSpinBox,
     QSplitter,
-    QTableWidget,
-    QTableWidgetItem,
     QTabWidget,
     QTreeWidget,
     QTreeWidgetItem,
@@ -51,6 +49,7 @@ from ...opcua.attributes import format_attribute_value
 from ...opcua.browse import parse_node_id
 from ...opcua.client_service import OpcUaService
 from ..async_runner import AsyncRunner
+from ..models_table import Cell, ModelTable
 from ..tab_notice import TabNotice
 from ..table_clipboard import install_copy_support
 from ..theme import ACCENT, mono_font
@@ -256,29 +255,18 @@ class BrowserTab(WorkbenchPage):
     def _build_details(self) -> QWidget:
         self.details_tabs = QTabWidget()
 
-        self.attributes_table = QTableWidget(0, 3)
-        self.attributes_table.setHorizontalHeaderLabels(["Attribute", "Value", "Status"])
-        self.attributes_table.verticalHeader().setVisible(False)
-        self.attributes_table.setEditTriggers(QAbstractItemView.NoEditTriggers)
-        self.attributes_table.setSelectionBehavior(QAbstractItemView.SelectRows)
+        self.attributes_table = ModelTable(["Attribute", "Value", "Status"], word_wrap=True)
         self.attributes_table.setSelectionMode(QAbstractItemView.ExtendedSelection)
-        self.attributes_table.setAlternatingRowColors(True)
-        self.attributes_table.setWordWrap(True)
         self.attributes_table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeToContents)
         self.attributes_table.horizontalHeader().setSectionResizeMode(1, QHeaderView.Stretch)
         self.attributes_table.horizontalHeader().setSectionResizeMode(2, QHeaderView.ResizeToContents)
         install_copy_support(self.attributes_table, on_copied=self._on_table_copied)
         self.details_tabs.addTab(self.attributes_table, "Attributes")
 
-        self.references_table = QTableWidget(0, 5)
-        self.references_table.setHorizontalHeaderLabels(
+        self.references_table = ModelTable(
             ["Direction", "Reference type", "Target", "Target NodeId", "Node class"]
         )
-        self.references_table.verticalHeader().setVisible(False)
-        self.references_table.setEditTriggers(QAbstractItemView.NoEditTriggers)
-        self.references_table.setSelectionBehavior(QAbstractItemView.SelectRows)
         self.references_table.setSelectionMode(QAbstractItemView.ExtendedSelection)
-        self.references_table.setAlternatingRowColors(True)
         self.references_table.horizontalHeader().setSectionResizeMode(2, QHeaderView.Stretch)
         self.references_table.doubleClicked.connect(self._on_reference_activated)
         install_copy_support(self.references_table, on_copied=self._on_table_copied)
@@ -748,39 +736,33 @@ class BrowserTab(WorkbenchPage):
         self._engineering = None
 
     def _fill_attributes(self, attributes: list[AttributeResult]) -> None:
-        table = self.attributes_table
-        table.setRowCount(len(attributes))
-        for row, attribute in enumerate(attributes):
-            name_item = QTableWidgetItem(attribute.attribute)
-            name_item.setFlags(name_item.flags() & ~Qt.ItemIsEditable)
-            text = attribute.display if attribute.display is not None else _format_cell(attribute.value)
-            value_item = QTableWidgetItem(text)
-            value_item.setFlags(value_item.flags() & ~Qt.ItemIsEditable)
-            if not attribute.ok:
-                value_item.setToolTip(attribute.status)
-            status_item = QTableWidgetItem(attribute.status)
-            status_item.setFlags(status_item.flags() & ~Qt.ItemIsEditable)
-            table.setItem(row, 0, name_item)
-            table.setItem(row, 1, value_item)
-            table.setItem(row, 2, status_item)
+        self.attributes_table.row_model.set_rows(
+            [
+                [
+                    attribute.attribute,
+                    Cell(
+                        text=attribute.display if attribute.display is not None else _format_cell(attribute.value),
+                        tooltip="" if attribute.ok else attribute.status,
+                    ),
+                    attribute.status,
+                ]
+                for attribute in attributes
+            ]
+        )
 
     def _fill_references(self, references: list[Any]) -> None:
-        table = self.references_table
-        table.setRowCount(len(references))
-        for row, reference in enumerate(references):
-            values = [
-                reference.direction,
-                reference.reference_type_name or reference.reference_type,
-                reference.target_display_name or reference.target_browse_name,
-                reference.target_node_id,
-                reference.target_node_class,
+        self.references_table.row_model.set_rows(
+            [
+                [
+                    reference.direction,
+                    reference.reference_type_name or reference.reference_type,
+                    reference.target_display_name or reference.target_browse_name,
+                    Cell(text=reference.target_node_id, data={Qt.UserRole: reference.target_node_id}),
+                    reference.target_node_class,
+                ]
+                for reference in references
             ]
-            for column, value in enumerate(values):
-                item = QTableWidgetItem(value)
-                item.setFlags(item.flags() & ~Qt.ItemIsEditable)
-                if column == 3:
-                    item.setData(Qt.UserRole, reference.target_node_id)
-                table.setItem(row, column, item)
+        )
 
     def _on_reference_activated(self, index: Any) -> None:
         item = self.references_table.item(index.row(), 3)

@@ -24,8 +24,6 @@ from PySide6.QtWidgets import (
     QLabel,
     QLineEdit,
     QPushButton,
-    QTableWidget,
-    QTableWidgetItem,
     QVBoxLayout,
     QWidget,
 )
@@ -33,6 +31,7 @@ from PySide6.QtWidgets import (
 from ...config import ConnectionSettings
 from ...models import ConnectionInfo, DiscoveryResult
 from ..async_runner import AsyncRunner
+from ..models_table import ModelTable
 from ..theme import set_chip_state
 from .base import WorkbenchPage
 
@@ -140,12 +139,8 @@ class ConnectionPage(WorkbenchPage):
 
         endpoints = QGroupBox("Advertised endpoints")
         endpoint_layout = QVBoxLayout(endpoints)
-        self.endpoint_table = QTableWidget(0, 4)
-        self.endpoint_table.setHorizontalHeaderLabels(["Policy", "Mode", "Tokens", "URL"])
+        self.endpoint_table = ModelTable(["Policy", "Mode", "Tokens", "URL"])
         self.endpoint_table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
-        self.endpoint_table.verticalHeader().setVisible(False)
-        self.endpoint_table.setEditTriggers(QTableWidget.NoEditTriggers)
-        self.endpoint_table.setSelectionBehavior(QTableWidget.SelectRows)
         endpoint_layout.addWidget(self.endpoint_table)
         layout.addWidget(endpoints, 1)
 
@@ -200,18 +195,17 @@ class ConnectionPage(WorkbenchPage):
 
     def _on_discovery(self, discovery: DiscoveryResult) -> None:
         self._connecting = False
-        self.endpoint_table.setRowCount(len(discovery.endpoints))
-        for row, endpoint in enumerate(discovery.endpoints):
-            values = (
-                endpoint.security_policy_label,
-                endpoint.security_mode,
-                ", ".join(endpoint.token_types),
-                endpoint.endpoint_url,
-            )
-            for column, value in enumerate(values):
-                item = QTableWidgetItem(value)
-                item.setFlags(item.flags() & ~Qt.ItemIsEditable)
-                self.endpoint_table.setItem(row, column, item)
+        self.endpoint_table.row_model.set_rows(
+            [
+                (
+                    endpoint.security_policy_label,
+                    endpoint.security_mode,
+                    ", ".join(endpoint.token_types),
+                    endpoint.endpoint_url,
+                )
+                for endpoint in discovery.endpoints
+            ]
+        )
         name = discovery.server_application.get("application_name") or "unknown server"
         self._set_status(f"{len(discovery.endpoints)} endpoint(s) from {name}.")
         self._apply_idle_ui()

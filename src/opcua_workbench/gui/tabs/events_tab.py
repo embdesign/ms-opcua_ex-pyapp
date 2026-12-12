@@ -38,8 +38,6 @@ from PySide6.QtWidgets import (
     QPushButton,
     QSpinBox,
     QSplitter,
-    QTableWidget,
-    QTableWidgetItem,
     QVBoxLayout,
     QWidget,
 )
@@ -75,6 +73,7 @@ from ...operator_text import (
     condition_state_text,
 )
 from ..async_runner import AsyncRunner
+from ..models_table import Cell, ModelTable
 from ..selection_marker import SelectionMarker
 from ..tab_notice import OptionsRow, TabNotice
 from ..theme import ERROR, mono_font
@@ -294,12 +293,7 @@ class EventsTab(WorkbenchPage):
         sources_layout = QVBoxLayout(sources_box)
         sources_layout.setContentsMargins(0, 0, 0, 0)
         sources_layout.addWidget(QLabel("Event sources"))
-        self.sources_table = QTableWidget(0, 3)
-        self.sources_table.setHorizontalHeaderLabels(["NodeId", "Status", "Handle"])
-        self.sources_table.verticalHeader().setVisible(False)
-        self.sources_table.setEditTriggers(QAbstractItemView.NoEditTriggers)
-        self.sources_table.setAlternatingRowColors(True)
-        self.sources_table.setSelectionBehavior(QAbstractItemView.SelectRows)
+        self.sources_table = ModelTable(["NodeId", "Status", "Handle"])
         self.sources_table.setSelectionMode(QAbstractItemView.ExtendedSelection)
         self.sources_table.horizontalHeader().setSectionResizeMode(0, QHeaderView.Stretch)
         self.sources_table.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeToContents)
@@ -313,12 +307,11 @@ class EventsTab(WorkbenchPage):
         log_layout = QVBoxLayout(log_box)
         log_layout.setContentsMargins(0, 0, 0, 0)
         log_layout.addWidget(QLabel("Events (newest last)"))
-        self.events_table = QTableWidget(0, 6)
-        self.events_table.setHorizontalHeaderLabels(["Received", "Time", "Severity", "Type", "Source", "Message"])
-        self.events_table.verticalHeader().setVisible(False)
-        self.events_table.setEditTriggers(QAbstractItemView.NoEditTriggers)
-        self.events_table.setAlternatingRowColors(True)
-        self.events_table.setSelectionBehavior(QAbstractItemView.SelectRows)
+        self.events_table = ModelTable(
+            ["Received", "Time", "Severity", "Type", "Source", "Message"],
+            max_rows=DEFAULT_EVENT_KEEP_ROWS,
+            mono_columns=(1,),
+        )
         self.events_table.setSelectionMode(QAbstractItemView.SingleSelection)
         header = self.events_table.horizontalHeader()
         header.setSectionResizeMode(0, QHeaderView.ResizeToContents)
@@ -365,14 +358,9 @@ class EventsTab(WorkbenchPage):
         state_layout.addWidget(
             QLabel("Alarm summary — condition state read on demand (never inferred from an event)")
         )
-        self.state_table = QTableWidget(0, 8)
-        self.state_table.setHorizontalHeaderLabels(
+        self.state_table = ModelTable(
             ["Condition", "Name", "Acked", "Confirmed", "Enabled", "Retain", "Last severity", "Status"]
         )
-        self.state_table.verticalHeader().setVisible(False)
-        self.state_table.setEditTriggers(QAbstractItemView.NoEditTriggers)
-        self.state_table.setAlternatingRowColors(True)
-        self.state_table.setSelectionBehavior(QAbstractItemView.SelectRows)
         state_header = self.state_table.horizontalHeader()
         for column in range(7):
             state_header.setSectionResizeMode(column, QHeaderView.ResizeToContents)
@@ -407,9 +395,9 @@ class EventsTab(WorkbenchPage):
             self._subscription_id = None
             self._selected_notification = None
             self._condition_busy = False
-            self.sources_table.setRowCount(0)
-            self.events_table.setRowCount(0)
-            self.state_table.setRowCount(0)
+            self.sources_table.row_model.clear()
+            self.events_table.row_model.clear()
+            self.state_table.row_model.clear()
             self.details_view.clear()
             self._total_events = 0
             self._stored_events = 0
@@ -503,8 +491,7 @@ class EventsTab(WorkbenchPage):
         self._remove_source_rows(rows)
 
     def _remove_source_rows(self, rows: list[int]) -> None:
-        for row in sorted(rows, reverse=True):
-            self.sources_table.removeRow(row)
+        self.sources_table.row_model.remove_rows(rows)
         self._set_status(f"Removed {len(rows)} event source(s) from the list.")
         self._update_controls()
         self._update_counters()
@@ -514,26 +501,23 @@ class EventsTab(WorkbenchPage):
         if self._running:
             self._set_status("Stop the event subscription before clearing the list.")
             return
-        self.sources_table.setRowCount(0)
+        self.sources_table.row_model.clear()
         self._update_controls()
         self._update_counters()
         self.sources_changed.emit()
 
     def _append_source_row(self, node_id: str, status: str) -> int:
-        row = self.sources_table.rowCount()
-        self.sources_table.insertRow(row)
-        node_item = QTableWidgetItem(node_id)
-        node_item.setData(SOURCE_NODE_ID, node_id)
-        node_item.setData(SOURCE_HANDLE, None)
-        self.sources_table.setItem(row, 0, node_item)
-        self.sources_table.setItem(row, 1, QTableWidgetItem(status))
-        self.sources_table.setItem(row, 2, QTableWidgetItem(""))
+        model = self.sources_table.row_model
+        row = model.append_row(
+            [Cell(text=node_id, data={SOURCE_NODE_ID: node_id, SOURCE_HANDLE: None}), status, ""]
+        )
+        assert row is not None  # the source list is unbounded
         return row
 
     def _find_source_row(self, node_id: str) -> int | None:
-        for row in range(self.sources_table.rowCount()):
-            item = self.sources_table.item(row, 0)
-            if item is not None and item.data(SOURCE_NODE_ID) == node_id:
+        model = self.sources_table.row_model
+        for row in range(model.rowCount()):
+            if model.cell_data(row, 0, SOURCE_NODE_ID) == node_id:
                 return row
         return None
 
@@ -541,26 +525,26 @@ class EventsTab(WorkbenchPage):
         row = self._find_source_row(info.node_id)
         if row is None:
             row = self._append_source_row(info.node_id, info.status)
-        node_item = self.sources_table.item(row, 0)
-        if node_item is not None:
-            node_item.setData(SOURCE_HANDLE, info.client_handle)
-        handle_item = self.sources_table.item(row, 2)
-        if handle_item is not None:
-            handle_item.setText("" if info.client_handle is None else str(info.client_handle))
-        status_item = self.sources_table.item(row, 1)
-        if status_item is not None:
-            status_item.setText(info.status if info.ok else f"rejected: {info.status}")
-            status_item.setToolTip(info.detail or info.status)
-            if not info.ok:
-                status_item.setForeground(QColor(ERROR))
+        model = self.sources_table.row_model
+        model.set_cell(row, 0, data=(SOURCE_HANDLE, info.client_handle))
+        model.set_cell(row, 2, "" if info.client_handle is None else str(info.client_handle))
+        model.set_cell(
+            row,
+            1,
+            info.status if info.ok else f"rejected: {info.status}",
+            tooltip=info.detail or info.status,
+            foreground=None if info.ok else QColor(ERROR),
+            clear_foreground=info.ok,
+        )
         self.sources_changed.emit()
 
     def _source_node_ids(self) -> list[str]:
+        model = self.sources_table.row_model
         node_ids: list[str] = []
-        for row in range(self.sources_table.rowCount()):
-            item = self.sources_table.item(row, 0)
-            if item is not None and item.data(SOURCE_NODE_ID):
-                node_ids.append(str(item.data(SOURCE_NODE_ID)))
+        for row in range(model.rowCount()):
+            node_id = model.cell_data(row, 0, SOURCE_NODE_ID)
+            if node_id:
+                node_ids.append(str(node_id))
         return node_ids
 
     @property
@@ -636,14 +620,11 @@ class EventsTab(WorkbenchPage):
         self._running = False
         self._subscription_id = None
         self._detach_listener()
-        for row in range(self.sources_table.rowCount()):
-            self.sources_table.setItem(row, 1, QTableWidgetItem("stopped"))
-            node_item = self.sources_table.item(row, 0)
-            if node_item is not None:
-                node_item.setData(SOURCE_HANDLE, None)
-            handle_item = self.sources_table.item(row, 2)
-            if handle_item is not None:
-                handle_item.setText("")
+        model = self.sources_table.row_model
+        for row in range(model.rowCount()):
+            model.set_cell(row, 1, "stopped", clear_foreground=True)
+            model.set_cell(row, 0, data=(SOURCE_HANDLE, None))
+            model.set_cell(row, 2, "")
         self._set_status("Event monitoring stopped; the subscription was deleted.")
         self._update_controls()
         self._update_counters()
@@ -664,23 +645,17 @@ class EventsTab(WorkbenchPage):
         self._running = False
         self._subscription_id = None
         self._detach_listener()
-        for row in range(self.sources_table.rowCount()):
-            node_item = self.sources_table.item(row, 0)
-            if node_item is not None:
-                node_item.setData(SOURCE_HANDLE, None)
-            handle_item = self.sources_table.item(row, 2)
-            if handle_item is not None:
-                handle_item.setText("")
-            status_item = self.sources_table.item(row, 1)
-            if status_item is not None:
-                status_item.setText("resubscribing…")
+        model = self.sources_table.row_model
+        for row in range(model.rowCount()):
+            model.set_cell(row, 0, data=(SOURCE_HANDLE, None))
+            model.set_cell(row, 2, "")
+            model.set_cell(row, 1, "resubscribing…", clear_foreground=True)
         self._on_start()
 
     def _subscribe_sources(self, node_ids: list[str], rows: list[int]) -> None:
+        model = self.sources_table.row_model
         for row in rows:
-            status_item = self.sources_table.item(row, 1)
-            if status_item is not None:
-                status_item.setText("subscribing…")
+            model.set_cell(row, 1, "subscribing…", clear_foreground=True)
 
         def done(infos: list[EventSourceInfo]) -> None:
             for info in infos:
@@ -704,13 +679,11 @@ class EventsTab(WorkbenchPage):
 
     def _subscribe_failed(self, node_ids: list[str], message: str) -> None:
         _logger.warning("Subscribing event sources %s failed: %s", node_ids, message)
+        model = self.sources_table.row_model
         for node_id in node_ids:
             row = self._find_source_row(node_id)
             if row is not None:
-                status_item = self.sources_table.item(row, 1)
-                if status_item is not None:
-                    status_item.setText(f"failed: {message}")
-                    status_item.setForeground(QColor(ERROR))
+                model.set_cell(row, 1, f"failed: {message}", foreground=QColor(ERROR))
         self._set_status(f"Subscribing failed: {message}", error=True)
         self.sources_changed.emit()
 
@@ -742,34 +715,27 @@ class EventsTab(WorkbenchPage):
             event_time = event_time[:_MAX_TIME_CELL_CHARS]
         source = notification.source_name or notification.source_node
 
-        row = table.rowCount()
-        table.insertRow(row)
+        row_payload = {EVENT_PAYLOAD: notification, EVENT_SOURCE: "stored" if stored else "live"}
         received = (
             "stored"
             if stored
             else notification.received_at.astimezone().strftime("%H:%M:%S.%f")[:-3]
         )
-        cells = [
-            received,
-            event_time,
-            "" if notification.severity is None else str(notification.severity),
-            notification.event_type,
-            source,
-            message,
-        ]
-        for column, text in enumerate(cells):
-            item = QTableWidgetItem(text)
-            if column == 0:
-                item.setData(EVENT_PAYLOAD, notification)
-                item.setData(EVENT_SOURCE, "stored" if stored else "live")
-                if stored:
-                    item.setToolTip("Read from the server's stored events (ReadEventDetails).")
-            if column == 5:
-                item.setToolTip(notification.message)
-            table.setItem(row, column, item)
-
-        while table.rowCount() > int(self.max_rows_spin.value()):
-            table.removeRow(0)
+        model = table.row_model
+        model.append_row(
+            [
+                Cell(
+                    text=received,
+                    tooltip="Read from the server's stored events (ReadEventDetails)." if stored else "",
+                    data=row_payload,
+                ),
+                event_time,
+                "" if notification.severity is None else str(notification.severity),
+                notification.event_type,
+                source,
+                Cell(text=message, tooltip=notification.message),
+            ]
+        )
         if follow:
             table.scrollToBottom()
         self._update_counters()
@@ -782,8 +748,8 @@ class EventsTab(WorkbenchPage):
         )
 
     def _on_clear_events(self) -> None:
-        self.events_table.setRowCount(0)
-        self.state_table.setRowCount(0)
+        self.events_table.row_model.clear()
+        self.state_table.row_model.clear()
         self.details_view.clear()
         self._selected_notification = None
         self._total_events = 0
@@ -879,9 +845,9 @@ class EventsTab(WorkbenchPage):
         """Condition nodes seen in the event table, first appearance first."""
         ids: list[str] = []
         seen: set[str] = set()
-        for row in range(self.events_table.rowCount()):
-            item = self.events_table.item(row, 0)
-            payload = item.data(EVENT_PAYLOAD) if item is not None else None
+        model = self.events_table.row_model
+        for row in range(model.rowCount()):
+            payload = model.cell_data(row, 0, EVENT_PAYLOAD)
             if isinstance(payload, EventNotification) and payload.condition_node_id:
                 node_id = payload.condition_node_id
                 if node_id not in seen:
@@ -926,23 +892,28 @@ class EventsTab(WorkbenchPage):
         )
 
     def _fill_condition_states(self, snapshot: ConditionStateSnapshot) -> None:
-        table = self.state_table
-        table.setRowCount(len(snapshot.conditions))
-        for row, condition in enumerate(snapshot.conditions):
-            cells = [
-                condition.node_id,
-                condition.condition_name,
-                condition.acked_text(),
-                condition.confirmed_text(),
-                condition.enabled_text(),
-                condition.retain_text(),
-                "" if condition.last_severity is None else str(condition.last_severity),
-                condition.status if not condition.missing else "partial: " + ", ".join(condition.missing),
+        model = self.state_table.row_model
+        model.set_rows(
+            [
+                [
+                    Cell(text=condition.node_id, tooltip=condition.detail or condition.node_id),
+                    Cell(text=condition.condition_name, tooltip=condition.detail or condition.condition_name),
+                    Cell(text=condition.acked_text(), tooltip=condition.detail or condition.acked_text()),
+                    Cell(text=condition.confirmed_text(), tooltip=condition.detail or condition.confirmed_text()),
+                    Cell(text=condition.enabled_text(), tooltip=condition.detail or condition.enabled_text()),
+                    Cell(text=condition.retain_text(), tooltip=condition.detail or condition.retain_text()),
+                    Cell(
+                        text="" if condition.last_severity is None else str(condition.last_severity),
+                        tooltip=condition.detail,
+                    ),
+                    Cell(
+                        text=condition.status if not condition.missing else "partial: " + ", ".join(condition.missing),
+                        tooltip=condition.detail or condition.status,
+                    ),
+                ]
+                for condition in snapshot.conditions
             ]
-            for column, text in enumerate(cells):
-                item = QTableWidgetItem(text)
-                item.setToolTip(condition.detail or text)
-                table.setItem(row, column, item)
+        )
 
     def _on_export_log(self) -> None:
         """Write the rows the event table currently shows; nothing is re-read."""
@@ -987,18 +958,15 @@ class EventsTab(WorkbenchPage):
 
     def _event_payloads(self) -> list[EventNotification]:
         payloads: list[EventNotification] = []
-        table = self.events_table
-        for row in range(table.rowCount()):
-            item = table.item(row, 0)
-            payload = item.data(EVENT_PAYLOAD) if item is not None else None
+        model = self.events_table.row_model
+        for row in range(model.rowCount()):
+            payload = model.cell_data(row, 0, EVENT_PAYLOAD)
             if isinstance(payload, EventNotification):
                 payloads.append(payload)
         return payloads
 
     def _on_max_rows_changed(self, value: int) -> None:
-        table = self.events_table
-        while table.rowCount() > int(value):
-            table.removeRow(0)
+        self.events_table.row_model.set_max_rows(int(value))
         self._update_counters()
 
     def _on_event_selected(self) -> None:
@@ -1120,12 +1088,15 @@ class EventsTab(WorkbenchPage):
 
     def _update_counters(self) -> None:
         sources = self.sources_table.rowCount()
-        self.export_log_btn.setEnabled(self.events_table.rowCount() > 0)
+        log_model = self.events_table.row_model
+        self.export_log_btn.setEnabled(log_model.rowCount() > 0)
         parts = [f"{self._total_events} event(s)", f"{sources} source(s)"]
         if self._stored_events:
             parts.append(f"{self._stored_events} stored")
         if self._subscription_id is not None:
             parts.append(f"subscription {self._subscription_id}")
+        if log_model.dropped:
+            parts.append(f"{log_model.dropped} dropped by the Keep-rows bound")
         self.counters_label.setText(" · ".join(parts))
 
 

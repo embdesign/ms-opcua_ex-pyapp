@@ -26,14 +26,13 @@ from PySide6.QtWidgets import (
     QPushButton,
     QSpinBox,
     QSplitter,
-    QTableWidget,
-    QTableWidgetItem,
     QVBoxLayout,
     QWidget,
 )
 
 from ...defaults import MAX_KEEP_ROWS, MIN_KEEP_ROWS
 from ...models import MonitorNotification, iso_utc
+from ..models_table import Cell, ModelTable
 from ..tab_notice import TabNotice
 from ..theme import ERROR, mono_font
 from .base import WorkbenchPage
@@ -122,12 +121,10 @@ class UnifiedMonitorTab(WorkbenchPage):
         entry["title"] = title
         self._reload_filter()
         self._rebuild_items()
-        for row in range(self.notifications_table.rowCount()):
-            item = self.notifications_table.item(row, 0)
-            if item is not None and item.data(SESSION_CELL_KEY) is key:
-                session_item = self.notifications_table.item(row, 1)
-                if session_item is not None:
-                    session_item.setText(title)
+        model = self.notifications_table.row_model
+        for row in range(model.rowCount()):
+            if model.cell_data(row, 0, SESSION_CELL_KEY) is key:
+                model.set_cell(row, 1, title)
 
     def shutdown(self) -> None:
         super().shutdown()
@@ -186,14 +183,10 @@ class UnifiedMonitorTab(WorkbenchPage):
         left_layout = QVBoxLayout(left)
         left_layout.setContentsMargins(0, 0, 0, 0)
         left_layout.addWidget(QLabel("Monitored items of all sessions — latest value (updated in place)"))
-        self.items_table = QTableWidget(0, 6)
-        self.items_table.setHorizontalHeaderLabels(
-            ["Session", "NodeId", "Status", "Latest value", "Source timestamp", "Count"]
+        self.items_table = ModelTable(
+            ["Session", "NodeId", "Status", "Latest value", "Source timestamp", "Count"],
+            mono_columns=(1, 3),
         )
-        self.items_table.verticalHeader().setVisible(False)
-        self.items_table.setEditTriggers(QAbstractItemView.NoEditTriggers)
-        self.items_table.setAlternatingRowColors(True)
-        self.items_table.setSelectionBehavior(QAbstractItemView.SelectRows)
         self.items_table.setSelectionMode(QAbstractItemView.SingleSelection)
         self.items_table.itemSelectionChanged.connect(self._on_item_selected)
         header = self.items_table.horizontalHeader()
@@ -211,12 +204,11 @@ class UnifiedMonitorTab(WorkbenchPage):
         right_layout = QVBoxLayout(right)
         right_layout.setContentsMargins(0, 0, 0, 0)
         right_layout.addWidget(QLabel("Notifications of all sessions (newest last)"))
-        self.notifications_table = QTableWidget(0, 5)
-        self.notifications_table.setHorizontalHeaderLabels(["Received", "Session", "NodeId", "Status", "Value"])
-        self.notifications_table.verticalHeader().setVisible(False)
-        self.notifications_table.setEditTriggers(QAbstractItemView.NoEditTriggers)
-        self.notifications_table.setAlternatingRowColors(True)
-        self.notifications_table.setSelectionBehavior(QAbstractItemView.SelectRows)
+        self.notifications_table = ModelTable(
+            ["Received", "Session", "NodeId", "Status", "Value"],
+            max_rows=DEFAULT_MAX_ROWS,
+            mono_columns=(4,),
+        )
         self.notifications_table.setSelectionMode(QAbstractItemView.SingleSelection)
         self.notifications_table.itemSelectionChanged.connect(self._on_notification_selected)
         log_header = self.notifications_table.horizontalHeader()
@@ -343,30 +335,23 @@ class UnifiedMonitorTab(WorkbenchPage):
         bar = table.verticalScrollBar()
         follow = bar.value() >= bar.maximum() - 2
 
-        row = table.rowCount()
-        table.insertRow(row)
         title = self._sessions[key]["title"] if key in self._sessions else "?"
         received = notification.received_at.astimezone().strftime("%H:%M:%S.%f")[:-3]
         value_text = notification.value_text
         if len(value_text) > _VALUE_CELL_CHARS:
             value_text = value_text[: _VALUE_CELL_CHARS - 1] + "…"
-        cells = [received, title, notification.node_id, notification.status, value_text]
-        for column, text in enumerate(cells):
-            item = QTableWidgetItem(text)
-            item.setFlags(item.flags() & ~Qt.ItemIsEditable)
-            if column == 0:
-                item.setData(NOTIFICATION_PAYLOAD, notification)
-                item.setData(SESSION_CELL_KEY, key)
-            if column == 4:
-                item.setFont(mono_font(9))
-                item.setToolTip(notification.value_text)
-            if column == 3 and _is_bad_status(notification.status):
-                item.setForeground(QColor(ERROR))
-            table.setItem(row, column, item)
-
-        table.setRowHidden(row, not self._matches(key))
-        while table.rowCount() > int(self.max_rows_spin.value()):
-            table.removeRow(0)
+        model = table.row_model
+        model.append_row(
+            [
+                Cell(text=received, data={NOTIFICATION_PAYLOAD: notification, SESSION_CELL_KEY: key}),
+                title,
+                notification.node_id,
+                Cell(text=notification.status, foreground=QColor(ERROR) if _is_bad_status(notification.status) else None),
+                Cell(text=value_text, tooltip=notification.value_text, font=mono_font(9)),
+            ]
+        )
+        if model.rowCount():
+            table.setRowHidden(model.rowCount() - 1, not self._matches(key))
         if follow:
             table.scrollToBottom()
 
@@ -377,60 +362,51 @@ class UnifiedMonitorTab(WorkbenchPage):
             self._rebuild_items()
             return
         title = self._sessions[key]["title"] if key in self._sessions else "?"
-        session_item = table.item(row, 0)
-        if session_item is not None:
-            session_item.setText(title)
-        status_item = table.item(row, 2)
-        if status_item is not None:
-            status_item.setText(state["status"])
-            status_item.setForeground(QColor(ERROR) if _is_bad_status(state["status"]) else QColor())
-        value_item = table.item(row, 3)
-        if value_item is not None:
-            value_item.setText(state["value"])
-            latest = self._latest.get((key, node_id))
-            if latest is not None:
-                value_item.setToolTip(latest.value_text)
-        time_item = table.item(row, 4)
-        if time_item is not None:
-            time_item.setText(state["timestamp"])
-        count_item = table.item(row, 5)
-        if count_item is not None:
-            count_item.setText(str(state["count"]))
+        model = table.row_model
+        bad = _is_bad_status(state["status"])
+        latest = self._latest.get((key, node_id))
+        model.set_cell(row, 0, title)
+        model.set_cell(
+            row,
+            2,
+            state["status"],
+            foreground=QColor(ERROR) if bad else None,
+            clear_foreground=not bad,
+        )
+        model.set_cell(row, 3, state["value"], tooltip=latest.value_text if latest is not None else "")
+        model.set_cell(row, 4, state["timestamp"])
+        model.set_cell(row, 5, str(state["count"]))
 
     def _rebuild_items(self) -> None:
         table = self.items_table
         table.blockSignals(True)
-        table.setRowCount(0)
+        model = table.row_model
+        model.clear()
         self._rows.clear()
         for (key, node_id), state in self._items.items():
             if key not in self._sessions:
                 continue
-            row = table.rowCount()
-            table.insertRow(row)
-            cells = [
-                str(self._sessions[key]["title"]),
-                node_id,
-                state["status"],
-                state["value"],
-                state["timestamp"],
-                str(state["count"]),
-            ]
-            for column, text in enumerate(cells):
-                item = QTableWidgetItem(text)
-                item.setFlags(item.flags() & ~Qt.ItemIsEditable)
-                if column in (1, 3):
-                    item.setFont(mono_font(9))
-                if column == 2 and _is_bad_status(state["status"]):
-                    item.setForeground(QColor(ERROR))
-                table.setItem(row, column, item)
+            bad = _is_bad_status(state["status"])
+            row = model.append_row(
+                [
+                    str(self._sessions[key]["title"]),
+                    Cell(text=node_id, font=mono_font(9)),
+                    Cell(text=state["status"], foreground=QColor(ERROR) if bad else None),
+                    Cell(text=state["value"], font=mono_font(9)),
+                    state["timestamp"],
+                    str(state["count"]),
+                ]
+            )
+            if row is None:  # pragma: no cover - the item table is unbounded
+                continue
             self._rows[(key, node_id)] = row
             table.setRowHidden(row, not self._matches(key))
         table.blockSignals(False)
 
     def _hide_log_rows(self) -> None:
-        for row in range(self.notifications_table.rowCount()):
-            item = self.notifications_table.item(row, 0)
-            key = item.data(SESSION_CELL_KEY) if item is not None else None
+        model = self.notifications_table.row_model
+        for row in range(model.rowCount()):
+            key = model.cell_data(row, 0, SESSION_CELL_KEY)
             self.notifications_table.setRowHidden(row, not self._matches(key))
 
     # -- details -----------------------------------------------------------
@@ -500,16 +476,14 @@ class UnifiedMonitorTab(WorkbenchPage):
         self._update_counters()
 
     def _on_clear_notifications(self) -> None:
-        self.notifications_table.setRowCount(0)
+        self.notifications_table.row_model.clear()
         self.details_view.clear()
         self._total_notifications = 0
         self._dropped = 0
         self._update_counters()
 
     def _on_max_rows_changed(self, value: int) -> None:
-        table = self.notifications_table
-        while table.rowCount() > int(value):
-            table.removeRow(0)
+        self.notifications_table.row_model.set_max_rows(int(value))
         self._update_counters()
 
     def _update_counters(self) -> None:
@@ -520,6 +494,9 @@ class UnifiedMonitorTab(WorkbenchPage):
         ]
         if self._dropped:
             parts.append(f"{self._dropped} not added while paused")
+        log_dropped = self.notifications_table.row_model.dropped
+        if log_dropped:
+            parts.append(f"{log_dropped} dropped by the Keep-rows bound")
         self.counters_label.setText(" · ".join(parts))
         if not self._items:
             self._set_status(

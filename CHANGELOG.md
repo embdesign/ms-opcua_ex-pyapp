@@ -184,3 +184,41 @@ the installed distribution metadata (`pyproject.toml` is the only place to bump 
   rendering every key, managed rows read-only, theme apply persists and
   re-appears in the Appearance menu, an invalid endpoint refuses and writes
   nothing, no-change says so, filtering, and both windows touch no device).
+
+### Added — Phase 3, Increment 5 (model/view tables, coalesced repaints)
+- `gui/models_table.py`: the shared table layer every high-volume view now uses.
+  `RowModel` (a `QAbstractTableModel` of plain `Cell` records) is **bounded**: a
+  `max_rows` bound evicts the oldest rows first and counts every eviction in
+  `dropped`, which the page names in its status line — a dropped row is never
+  silent. `overflow="drop-newest"` refuses incoming rows instead, for views
+  where history matters more than the latest value. `ModelTable` is the
+  read-only `QTableView` the pages embed: monospace columns are a model role
+  instead of per-item font churn, and a small `QTableWidget`-shaped surface
+  (`item(r, c)` returning a read/write `CellHandle`, `itemSelectionChanged`,
+  `setRowCount`, `selectRow`, `setRangeSelected`, `currentRow`) keeps existing
+  page code and tests working while the fill paths move onto the model.
+  `CoalescedRepaint` merges repaint requests into one callback per interval, so
+  paint cost follows the screen and not the notification rate.
+- Converted every data table to the model/view path: the Live monitor's
+  monitored-item list and notification log, the merged **All monitors** tables,
+  the Events sources/log/alarm-summary tables, the History values table, the
+  Server status and monitored-item tables, the Tests results table, the
+  Compare differences table, the Connection endpoint table, the Inspector
+  attribute table, and the browser's Attributes and References tables. The
+  notification logs now enforce their **Keep rows** bound inside the model
+  (one eviction path, one counter) and report `N dropped by the Keep-rows
+  bound` next to the existing pause counter.
+- The Live monitor's trend redraw now runs through `CoalescedRepaint`
+  (250 ms) instead of a hand-rolled single-shot timer; the copy path
+  (`gui/table_clipboard.py`) already read through the model and works on the
+  new views unchanged. The browser's inspection **tree** stays a `QTreeWidget`
+  (lazy loading belongs there); only its tables were converted.
+- Both theme stylesheets gained `QTableView` selectors so the converted tables
+  keep the same border, alternating rows, gridlines and item padding.
+- Tests: `tests/integration/test_models_table.py` (bound eviction + dropped
+  counter, drop-newest refusal, shrink-now, clear resets the counter,
+  gap-safe `remove_rows`, resize grow/truncate, `set_cell` payload +
+  `dataChanged`, read-only flags, the compat surface including the
+  `itemSelectionChanged` mirror, and coalescing: twenty requests → one
+  repaint, `flush`, `stop`). The existing GUI assertions keep passing through
+  the shim — no test was rewritten to a new API.

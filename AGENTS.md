@@ -22,15 +22,19 @@ patterns from it, never import it, never edit it. The DCP project is likewise un
   guards that every `cli*.py` module, entry point and doc mention stay in step.
   The version is read from the installed distribution metadata; `pyproject.toml` +
   `uv sync` is the only place to bump it.
-- Status: **Phase 2 in progress** — the pure domain, protocol layer, composition
-  root, demo server and the GUI shell (activity bar, Connection/Address-space
-  pages, Inspector/Log docks, themes) are implemented and tested, and the
-  read-only engineering services are in place: bounded downloads, JSON/CSV/
-  NodeSet2 export/import, comparison, server diagnostics, live monitoring,
-  events, condition-state reads, history reads, trends, functional checks and
-  JSON/HTML reports. The GUI now hosts nine pages (Connection, Server, Address
-  space, Live monitor, Events, History, Tests, Compare, Export) wired through
-  `main_window.py`; the graph-aware browser (`gui/tabs/browser_tab.py`) is the
+- Status: **Phase 3 in progress (Increment 1 landed)** — Phase 2 is complete:
+  the pure domain, protocol layer, composition root, demo server and the
+  read-only engineering services are implemented and tested (bounded downloads,
+  JSON/CSV/NodeSet2 export/import, comparison, server diagnostics, live
+  monitoring, events, condition-state reads, history reads, trends, functional
+  checks and JSON/HTML reports). The window is now a **multi-session shell**:
+  `gui/session_workspace.py` (`SessionWorkspace`) owns one session's eight pages
+  (Connection, Server, Address space, Live monitor, Events, History, Tests,
+  Export) and its own service, and `gui/main_window.py` hosts any number of them
+  plus the window-level pages **All monitors** (`gui/tabs/unified_monitor_tab.py`),
+  **Compare** and **Logs & reports** (`gui/tabs/logs_tab.py`) behind an
+  11-button activity bar; the Inspector dock follows the active session via
+  `set_service`. The graph-aware browser (`gui/tabs/browser_tab.py`) is the
   full inspection tree. The Qt-free CLIs `opcua-wb-export`, `opcua-wb-compare`,
   `opcua-wb-read`, `opcua-wb-monitor`, `opcua-wb-events`, `opcua-wb-conditions`,
   `opcua-wb-history`, `opcua-wb-status` and `opcua-wb-check` are thin front ends
@@ -86,7 +90,16 @@ uv run python scripts/generate_example_nodeset.py  # regenerate examples/demo-no
   in subprocesses; extend its module list when adding a pure module.
 - **One composition root.** `session.py` is the only place that constructs transports,
   services or the per-session object graph. The GUI and the CLIs must not rebuild that
-  wiring.
+  wiring. `tests/unit/test_layer_boundaries.py` additionally forbids any `OpcUaService(...)`
+  call under `gui/`: `MainWindow.add_session()` gets each new session's service from
+  `open_session_context()`, and the window releases **every** session in
+  `window.services` (see `gui/app.py` and `tests/integration/gui_support.py`).
+- **One session mediator.** `gui/session_workspace.py` (`SessionWorkspace`) owns exactly
+  one session's pages, connection state and Qt wiring; `gui/main_window.py` is a shell
+  (activity bar, session/window stacks, docks, menus) and reaches a session only through
+  `window.workspace` / `window.workspaces`. The single-session compatibility properties on
+  the shell delegate to `workspaces[0]` — do not add new state to the shell; extend the
+  workspace. Building a workspace or a session performs **no device activity**.
 - **One client factory.** Only `opcua/session_setup.py` constructs an `asyncua.Client`;
   one instance per session. Session-less lookups (GetEndpoints, FindServers) use a
   short-lived channel inside that module and close it again.

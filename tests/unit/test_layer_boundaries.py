@@ -15,11 +15,14 @@ appears; the owner module must exist before its positive assertion is added.
 from __future__ import annotations
 
 import ast
+import inspect
 import subprocess
 import sys
 from pathlib import Path
 
 import pytest
+
+from opcua_workbench.opcua import history_service, write_service
 
 #: Modules documented as importing neither asyncua nor Qt (AGENTS.md, docs/architecture.md).
 _PURE_MODULES = (
@@ -55,9 +58,22 @@ _CLIENT_MODULE = "opcua/session_setup.py"
 _ASYNC_BRIDGE = "gui/async_runner.py"
 #: The only module that may send a write or a method call (Phase 5).
 _SEND_MODULE = "opcua/write_service.py"
+#: The only module that may send a HistoryUpdate.
+_HISTORY_UPDATE_MODULE = "opcua/history_service.py"
 #: The demo server writes its own local model and is never a client.
 _SEND_EXEMPT_PREFIXES = ("demo/",)
 _SEND_ATTRIBUTES = ("write_value", "call_method")
+_HISTORY_UPDATE_ATTRIBUTES = ("history_update",)
+#: Calls the read-only condition-state reader must never make.
+_MUTATING_ATTRIBUTES = (
+    "write_value",
+    "call_method",
+    "history_update",
+    "add_nodes",
+    "delete_nodes",
+    "condition_action",
+    "refresh_conditions",
+)
 
 
 @pytest.mark.parametrize("module", _PURE_MODULES)
@@ -128,6 +144,26 @@ def test_only_async_runner_imports_asyncio_in_the_gui() -> None:
     assert sites == {}, f"only {_ASYNC_BRIDGE} may bridge asyncio into the GUI: {sites}"
 
 
+def test_the_gui_never_constructs_a_service_itself() -> None:
+    """One composition root: every session's service comes from ``session.py``.
+
+    The window shell and the pages receive a service; they never build one. A
+    second construction site would silently fork the trust store, the namespace
+    table and the client, so the GUI tree is scanned for ``OpcUaService(...)``
+    calls (annotations and imports are fine).
+    """
+    gui_root = _PACKAGE_ROOT / "gui"
+    sites: dict[str, list[int]] = {}
+    if gui_root.is_dir():
+        for path in sorted(gui_root.rglob("*.py")):
+            tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "OpcUaService":
+                    relative = path.relative_to(_PACKAGE_ROOT).as_posix()
+                    sites.setdefault(relative, []).append(node.lineno)
+    assert sites == {}, f"build a session only in session.py (open_session_context): {sites}"
+
+
 def test_only_write_service_sends_writes_and_calls() -> None:
     """There is exactly one write/method-call implementation (owner lands in Phase 5)."""
     sites = _call_sites(_SEND_ATTRIBUTES, skip=(_SEND_MODULE,))
@@ -145,6 +181,65 @@ def test_only_write_service_sends_writes_and_calls() -> None:
             ):
                 filtered.setdefault(relative, []).append(node.lineno)
     assert filtered == {}, f"send a write/call through {_SEND_MODULE} instead: {filtered}"
+
+
+def _attribute_call_sites(attributes: tuple[str, ...]) -> dict[str, list[int]]:
+    """Every call to one of ``attributes`` as a method, keyed by relative path."""
+    sites: dict[str, list[int]] = {}
+    for path in sorted(_PACKAGE_ROOT.rglob("*.py")):
+        relative = path.relative_to(_PACKAGE_ROOT).as_posix()
+        tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.Call) or not isinstance(node.func, ast.Attribute):
+                continue
+            if node.func.attr in attributes:
+                sites.setdefault(relative, []).append(node.lineno)
+    return sites
+
+
+def test_only_history_service_sends_a_history_update() -> None:
+    """There is exactly one HistoryUpdate implementation."""
+    sites = _attribute_call_sites(_HISTORY_UPDATE_ATTRIBUTES)
+    assert set(sites) == {_HISTORY_UPDATE_MODULE}, (
+        f"send a HistoryUpdate only through {_HISTORY_UPDATE_MODULE}: {sites}"
+    )
+
+
+def test_condition_state_reader_is_read_only() -> None:
+    """The condition-state reader may only browse and read, never send."""
+    sites = _attribute_call_sites(_MUTATING_ATTRIBUTES)
+    assert "opcua/condition_state.py" not in sites, (
+        "opcua/condition_state.py must only browse and read: "
+        f"{sites.get('opcua/condition_state.py')}"
+    )
+
+
+def test_every_send_requires_an_authority() -> None:
+    """Every sending function states its authority: keyword-only, no default."""
+    for name in (
+        "send_prepared_write",
+        "send_prepared_call",
+        "write_variable",
+        "call_method",
+        "restore_value",
+        "condition_action",
+        "refresh_conditions",
+        "send_prepared_attribute_write",
+        "write_attribute_value",
+    ):
+        parameter = inspect.signature(getattr(write_service, name)).parameters.get("authorization")
+        assert parameter is not None, f"{name} must state the authority it sends under"
+        assert parameter.kind is inspect.Parameter.KEYWORD_ONLY, f"{name}: authorization must be keyword-only"
+        assert parameter.default is inspect.Parameter.empty, f"{name}: authorization must not have a default"
+
+
+@pytest.mark.parametrize("name", ["history_update", "send_prepared_history_update"])
+def test_history_update_requires_an_authority(name: str) -> None:
+    """The dormant HistoryUpdate senders already state their authority."""
+    parameter = inspect.signature(getattr(history_service, name)).parameters.get("authorization")
+    assert parameter is not None, f"{name} must state the authority it sends under"
+    assert parameter.kind is inspect.Parameter.KEYWORD_ONLY, f"{name}: authorization must be keyword-only"
+    assert parameter.default is inspect.Parameter.empty, f"{name}: authorization must not have a default"
 
 
 def test_pure_modules_do_not_import_the_protocol_or_gui_layer() -> None:

@@ -80,10 +80,13 @@ def main(argv: list[str] | None = None) -> int:
         return app.exec()
     finally:
         window.shutdown()
-        try:
-            runner.run_until_complete(context.service.shutdown, timeout=6.0)
-        except Exception as exc:  # pragma: no cover - best effort on exit
-            _logger.warning("Closing the OPC UA session on exit reported: %s", exc)
+        # Every session the window opened is released inside the loop — a leaked
+        # live client produces the interpreter-exit abort PySide6 is known for.
+        for service in list(window.services):
+            try:
+                runner.run_until_complete(service.shutdown, timeout=6.0)
+            except Exception as exc:  # pragma: no cover - best effort on exit
+                _logger.warning("Closing an OPC UA session on exit reported: %s", exc)
         runner.stop()
         # Destroy the widget tree before Python finalizes. PySide6 aborts in GC
         # ("bool_dealloc ... refcount error in a C extension") when live widgets are

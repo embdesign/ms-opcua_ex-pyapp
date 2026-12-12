@@ -2,17 +2,19 @@
 
 Layout model (the docking workbench):
 
-* a VS Code-like **activity bar** on the left switches the central page;
-* the central area holds the session pages, ordered by the on-site workflow
-  (connect, check the server, browse, observe live data, events, history,
-  verify with checks, compare, export);
+* a VS Code-like **activity bar** on the left switches the visible page;
+* the central area hosts any number of :class:`SessionWorkspace` pages (one
+  independent OPC UA session each) plus the window-level pages
+  (**All monitors**, **Compare**, **Logs & reports**);
 * the **Inspector** and **Log** are real ``QDockWidget``s, floatable and
-  closable, so the operator can rearrange them;
-* the status bar shows the session state.
+  closable, so the operator can rearrange them. The Inspector follows the
+  active session; the Log is the application's own;
+* the status bar shows the active session's state.
 
-The window owns no OPC UA state: the service lives in the composition root and
-the pages talk to it through the shared runner. Hiding a dock or switching a
-page never touches the session — that is an explicit test.
+The window owns no OPC UA state: every session's service comes from the
+composition root (``session.open_session_context``), and the pages talk to it
+through the shared runner. Hiding a dock, switching a page or switching a
+session never touches any session — that is an explicit test.
 """
 
 from __future__ import annotations
@@ -35,42 +37,45 @@ from PySide6.QtWidgets import (
 
 from .. import __version__
 from ..config import AppSettings
-from ..models import ConnectionInfo
+from ..session import open_session_context
 from .async_runner import AsyncRunner
-from .tabs.browser_tab import BrowserTab
+from .session_workspace import SESSION_PAGES, SessionWorkspace
+from .tab_notice import apply_notices
 from .tabs.compare_tab import CompareTab
-from .tabs.connection_tab import ConnectionPage
-from .tabs.events_tab import EventsTab
-from .tabs.export_tab import ExportTab
-from .tabs.history_tab import HistoryTab
 from .tabs.inspector_tab import InspectorDock
 from .tabs.log_tab import LogDock
-from .tabs.monitor_tab import MonitorTab
-from .tabs.server_tab import ServerTab
-from .tabs.tests_tab import TestsTab
+from .tabs.logs_tab import LogsTab
+from .tabs.unified_monitor_tab import UnifiedMonitorTab
 from .theme import THEME_MODES, apply_theme
 
 _logger = logging.getLogger(__name__)
 
-#: (page id, button glyph, tooltip) in activity-bar order. Glyphs are text so
-#: the app needs no icon assets; the tooltip carries the name. The order follows
-#: an on-site walk of the device: connect, check the server, browse, observe,
-#: events, history, verify, compare, report.
-_PAGES = (
-    ("connection", "⚭", "Connection"),
-    ("server", "📊", "Server"),
-    ("browser", "🗂", "Address space"),
-    ("monitor", "📈", "Live monitor"),
-    ("events", "🔔", "Events"),
-    ("history", "🕒", "History"),
-    ("tests", "✔", "Tests"),
-    ("compare", "⇄", "Compare"),
-    ("export", "⤓", "Export"),
+#: Window-level pages, registered after the session pages in the activity bar.
+_WINDOW_PAGES: tuple[tuple[str, str], ...] = (
+    ("monitors", "All monitors"),
+    ("compare", "Compare"),
+    ("logs", "Logs & reports"),
 )
+
+#: (page id, button glyph) for every activity-bar button, in display order.
+#: Glyphs are text so the app needs no icon assets; the tooltip carries the name.
+_GLYPHS = {
+    "connection": "⚭",
+    "server": "📊",
+    "browser": "🗂",
+    "monitor": "📈",
+    "events": "🔔",
+    "history": "🕒",
+    "tests": "✔",
+    "export": "⤓",
+    "monitors": "☰",
+    "compare": "⇄",
+    "logs": "📝",
+}
 
 
 class MainWindow(QMainWindow):
-    """The workbench window: activity bar + page stack + docks."""
+    """The workbench window: activity bar + session/window stack + docks."""
 
     def __init__(
         self,
@@ -82,37 +87,38 @@ class MainWindow(QMainWindow):
     ) -> None:
         super().__init__(parent)
         self._runner = runner
-        self._service = service
         self._settings = settings
+        # New sessions reuse the same trust store, so a certificate approved in one
+        # session is trusted in all of them.
+        self._trust_store = trust_store if trust_store is not None else service.trust_store
+        self._session_counter = 0
+        self._shut_down = False
+
         self.setWindowTitle(f"OPC UA Workbench {__version__}")
         self.setMinimumSize(900, 600)
         self.resize(*self._initial_window_size())
 
-        self.connection_page = ConnectionPage(runner, service, settings, self)
-        self.server_page = ServerTab(runner, service, self)
-        self.browser_page = BrowserTab(runner, service, self)
-        self.monitor_page = MonitorTab(runner, service, self)
-        # "Use browser selection" must read this session's tree, never a global.
-        self.events_page = EventsTab(
-            runner, service, selection_provider=self.browser_page.current_node_id, parent=self
-        )
-        self.history_page = HistoryTab(
-            runner, service, selection_provider=self.browser_page.current_node_id, parent=self
-        )
-        self.tests_page = TestsTab(
-            runner, service, settings, self, selection_provider=self.browser_page.current_node_id
-        )
+        # Window-level pages. They own no client: the unified monitor only
+        # observes, and Compare downloads through the selected sessions' services.
+        self.unified_monitor_page = UnifiedMonitorTab(self)
         self.compare_page = CompareTab(runner, settings, self)
-        self.export_page = ExportTab(
-            runner, service, settings, self, selection_provider=self.browser_page.current_node_id
-        )
+        self.logs_page = LogsTab(runner, self)
+        #: Compatibility aliases (pre-rename callers and the File menu).
+        self.logs_tab = self.logs_page
+        self.unified_monitor_tab = self.unified_monitor_page
+
         self.inspector_dock = InspectorDock(runner, service, self)
         self.log_dock = LogDock(self)
 
+        self.workspaces: list[SessionWorkspace] = []
+
         self._build_ui()
         self._build_menus()
-        self._wire()
-        self._show_page("connection")
+        self._wire_window()
+
+        self.add_session(service)
+        self._apply_show_descriptions()
+        _logger.info("OPC UA Workbench %s started", __version__)
 
     # -- construction ------------------------------------------------------
     def _initial_window_size(self) -> tuple[int, int]:
@@ -142,11 +148,11 @@ class MainWindow(QMainWindow):
         self._page_buttons: dict[str, QPushButton] = {}
         self._page_group = QButtonGroup(self)
         self._page_group.setExclusive(True)
-        for page_id, glyph, tooltip in _PAGES:
-            button = QPushButton(glyph)
+        for page_id, name in self._all_page_ids():
+            button = QPushButton(_GLYPHS.get(page_id, "?"))
             button.setObjectName("activityButton")
             button.setCheckable(True)
-            button.setToolTip(tooltip)
+            button.setToolTip(name)
             button.clicked.connect(lambda _checked=False, pid=page_id: self._show_page(pid))
             self._page_group.addButton(button)
             self._page_buttons[page_id] = button
@@ -154,20 +160,16 @@ class MainWindow(QMainWindow):
         bar_layout.addStretch(1)
         root.addWidget(bar)
 
-        # Page stack.
+        # Central stack: the session container plus the window-level pages.
+        self.session_stack = QStackedWidget(central)
         self.stack = QStackedWidget(central)
-        self._pages: dict[str, QWidget] = {
-            "connection": self.connection_page,
-            "server": self.server_page,
-            "browser": self.browser_page,
-            "monitor": self.monitor_page,
-            "events": self.events_page,
-            "history": self.history_page,
-            "tests": self.tests_page,
+        self.stack.addWidget(self.session_stack)  # index 0: the active session
+        self._window_pages: dict[str, QWidget] = {
+            "monitors": self.unified_monitor_page,
             "compare": self.compare_page,
-            "export": self.export_page,
+            "logs": self.logs_page,
         }
-        for page in self._pages.values():
+        for page in self._window_pages.values():
             self.stack.addWidget(page)
         root.addWidget(self.stack, 1)
 
@@ -184,6 +186,9 @@ class MainWindow(QMainWindow):
         self.session_label = QLabel("no session")
         self.statusBar().addPermanentWidget(self.session_label)
 
+    def _all_page_ids(self) -> tuple[tuple[str, str], ...]:
+        return tuple(SESSION_PAGES) + _WINDOW_PAGES
+
     def _build_menus(self) -> None:
         file_menu = self.menuBar().addMenu("&File")
         exit_action = QAction("E&xit", self)
@@ -191,8 +196,40 @@ class MainWindow(QMainWindow):
         exit_action.triggered.connect(self.close)
         file_menu.addAction(exit_action)
 
+        session_menu = self.menuBar().addMenu("&Session")
+        new_session_action = QAction("&New session", self)
+        new_session_action.setShortcut(QKeySequence("Ctrl+T"))
+        new_session_action.triggered.connect(lambda _checked=False: self.add_session())
+        session_menu.addAction(new_session_action)
+        close_session_action = QAction("&Close session", self)
+        close_session_action.triggered.connect(lambda _checked=False: self._close_active_session())
+        session_menu.addAction(close_session_action)
+
         view_menu = self.menuBar().addMenu("&View")
-        for page_id, _glyph, name in _PAGES:
+        self.next_page_action = QAction("Next page", self)
+        self.next_page_action.setShortcut(QKeySequence("Ctrl+PgDown"))
+        self.next_page_action.triggered.connect(lambda _checked=False: self.step_page(1))
+        view_menu.addAction(self.next_page_action)
+        self.previous_page_action = QAction("Previous page", self)
+        self.previous_page_action.setShortcut(QKeySequence("Ctrl+PgUp"))
+        self.previous_page_action.triggered.connect(lambda _checked=False: self.step_page(-1))
+        view_menu.addAction(self.previous_page_action)
+        self.next_session_action = QAction("Next session", self)
+        self.next_session_action.setShortcut(QKeySequence("Ctrl+Tab"))
+        self.next_session_action.triggered.connect(lambda _checked=False: self.step_session(1))
+        view_menu.addAction(self.next_session_action)
+        self.previous_session_action = QAction("Previous session", self)
+        self.previous_session_action.setShortcut(QKeySequence("Ctrl+Shift+Tab"))
+        self.previous_session_action.triggered.connect(lambda _checked=False: self.step_session(-1))
+        view_menu.addAction(self.previous_session_action)
+        view_menu.addSeparator()
+        self.show_descriptions_action = QAction("Show page descriptions", self)
+        self.show_descriptions_action.setCheckable(True)
+        self.show_descriptions_action.setChecked(self._settings.show_tab_descriptions)
+        self.show_descriptions_action.toggled.connect(self._on_show_descriptions_toggled)
+        view_menu.addAction(self.show_descriptions_action)
+        view_menu.addSeparator()
+        for page_id, name in self._all_page_ids():
             action = QAction(name, self)
             action.triggered.connect(lambda _checked=False, pid=page_id: self._show_page(pid))
             view_menu.addAction(action)
@@ -218,65 +255,171 @@ class MainWindow(QMainWindow):
         about_action.triggered.connect(self._show_about)
         help_menu.addAction(about_action)
 
-    def _wire(self) -> None:
-        self.connection_page.connected.connect(self._on_connected)
-        self.connection_page.disconnected.connect(self._on_disconnected)
-        self.browser_page.selection_changed.connect(self.inspector_dock.panel.set_target)
-        # The address-space tree marks the nodes this session's monitor holds, and
-        # the browser's toolbar hands work to the monitor and export pages.
-        self.monitor_page.items_changed.connect(self._on_monitored_items_changed)
-        self.browser_page.monitor_requested.connect(self._on_monitor_requested)
-        self.browser_page.download_requested.connect(self._on_download_requested)
-        self.export_page.snapshot_ready.connect(self.browser_page.set_snapshot)
-        self.export_page.busy_changed.connect(self._on_export_busy)
-        # Reports from the pages land in the log; the Compare page reports through
-        # the status bar and the log. It owns no client and downloads through the
-        # connected session's service.
-        self.export_page.export_finished.connect(self._report)
-        self.tests_page.report_ready.connect(self._report)
-        self.events_page.report_ready.connect(self._report)
+    def _wire_window(self) -> None:
         self.compare_page.message.connect(self._on_compare_message)
         self.compare_page.report.connect(self._on_compare_report)
 
-    # -- cross-page hand-offs ---------------------------------------------
-    def _on_monitored_items_changed(self) -> None:
-        """Keep the address-space markers in sync with this session's monitor list."""
-        self.browser_page.set_monitored_nodes(
-            self.monitor_page.monitored_node_ids(),
-            active=self.monitor_page.is_running,
+    # -- sessions ----------------------------------------------------------
+    def add_session(self, service=None) -> SessionWorkspace:
+        """Open a new, independent session (connecting to the same server twice is fine).
+
+        Without an explicit service the session graph comes from the composition
+        root — the GUI never constructs an ``OpcUaService`` itself. Building a
+        session performs no network I/O.
+        """
+        self._session_counter += 1
+        session_service = service if service is not None else open_session_context(self._trust_store).service
+        workspace = SessionWorkspace(
+            self._runner,
+            session_service,
+            self._settings,
+            name=f"Session {self._session_counter}",
         )
+        workspace.changed.connect(self._on_workspace_changed)
+        workspace.message.connect(self._on_message)
+        workspace.report.connect(self._on_workspace_report)
+        workspace.page_changed.connect(self._on_workspace_page_changed)
+        workspace.selection_changed.connect(
+            lambda node_id, source=workspace: self._on_workspace_selection(source, node_id)
+        )
+        workspace.set_verbose_notices(self._settings.show_tab_descriptions)
+        self.workspaces.append(workspace)
+        self.session_stack.addWidget(workspace)
+        self.unified_monitor_page.register(workspace, workspace.title, workspace.monitor_page)
+        self._refresh_compare_sessions()
+        self._activate_workspace(workspace)
+        _logger.info("Opened a new session")
+        return workspace
 
-    def _on_monitor_requested(self, node_id: str) -> None:
-        # Deliberately keep the current page so the operator can queue up more
-        # nodes without losing their place in the address space.
-        if self.monitor_page.add_node(node_id):
-            self.status_message.setText(f"{node_id} added to the live monitor.")
+    def close_session(self, workspace: SessionWorkspace) -> None:
+        """Close one session: stop its UI work and release only its client."""
+        if workspace not in self.workspaces:
+            return
+        self._discard_workspace(workspace)
+        _logger.info("Closed a session")
+        if not self.workspaces:
+            self.add_session()
+        else:
+            self._activate_workspace(self.workspaces[0])
 
-    def _on_download_requested(self, node_id: str) -> None:
-        self.export_page.set_selected_node(node_id)
-        self._show_page("export")
-        self.status_message.setText(f"Subtree {node_id} selected for download.")
+    def _close_active_session(self) -> None:
+        active = self.active_workspace
+        if active is not None:
+            self.close_session(active)
 
-    def _on_export_busy(self, busy: bool) -> None:
-        self.status_message.setText("Downloading address space…" if busy else "")
+    def _discard_workspace(self, workspace: SessionWorkspace) -> None:
+        """Remove one session and release its client (never adds a replacement)."""
+        if workspace not in self.workspaces:
+            return
+        if workspace.service.is_connected:
+            # Best effort: the client is released inside the loop; the page is gone
+            # immediately and no other session is touched.
+            self._runner.submit(
+                workspace.service.disconnect,
+                on_error=lambda message: _logger.warning("Closing the session reported: %s", message),
+            )
+        workspace.shutdown()
+        self.unified_monitor_page.unregister(workspace)
+        self.session_stack.removeWidget(workspace)
+        self.workspaces.remove(workspace)
+        self._refresh_compare_sessions()
+        workspace.deleteLater()
 
-    def _report(self, text: str) -> None:
-        _logger.info("%s", text)
+    @property
+    def active_workspace(self) -> SessionWorkspace | None:
+        current = self.session_stack.currentWidget()
+        return current if isinstance(current, SessionWorkspace) else None
+
+    @property
+    def workspace(self) -> SessionWorkspace:
+        """The session the window is acting on (the active one, else the first)."""
+        active = self.active_workspace
+        if active is not None:
+            return active
+        if not self.workspaces:  # pragma: no cover - close_session always keeps one
+            raise RuntimeError("the window has no session")
+        return self.workspaces[0]
+
+    @property
+    def services(self) -> list:
+        """Every session's service, in session order (the shell releases them)."""
+        return [workspace.service for workspace in self.workspaces]
+
+    @property
+    def service(self):
+        """The active session's service (Compare treats the window as one workspace)."""
+        return self.workspace.service
+
+    def _activate_workspace(self, workspace: SessionWorkspace) -> None:
+        if workspace not in self.workspaces:
+            return
+        self.session_stack.setCurrentWidget(workspace)
+        self.stack.setCurrentWidget(self.session_stack)
+        self.inspector_dock.set_service(workspace.service)
+        self.inspector_dock.panel.set_connected(workspace.chip_state == "connected", workspace.connection)
+        self._refresh_status(workspace)
+        self._sync_page_button(workspace.current_page_id())
+
+    # -- compatibility accessors (the first session's pages) ---------------
+    # The window is a shell; per-session state lives in the workspace. These
+    # accessors keep single-session callers (and the test suite) working.
+    @property
+    def _service(self):
+        return self.workspace.service
+
+    @property
+    def connection_page(self):
+        return self.workspaces[0].connection_page
+
+    @property
+    def server_page(self):
+        return self.workspaces[0].server_page
+
+    @property
+    def browser_page(self):
+        return self.workspaces[0].browser_page
+
+    @property
+    def monitor_page(self):
+        return self.workspaces[0].monitor_page
+
+    @property
+    def events_page(self):
+        return self.workspaces[0].events_page
+
+    @property
+    def history_page(self):
+        return self.workspaces[0].history_page
+
+    @property
+    def tests_page(self):
+        return self.workspaces[0].tests_page
+
+    @property
+    def export_page(self):
+        return self.workspaces[0].export_page
 
     # -- page switching ----------------------------------------------------
     def _show_page(self, page_id: str) -> None:
-        page = self._pages.get(page_id)
-        if page is None:  # pragma: no cover - defensive
+        window_page = self._window_pages.get(page_id)
+        if window_page is not None:
+            self.stack.setCurrentWidget(window_page)
+            self._sync_page_button(page_id)
             return
-        self.stack.setCurrentWidget(page)
-        button = self._page_buttons.get(page_id)
-        if button is not None:
-            button.setChecked(True)
+        workspace = self.active_workspace or (self.workspaces[0] if self.workspaces else None)
+        if workspace is None:  # pragma: no cover - defensive
+            return
+        if workspace.show_page(page_id):
+            self.stack.setCurrentWidget(self.session_stack)
+            self._sync_page_button(page_id)
 
     def current_page_id(self) -> str:
-        for page_id, page in self._pages.items():
-            if page is self.stack.currentWidget():
+        current = self.stack.currentWidget()
+        for page_id, page in self._window_pages.items():
+            if page is current:
                 return page_id
+        if current is self.session_stack:
+            return self.workspace.current_page_id()
         return ""
 
     def show_tab(self, widget: QWidget) -> None:
@@ -284,57 +427,96 @@ class MainWindow(QMainWindow):
         cross-page jump)."""
         if widget is None:
             return
-        for page_id, page in self._pages.items():
+        for page_id, page in self._window_pages.items():
             if page is widget or page.isAncestorOf(widget):
-                self._show_page(page_id)
+                self.stack.setCurrentWidget(page)
+                self._sync_page_button(page_id)
+                return
+        for workspace in self.workspaces:
+            if workspace.show_tab(widget):
+                self._activate_workspace(workspace)
                 return
 
-    # -- session state -----------------------------------------------------
-    @property
-    def service(self):
-        """The session's service, exposed so the Compare page can treat this
-        window as a one-session workspace (it reads ``workspace.service``)."""
-        return self._service
+    def step_page(self, step: int) -> None:
+        """Next/previous page of the active session (wraps)."""
+        if self.stack.currentWidget() is not self.session_stack:
+            self.stack.setCurrentWidget(self.session_stack)
+        self.workspace.step_page(step)
 
-    def _session_pages(self) -> tuple:
-        """The pages that follow the connection state (all but Compare, which
-        reads the session list instead)."""
-        return (
-            self.server_page,
-            self.browser_page,
-            self.monitor_page,
-            self.events_page,
-            self.history_page,
-            self.tests_page,
-            self.export_page,
-        )
+    def step_session(self, step: int) -> None:
+        """Next/previous session (wraps); window-level pages are skipped.
 
-    def _on_connected(self, info: ConnectionInfo) -> None:
-        for page in self._session_pages():
-            page.set_connected(True, info)
-        self.export_page.refresh_namespaces()
-        # Single-session window: offer this session as both Compare sides plus the
-        # saved-file sources the page adds itself.
-        self.compare_page.set_sessions([(self, info.endpoint_url or "current session")])
-        self.inspector_dock.panel.set_connected(True, info)
-        self.session_label.setText(info.endpoint_url)
-        self.status_message.setText(f"Connected to {info.endpoint_url}.")
-        # After connecting, the operator usually wants to browse.
-        self._show_page("browser")
+        From a window-level page the pair continues at the first/last session,
+        so the keys never strand the operator on a shared page.
+        """
+        if len(self.workspaces) < 2 or step == 0:
+            return
+        if self.stack.currentWidget() is self.session_stack:
+            current = self.active_workspace
+            position = self.workspaces.index(current) + (1 if step > 0 else -1)
+        else:  # a window-level page is visible: continue from the nearest session
+            position = 0 if step > 0 else len(self.workspaces) - 1
+        self._activate_workspace(self.workspaces[position % len(self.workspaces)])
 
-    def _on_disconnected(self) -> None:
-        for page in self._session_pages():
-            page.set_connected(False)
-        self.compare_page.set_sessions([])
-        self.inspector_dock.panel.set_connected(False)
-        self.session_label.setText("no session")
-        self.status_message.setText("Disconnected.")
+    def _sync_page_button(self, page_id: str) -> None:
+        button = self._page_buttons.get(page_id)
+        if button is not None:
+            button.setChecked(True)
 
+    # -- workspace signals -------------------------------------------------
+    def _on_workspace_changed(self, workspace: SessionWorkspace) -> None:
+        if workspace is self.active_workspace:
+            self._refresh_status(workspace)
+            self.inspector_dock.panel.set_connected(
+                workspace.chip_state == "connected", workspace.connection
+            )
+        self.unified_monitor_page.set_session_title(workspace, workspace.title)
+        self._refresh_compare_sessions()
+
+    def _on_workspace_page_changed(self, page_id: str) -> None:
+        if self.stack.currentWidget() is self.session_stack:
+            self._sync_page_button(page_id)
+
+    def _on_workspace_selection(self, workspace: SessionWorkspace, node_id: str) -> None:
+        # The Inspector is one dock: it follows the ACTIVE session's selection only.
+        if workspace is self.active_workspace:
+            self.inspector_dock.panel.set_target(node_id)
+
+    def _on_workspace_report(self, text: str) -> None:
+        _logger.info("%s", text)
+        self.logs_page.append_report(text)
+
+    def _on_message(self, text: str, _timeout_ms: int = 0) -> None:
+        self.status_message.setText(text)
+
+    def _refresh_status(self, workspace: SessionWorkspace) -> None:
+        self.session_label.setText(workspace.server_text or "no session")
+        self.session_label.setToolTip(workspace.describe())
+
+    def _refresh_compare_sessions(self) -> None:
+        self.compare_page.set_sessions([(workspace, workspace.title) for workspace in self.workspaces])
+
+    # -- page descriptions -------------------------------------------------
+    def _on_show_descriptions_toggled(self, verbose: bool) -> None:
+        self._settings.show_tab_descriptions = bool(verbose)
+        self._apply_show_descriptions()
+        self._settings.save()
+
+    def _apply_show_descriptions(self) -> None:
+        verbose = bool(self._settings.show_tab_descriptions)
+        self.show_descriptions_action.setChecked(verbose)
+        for workspace in self.workspaces:
+            workspace.set_verbose_notices(verbose)
+        for page in self._window_pages.values():
+            apply_notices(page, verbose)
+
+    # -- comparison hand-offs ---------------------------------------------
     def _on_compare_message(self, text: str, _timeout_ms: int = 0) -> None:
         self.status_message.setText(text)
 
     def _on_compare_report(self, text: str) -> None:
         _logger.info("compare: %s", text)
+        self.logs_page.append_report(f"[compare] {text}")
 
     # -- appearance --------------------------------------------------------
     def _apply_theme_mode(self, mode: str) -> None:
@@ -363,8 +545,18 @@ class MainWindow(QMainWindow):
 
     # -- lifecycle ---------------------------------------------------------
     def shutdown(self) -> None:
-        """Cancel page work and release the docks. Called before the loop stops."""
-        for page in self._pages.values():
-            page.shutdown()
+        """Cancel page work and release the docks. Called before the loop stops.
+
+        The services themselves are released by the caller inside the worker loop
+        (see :func:`opcua_workbench.gui.app.main` and ``gui_support.close_window``).
+        """
+        if self._shut_down:
+            return
+        self._shut_down = True
+        for workspace in self.workspaces:
+            workspace.shutdown()
+        self.unified_monitor_page.shutdown()
+        self.compare_page.shutdown()
+        self.logs_page.shutdown()
         self.inspector_dock.shutdown()
         self.log_dock.shutdown()

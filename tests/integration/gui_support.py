@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import socket
 import subprocess
 import sys
@@ -94,9 +95,16 @@ def make_window(qapp, tmp_path):
 
 
 def close_window(window) -> None:
-    """Shut a window down in the same order ``gui.app.main`` uses."""
+    """Shut a window down in the same order ``gui.app.main`` uses.
+
+    Every session the window opened (``add_session`` included) is released inside
+    the worker loop, not just the one the test passed in.
+    """
     window.shutdown()
+    runner = window._wb_runner
     try:
-        window._wb_runner.run_until_complete(window._wb_context.service.shutdown, timeout=6.0)
+        for service in list(window.services):
+            with contextlib.suppress(Exception):  # best effort on teardown
+                runner.run_until_complete(service.shutdown, timeout=6.0)
     finally:
-        window._wb_runner.stop()
+        runner.stop()

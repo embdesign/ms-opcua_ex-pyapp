@@ -198,3 +198,106 @@ def test_the_export_page_offers_device_attributes_and_the_compare_page_uses_them
     values = [value for value, _label in TOLERANCE_LABELS]
     assert values == ["functional", "strict", "device"]
     assert all(label for _value, label in TOLERANCE_LABELS)
+
+
+def test_view_menu_switch_expands_every_page_description(qapp, tmp_path, monkeypatch) -> None:
+    """One View switch drives every description in every session and window page."""
+    from opcua_workbench.gui.main_window import MainWindow
+    from opcua_workbench.gui.tab_notice import notices
+
+    saved: list[bool] = []
+    monkeypatch.setattr(AppSettings, "save", lambda self, path=None: saved.append(True))
+
+    settings = AppSettings()
+    runner = AsyncRunner()
+    runner.start()
+    service = OpcUaService(trust_store=TrustStore(tmp_path / "trust.json"))
+    window = MainWindow(runner, service, settings)
+    try:
+        # Collapsed by default, one notice per page that has a description.
+        workspace = window.workspaces[0]
+        collapsed = [notice for page in workspace._pages.values() for notice in notices(page)]
+        assert len(collapsed) >= 7, [notice.text() for notice in collapsed]
+        assert all(notice.verbose is False for notice in collapsed)
+        # Each collapsed line is a single, short statement.
+        assert all(notice.text() == notice.summary for notice in collapsed)
+        assert all(len(notice.summary) <= 130 for notice in collapsed), [
+            notice.summary for notice in collapsed if len(notice.summary) > 130
+        ]
+
+        window.show_descriptions_action.setChecked(True)
+        qapp.processEvents()
+
+        assert settings.show_tab_descriptions is True
+        assert saved, "the switch is persisted in the settings"
+        expanded = [notice for page in workspace._pages.values() for notice in notices(page)]
+        assert all(notice.verbose is True for notice in expanded)
+        assert all(notice.text() == notice.detail for notice in expanded)
+        assert all(len(notice.detail) >= len(notice.summary) for notice in expanded)
+
+        # A session opened later inherits the switch (and the window pages too).
+        opened = window.add_session()
+        assert all(notice.verbose for page in opened._pages.values() for notice in notices(page))
+        for fixed in (window.unified_monitor_page, window.compare_page, window.logs_page):
+            assert all(notice.verbose for notice in notices(fixed)), fixed
+
+        window.show_descriptions_action.setChecked(False)
+        qapp.processEvents()
+        assert settings.show_tab_descriptions is False
+        assert all(notice.verbose is False for notice in notices(opened.history_page))
+    finally:
+        window.shutdown()
+        for session_service in window.services:
+            runner.run_until_complete(session_service.shutdown, timeout=3.0)
+        runner.stop()
+        window.close()
+        window.deleteLater()
+        qapp.processEvents()
+
+
+def test_every_page_that_acts_on_a_node_marks_its_target(qapp, tmp_path) -> None:
+    """Every page that acts on a node carries the same marker; none is left out.
+
+    There is no write page yet (Phase 5), so the set is the read-only pages that
+    take a target NodeId: history, events, export and tests.
+    """
+    from opcua_workbench.gui.main_window import MainWindow
+    from opcua_workbench.gui.selection_marker import SelectionMarker
+
+    runner = AsyncRunner()
+    runner.start()
+    service = OpcUaService(trust_store=TrustStore(tmp_path / "trust.json"))
+    window = MainWindow(runner, service, AppSettings())
+    try:
+        workspace = window.workspaces[0]
+        for page in (
+            workspace.history_page,
+            workspace.events_page,
+            workspace.export_page,
+            workspace.tests_page,
+        ):
+            markers = page.findChildren(SelectionMarker)
+            assert markers, f"{type(page).__name__} has no selection marker"
+
+        # The browser publishes its selection; the workspace re-checks the markers.
+        workspace.browser_page._current_node_id = "ns=2;s=Plant"
+        workspace.browser_page.selection_changed.emit("ns=2;s=Plant")
+        workspace.history_page.node_edit.setText("ns=2;s=Motor")
+        qapp.processEvents()
+        assert workspace.history_page.selection_marker.differs is True
+        assert workspace.history_page.selection_marker.isHidden() is False
+
+        # Selecting the page's own target in the browser clears the marker again.
+        workspace.browser_page._current_node_id = "ns=2;s=Motor"
+        workspace.browser_page.selection_changed.emit("ns=2;s=Motor")
+        qapp.processEvents()
+        assert workspace.history_page.selection_marker.differs is False
+        assert workspace.history_page.selection_marker.isHidden() is True
+    finally:
+        window.shutdown()
+        for session_service in window.services:
+            runner.run_until_complete(session_service.shutdown, timeout=3.0)
+        runner.stop()
+        window.close()
+        window.deleteLater()
+        qapp.processEvents()

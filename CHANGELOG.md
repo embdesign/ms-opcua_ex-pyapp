@@ -52,5 +52,30 @@ the installed distribution metadata (`pyproject.toml` is the only place to bump 
   guarded CLIs arrive with Phase 5. `history_service`'s HistoryUpdate and
   `write_service`'s send paths are implemented and unit-tested but dormant
   (no reachable caller until Phase 5).
-- Lifted GUI integration suite (offscreen Qt, demo-server subprocesses) and the
+- Lifted GUI integration suite (offscreen GUI tests, demo-server subprocesses) and the
   PySide6 stability reproducer (`tests/integration/test_pyside_stability.py`).
+
+### Added — Phase 3, Increment 1 (multi-session shell)
+- `gui/session_workspace.py`: `SessionWorkspace` owns exactly one session's eight
+  pages (Connection, Server, Address space, Live monitor, Events, History, Tests,
+  Export), its connection state and its Qt wiring. Sessions never share a client,
+  namespace table, address space or live-monitor subscription — including two
+  sessions to the same server. Building a workspace performs no device activity.
+- `gui/main_window.py` is now a shell: an 11-button activity bar over a session
+  stack plus the window-level pages **All monitors** (`gui/tabs/unified_monitor_tab.py`,
+  a merged read-only view of every session's monitor), **Compare** and
+  **Logs & reports** (`gui/tabs/logs_tab.py`). `add_session()` takes each new
+  session's service from the composition root; the window releases every session
+  in `window.services` on shutdown.
+- The Inspector dock follows the active session (`InspectorDock.set_service`); a
+  background session's selection never moves it.
+- View menu: next/previous page (`Ctrl+PgDown`/`Ctrl+PgUp`), next/previous session
+  (`Ctrl+Tab`/`Ctrl+Shift+Tab`, window-level pages skipped), and one switch that
+  expands every page description in every session and window page.
+- Architecture tests: no `OpcUaService(...)` call anywhere under `gui/`; the
+  HistoryUpdate owner, the read-only condition-state reader and the
+  keyword-only `authorization` on every sender are now guarded.
+- New integration tests (`tests/integration/test_gui_sessions.py`) for session
+  independence, close-last-reopens-one, in-flight browse cancellation, unified
+  monitor registration, keyboard navigation and the Inspector hand-off; the
+  layout suite gained the description-switch and target-marker rules.

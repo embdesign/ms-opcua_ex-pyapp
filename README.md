@@ -11,14 +11,19 @@ palette, themes).
 
 The application is being built phase by phase per `PROMPT.md`.
 
-Status: **Phase 2 complete** (pending review). The connect → browse → inspect →
-disconnect vertical slice works end to end (GUI pages, docks, themes, demo server),
-and the read-only engineering workflows are in place: graph-aware browsing and node
-inspection, bounded address-space downloads, JSON/CSV/NodeSet2 export and import,
-snapshot comparison, server diagnostics, live monitoring, events, condition-state
-reads, history reads, trends, functional checks and JSON/HTML reports. The GUI hosts
-nine pages (Connection, Server, Address space, Live monitor, Events, History, Tests,
-Compare, Export). The Qt-free headless CLIs over the same services:
+Status: **Phase 3 in progress**. Phase 2 is complete and reviewed: the connect →
+browse → inspect → disconnect vertical slice works end to end (GUI pages, docks,
+themes, demo server), and the read-only engineering workflows are in place:
+graph-aware browsing and node inspection, bounded address-space downloads,
+JSON/CSV/NodeSet2 export and import, snapshot comparison, server diagnostics, live
+monitoring, events, condition-state reads, history reads, trends, functional checks
+and JSON/HTML reports. The first Phase 3 increment has landed: the window is a
+**multi-session shell** — `gui/session_workspace.py` owns one session's eight pages
+(Connection, Server, Address space, Live monitor, Events, History, Tests, Export)
+and its own service, and the shell hosts any number of them plus the window-level
+pages **All monitors**, **Compare** and **Logs & reports** behind an 11-button
+activity bar. The Inspector dock follows the active session. The Qt-free headless
+CLIs over the same services:
 
 ```bash
 uv sync

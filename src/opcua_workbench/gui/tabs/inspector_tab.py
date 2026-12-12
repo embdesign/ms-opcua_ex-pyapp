@@ -87,6 +87,11 @@ class InspectorPanel(TabRuntime, QWidget):
         layout.addWidget(value, 1)
 
     # -- state -------------------------------------------------------------
+    def set_service(self, service: Any) -> None:
+        """Point the dock at another session's service (the window calls this when
+        the active session changes). A read already in flight keeps its own client."""
+        self._service = service
+
     def set_connected(self, connected: bool, connection: Any = None) -> None:
         self._connected = connected
         if not connected:
@@ -176,6 +181,10 @@ class InspectorDock(QDockWidget):
         self.setAllowedAreas(Qt.LeftDockWidgetArea | Qt.RightDockWidgetArea)
         self.panel = InspectorPanel(runner, service, self)
         self.setWidget(self.panel)
+
+    def set_service(self, service: Any) -> None:
+        """Follow the active session (see :meth:`InspectorPanel.set_service`)."""
+        self.panel.set_service(service)
 
     def shutdown(self) -> None:
         self.panel.shutdown()

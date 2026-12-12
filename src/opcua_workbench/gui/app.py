@@ -15,6 +15,7 @@ from PySide6.QtWidgets import QApplication
 
 from .. import __version__
 from ..config import AppSettings, TrustStore
+from ..defaults import SYSTEM_THEME
 from ..errors import WorkbenchError
 from ..layouts import LayoutStore
 from ..logging_setup import setup_logging
@@ -50,6 +51,9 @@ def main(argv: list[str] | None = None) -> int:
     app.setOrganizationName("opcua-workbench")
     app.setApplicationVersion(__version__)
     apply_theme(app, settings.theme)
+    if settings.theme == SYSTEM_THEME:
+        # Follow the OS palette while the application runs, not only at startup.
+        app.styleHints().colorSchemeChanged.connect(lambda _scheme: apply_theme(app, SYSTEM_THEME))
 
     runner = AsyncRunner()
     runner.start()

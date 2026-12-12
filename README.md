@@ -182,8 +182,9 @@ trust store) and a searchable editor over every persisted setting. **Show advanc
 ones that normally stay out of the way; the filter matches keys, titles and descriptions. Pick a
 setting, change its value and press **Apply**: a choice or a boolean is validated, a rejected value
 names itself and nothing is written, and a *managed* row (recent endpoints, profiles, the last
-activity/layout/project) is read-only because only the code that owns it changes it. The theme is
-applied immediately; every other setting is read when it is next used.
+activity/layout/project) is read-only because only the code that owns it changes it. The theme
+(dark, light or **System**, which follows the OS colour scheme while the window runs) is applied
+immediately; every other setting is read when it is next used.
 
 ## Architecture
 

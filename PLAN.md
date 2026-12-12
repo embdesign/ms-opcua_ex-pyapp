@@ -234,7 +234,7 @@ src/opcua_workbench/
 - **Phase 2**: complete — bounded download, JSON/CSV/NodeSet2 export/import, comparison,
   diagnostics, live monitoring, events, condition state, history, trends, checks and reports.
 - **Phase 3**: settings registry and searchable editor, command palette and shortcut report,
-  projects, model/view logs, focus/accessibility (all landed), system theme, side-by-side sessions.
+  projects, model/view logs, focus/accessibility, system theme (all landed), side-by-side sessions.
 - **Phase 4**: SQLite WAL recording, drop-newest backpressure with gap evidence, offline replay.
 - **Phase 5**: guarded writes/calls, sequences, Qt-free CLIs, architecture tests.
 - **Phase 6**: full gates, Windows tests, bundles, release workflow, native checks.
@@ -290,3 +290,12 @@ src/opcua_workbench/
   space tree, the inspector table, the log list and every page data view.
 - Tests: 164 unit + 66 integration (230 total), including the forward/backward walk, the hidden-dock
   skip and the accessible names of regions and views.
+
+**Phase 3 — sixth increment (2026-12-13)**
+
+- `defaults.THEMES` gains `system`; `gui/theme.py::resolve_mode` resolves it through
+  `QStyleHints.colorScheme()` (dark when the platform says nothing) and `apply_theme` records the
+  concrete palette plus the setting, so the settings editor can offer the choice. `gui/app.py`
+  re-applies the theme when the platform reports a colour-scheme change.
+- Tests: 164 unit + 69 integration (233 total), including the resolution, the recorded properties and
+  the new choice in the settings registry.

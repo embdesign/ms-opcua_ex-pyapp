@@ -29,10 +29,10 @@ it, never import it, never edit it. The DCP project is likewise untouched. The s
   (`Ctrl+Shift+P`) all consume; and a project document can be saved and opened from the File menu
   (endpoint, start node and page only — no credentials, no geometry, and a load connects nothing).
   The Log dock is a bounded model-backed view whose dropped rows are counted and named. `F6`/`Shift+F6`
-  cycle focus across the visible regions and the main regions carry accessible names. 164 unit and
-  66 integration tests pass, ruff and mypy are clean and the customization validator exits 0. The
-  system theme and side-by-side sessions are next; do not advertise a later phase as done before its
-  gates are green.
+  cycle focus across the visible regions and the main regions carry accessible names, and the
+  `system` theme follows the OS colour scheme while the window runs. 164 unit and 69 integration
+  tests pass, ruff and mypy are clean and the customization validator exits 0. Side-by-side sessions
+  are next; do not advertise a later phase as done before its gates are green.
 
 ## Commands (verified)
 
@@ -122,6 +122,11 @@ uv run opcua-wb-demo-server                   # local demo server on a free port
   connects, subscribes or sends. The activity buttons, both docks and the main data views carry a
   non-empty `accessibleName`; a new region or view gets one in the same change
   (`tests/integration/test_gui_focus.py`).
+- **Themes change colour only.** `defaults.THEMES` is the only list of theme values;
+  `gui/theme.py::resolve_mode` turns `system` into the concrete dark/light palette from
+  `QStyleHints.colorScheme()` (dark when the platform states nothing) and `apply_theme` records both
+  the applied palette (`workbench_theme`) and the setting (`workbench_theme_setting`). No behaviour,
+  layout or text may depend on a theme.
 - **Trends are views, never queries.** `trend.py` (pure) extracts the single numbers from a
   `HistoryResult` it is given, counts what it skipped (arrays, structures, unparsable text) and sets
   `time_based` only when every point has a timestamp; `gui/trend_chart.py` only paints that series.

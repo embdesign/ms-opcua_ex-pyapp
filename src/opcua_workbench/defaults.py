@@ -92,6 +92,8 @@ MAX_EVENT_KEEP_ROWS = 50_000
 MAX_LAYOUT_NAME_LENGTH = 60
 DEFAULT_LAYOUT_NAME = "default"
 
-#: Values accepted by ``AppSettings.theme``.
-THEMES = ("dark", "light")
+#: Values accepted by ``AppSettings.theme``. ``system`` follows the OS colour
+#: scheme and re-applies when the platform reports a change.
+SYSTEM_THEME = "system"
+THEMES = (SYSTEM_THEME, "dark", "light")
 DEFAULT_THEME = "dark"

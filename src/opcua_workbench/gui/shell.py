@@ -22,13 +22,16 @@ from PySide6.QtWidgets import (
 from .. import __version__
 from ..config import AppSettings
 from ..defaults import DEFAULT_LAYOUT_NAME
+from ..errors import ConfigurationError
 from ..layouts import LayoutStore
 from ..logging_setup import LogBus
 from ..models import ConnectionInfo, LayoutDocument, NodeDetails
 from ..opcua import WorkbenchService
 from ..operator_text import NO_WRITE_PATHS_YET
+from ..shortcuts import standard_registry
 from .activity import ACTIVITIES, DEFAULT_ACTIVITY, ActivitySpec, activity_spec
 from .async_runner import AsyncRunner
+from .command_palette import CommandPalette
 from .dock_registry import DOCK_IDS, INSPECTOR_DOCK_ID, LOG_DOCK_ID
 from .editor_grid import EditorGrid
 from .inspector import InspectorPanel
@@ -74,6 +77,9 @@ class WorkbenchWindow(QMainWindow):
         self._log_bus = log_bus
         self._pages: dict[str, object] = {}
         self._activity_actions: dict[str, QAction] = {}
+        self._command_actions: dict[str, QAction] = {}
+        self._palette: CommandPalette | None = None
+        self.commands = standard_registry()
         self._export_page: ExportPage | None = None
         self._server_page: ServerStatusPage | None = None
         self._monitor_page: MonitorPage | None = None
@@ -97,6 +103,7 @@ class WorkbenchWindow(QMainWindow):
 
         self._build_activity_bar()
         self._build_docks()
+        self._build_commands()
         self._build_menus()
 
         self.inspector.show_placeholder("Connect a session and select a node in the address space.")
@@ -156,26 +163,88 @@ class WorkbenchWindow(QMainWindow):
 
     def _build_menus(self) -> None:
         file_menu = self.menuBar().addMenu("&File")
-        quit_action = QAction("Quit", self)
-        quit_action.setShortcut(QKeySequence.StandardKey.Quit)
-        quit_action.triggered.connect(self.close)
-        file_menu.addAction(quit_action)
+        file_menu.addAction(self._command_actions["file.quit"])
 
         view_menu = self.menuBar().addMenu("&View")
-        save_layout = QAction("Save layout", self)
-        save_layout.triggered.connect(self.save_layout)
-        view_menu.addAction(save_layout)
-        reset_layout = QAction("Reset layout", self)
-        reset_layout.triggered.connect(self.reset_layout)
-        view_menu.addAction(reset_layout)
+        for command_id in ("view.save_layout", "view.reset_layout"):
+            view_menu.addAction(self._command_actions[command_id])
         view_menu.addSeparator()
         view_menu.addAction(self._docks[INSPECTOR_DOCK_ID].toggleViewAction())
         view_menu.addAction(self._docks[LOG_DOCK_ID].toggleViewAction())
 
+        go_menu = self.menuBar().addMenu("&Go")
+        for spec in ACTIVITIES:
+            command_id = f"view.goto.{spec.id}"
+            action = self._command_actions.get(command_id)
+            if action is not None:
+                go_menu.addAction(action)
+
         help_menu = self.menuBar().addMenu("&Help")
-        about = QAction("About", self)
-        about.triggered.connect(self._on_about)
-        help_menu.addAction(about)
+        for command_id in ("help.command_palette", "help.about"):
+            help_menu.addAction(self._command_actions[command_id])
+
+    # -- commands ---------------------------------------------------------
+    def _build_commands(self) -> None:
+        """One QAction per registry command; the palette routes to the same ids."""
+        keys = self.commands.key_map()
+        for spec in self.commands.commands():
+            action = QAction(spec.title, self)
+            action.setObjectName(f"command_{spec.id}")
+            action.setData(spec.id)
+            if spec.id in keys:
+                action.setShortcut(QKeySequence(keys[spec.id]))
+                action.setShortcutContext(Qt.ShortcutContext.WindowShortcut)
+            action.triggered.connect(functools.partial(self.run_command, spec.id))
+            self.addAction(action)
+            self._command_actions[spec.id] = action
+
+    def run_command(self, command_id: str) -> bool:
+        """The single dispatcher for menu actions and the command palette."""
+        try:
+            self.commands.command(command_id)
+        except ConfigurationError:
+            self._set_status(f"{command_id!r} is not a command of this build.")
+            return False
+        if command_id == "file.quit":
+            self.close()
+            return True
+        if command_id == "view.save_layout":
+            self.save_layout()
+            return True
+        if command_id == "view.reset_layout":
+            self.reset_layout()
+            return True
+        if command_id == "view.toggle_inspector":
+            dock = self._docks[INSPECTOR_DOCK_ID]
+            dock.setVisible(not dock.isVisible())
+            return True
+        if command_id == "view.toggle_log":
+            dock = self._docks[LOG_DOCK_ID]
+            dock.setVisible(not dock.isVisible())
+            return True
+        if command_id == "help.command_palette":
+            self.open_command_palette()
+            return True
+        if command_id == "help.about":
+            self._on_about()
+            return True
+        if command_id.startswith("view.goto."):
+            activity = command_id.removeprefix("view.goto.")
+            self._open_activity(activity)
+            return True
+        self._set_status(f"{command_id} has no handler in this build.")
+        return False
+
+    def open_command_palette(self) -> CommandPalette:
+        if self._palette is None:
+            self._palette = CommandPalette(self.commands, self)
+            self._palette.command_chosen.connect(self.run_command)
+        self._palette.filter_edit.clear()
+        self._palette.show()
+        self._palette.raise_()
+        self._palette.activateWindow()
+        self._palette.filter_edit.setFocus()
+        return self._palette
 
     # -- navigation -------------------------------------------------------
     def activity_action(self, activity_id: str) -> QAction | None:

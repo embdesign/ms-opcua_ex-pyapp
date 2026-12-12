@@ -22,13 +22,13 @@ it, never import it, never edit it. The DCP project is likewise untouched. The s
   The version is read from installed distribution metadata, so `pyproject.toml` + `uv sync` is the
   only place to bump it.
 - Status: **Phase 3 in progress (verified 2026-12-13)** — Phase 1 and Phase 2 are complete (ten
-  read-only increments through NodeSet2 export/import). Phase 3 has one increment: the settings
-  registry (`settings_registry.py`) now describes every persisted `AppSettings` field once and the
-  Settings page renders it as a searchable Basic/Advanced editor with read-only managed rows; the
-  theme is applied immediately, every other setting is read when it is next used. 156 unit and 56
-  integration tests pass, ruff and mypy are clean and the customization validator exits 0. The
-  command palette, model/view logs, projects and focus/accessibility are next; do not advertise a
-  later phase as done before its gates are green.
+  read-only increments through NodeSet2 export/import). Phase 3 has two increments: the settings
+  registry (`settings_registry.py`) describes every persisted `AppSettings` field once and the
+  Settings page renders it as a searchable Basic/Advanced editor; and `shortcuts.py` describes every
+  window command once, which the menus, the key bindings ("Go" = Alt+1..6) and the command palette
+  (`Ctrl+Shift+P`) all consume. 164 unit and 58 integration tests pass, ruff and mypy are clean and
+  the customization validator exits 0. Model/view logs, projects and focus/accessibility are next;
+  do not advertise a later phase as done before its gates are green.
 
 ## Commands (verified)
 
@@ -99,6 +99,11 @@ uv run opcua-wb-demo-server                   # local demo server on a free port
   drift apart, and a *managed* key (recent endpoints, profiles, last activity/layout/project) is
   read-only there because only the code that owns it may change it. A rejected value names itself
   and nothing is written.
+- **One command path.** `shortcuts.py` (pure) owns the command registry (`standard_registry()`);
+  the menus, the key bindings and the command palette (`gui/command_palette.py`) all read it, and
+  `WorkbenchWindow.run_command` is the single dispatcher. `conflicts()` reports a shared chord and
+  never rebinds or drops a command; the shipped keymap must stay conflict-free
+  (`tests/unit/test_shortcuts.py`). A widget never invents a key binding.
 - **Trends are views, never queries.** `trend.py` (pure) extracts the single numbers from a
   `HistoryResult` it is given, counts what it skipped (arrays, structures, unparsable text) and sets
   `time_based` only when every point has a timestamp; `gui/trend_chart.py` only paints that series.

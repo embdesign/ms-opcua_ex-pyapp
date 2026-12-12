@@ -7,6 +7,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Phase 3 (second increment): the one command registry (`shortcuts.py`) — every window command
+  described once, with search, a conflict report that never rebinds, and an unknown id refused by
+  name. `Ctrl+Shift+P` opens the command palette (`gui/command_palette.py`), the File/View/Go/Help
+  menus are built from the same actions, and `Alt+1`…`Alt+6` jump to the first six activities.
 - Phase 3 (first increment): `settings_registry.py` describes every persisted `AppSettings` field
   once (key, title, kind, choices, Basic/Advanced) and refuses an unknown or managed key by name.
   The **Settings** activity is now a searchable editor over that registry with a Basic/Advanced
@@ -84,9 +88,10 @@ All notable changes to this project are documented here. The format follows
 - Demo server with `opcua-wb-demo-server`, plus `--version` and `--self-check` flags on the GUI.
 - CI workflow (ruff, mypy, validator, unit matrix 3.11–3.13, offscreen Linux suite, Windows unit)
   and the Qt runtime composite action.
-- 212 unit and integration tests (156 unit, 56 integration), including the end-to-end GUI slices,
+- 222 unit and integration tests (164 unit, 58 integration), including the end-to-end GUI slices,
   the streaming monitor and event cases, the condition-state and history reads, the trend view, the
-  functional checks, the NodeSet2 round-trip, the settings editor and the Qt stability guard.
+  functional checks, the NodeSet2 round-trip, the settings editor, the command palette and the Qt
+  stability guard.
 ### Security
 
 - Passwords and private-key passwords are memory-only, redacted in logs, and refused by every

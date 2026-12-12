@@ -233,8 +233,8 @@ src/opcua_workbench/
 
 - **Phase 2**: complete — bounded download, JSON/CSV/NodeSet2 export/import, comparison,
   diagnostics, live monitoring, events, condition state, history, trends, checks and reports.
-- **Phase 3**: settings registry and searchable editor (landed), command palette, system theme,
-  model/view tables and logs, accessibility, side-by-side sessions.
+- **Phase 3**: settings registry and searchable editor (landed), command palette and shortcut
+  report (landed), system theme, model/view tables and logs, accessibility, side-by-side sessions.
 - **Phase 4**: SQLite WAL recording, drop-newest backpressure with gap evidence, offline replay.
 - **Phase 5**: guarded writes/calls, sequences, Qt-free CLIs, architecture tests.
 - **Phase 6**: full gates, Windows tests, bundles, release workflow, native checks.
@@ -249,3 +249,16 @@ src/opcua_workbench/
   immediately; every other setting says it is read when it is next used.
 - Tests: 156 unit + 56 integration (212 total), including field/registry parity, every refusal and
   the end-to-end editor (search, apply, managed row, unknown search).
+
+**Phase 3 — second increment (2026-12-13)**
+
+- `shortcuts.py` (pure): the command registry. Every window command is described once (id, title,
+  category, key); `search()` powers the palette, `conflicts()` reports a shared chord without
+  rebinding, and an unknown id is refused by name.
+- `gui/command_palette.py` + `WorkbenchWindow.run_command`: `Ctrl+Shift+P` opens a modal filter over
+  the registry and the chosen id runs through the same dispatcher the menu action uses. The File,
+  View, Go and Help menus are now built from `_command_actions`, so no widget invents a key binding,
+  and "Go" adds `Alt+1..6` for the activities.
+- Tests: 164 unit + 58 integration (222 total), including a conflict-free shipped keymap, the
+  duplicate/unknown refusals, palette filtering and execution, and every menu action resolving to a
+  registry command.

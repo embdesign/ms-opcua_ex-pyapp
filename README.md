@@ -59,13 +59,23 @@ QT_QPA_PLATFORM=offscreen uv run opcua-workbench --self-check     # starts and e
    `limits_hit`, `cancelled`, `nodes_inaccessible` and `references_not_included`, so a partial
    observation cannot be mistaken for an inventory.
 
+### Compare two snapshots
+
+1. Open the **Compare** activity and load a reference and a candidate JSON snapshot.
+2. Choose the compared facts (values, descriptions, references); the scope line always states it.
+3. Press **Compare**. The summary and the warning list come first: different start nodes, a
+   partial snapshot or unread values mean **not like-for-like**, and the table is labelled
+   accordingly.
+4. **Export report…** writes the versioned comparison JSON, including the scope and warnings.
+
 ## What this build deliberately does not do
 
 - No write, method call, node management or file transfer. There is no write path in the code.
 - No secure connection yet: endpoint discovery and selection exist and a secure request is refused
   rather than downgraded, but the certificate-approval dialog arrives with the security work.
-- No comparison, monitoring, events, history, trends or reports yet — those are the next Phase 2
-  increments; Recordings and Sequences state that they are not built.
+- No comparison of live servers (export two snapshots and compare them offline), no diagnostics,
+  monitoring, events, history, trends or reports yet — those are the next Phase 2 increments;
+  Recordings and Sequences state that they are not built.
 
 ## Layout and settings
 

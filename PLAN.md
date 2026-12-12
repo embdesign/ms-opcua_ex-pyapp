@@ -47,6 +47,22 @@ Product contract and phases: `PROMPT.md`. Working rules: `AGENTS.md`. Verified l
 - Tests: 80 unit + 20 integration (100 total), including the demo-backed download budget/depth/
   cancellation cases and the end-to-end GUI export.
 
+**Phase 2 — second increment (2026-12-12)**
+
+- `exporters/address_space_loader.py`: the only reader of a saved snapshot (format/version checked,
+  unknown keys ignored, no invented facts; the document now records `inaccessible` and `errors` so
+  a loaded snapshot keeps its honesty flags).
+- `compare.py` + `models/comparison.py`: offline comparison by namespace URI + identifier over
+  `node_class`/`data_type`/`value_rank`, opt-in values and descriptions, and references between
+  nodes both snapshots contain. Counts stay complete when the row listing is capped.
+- Scope honesty: different roots, a partial snapshot, unread values/descriptions and clipped
+  references become warnings and clear `like_for_like`.
+- `exporters/comparison.py`: versioned `opcua-workbench-comparison` JSON report.
+- GUI: the **Compare** activity is now real — load two snapshots, choose the compared facts (the
+  scope is always shown), read warnings and differences in a model-backed table, export the report.
+- Tests: 100 unit + 25 integration (125 total), including namespace-index independence, the
+  budget/depth/unread-value scope cases, and the end-to-end GUI comparison.
+
 ## 2. Module map
 
 ```
@@ -54,13 +70,14 @@ src/opcua_workbench/
   app.py                    GUI entry (lazy Qt import)
   defaults.py  errors.py  config.py  project.py  layouts.py
   logging_setup.py  operator_text.py
-  models/                   common discovery graph sessions layout space
+  models/                   common comparison discovery graph sessions layout space
+  compare.py                pure snapshot comparison
   opcua/                    client_factory node_reader security service traversal ua_names
-  exporters/                address_space (versioned JSON + CSV)
+  exporters/                address_space address_space_loader comparison (JSON + CSV)
   gui/                      app async_runner theme activity dock_registry editor_grid
                             shell session_manager session_context browser_model
                             inspector log_dock tab_notice table_clipboard
-  gui/pages/                sessions address_space export settings not_built
+  gui/pages/                sessions address_space export compare settings not_built
   demo/                     demo_server
 ```
 
@@ -70,8 +87,8 @@ src/opcua_workbench/
 |---|---|
 | `uv run ruff check src tests scripts` | clean |
 | `uv run mypy` | clean (13 files) |
-| `uv run pytest tests/unit -q` | 80 passed |
-| `QT_QPA_PLATFORM=offscreen uv run pytest -q` | 100 passed |
+| `uv run pytest tests/unit -q` | 100 passed |
+| `QT_QPA_PLATFORM=offscreen uv run pytest -q` | 125 passed |
 | `python3 scripts/validate_customizations.py` | exit 0 |
 | `uv run opcua-workbench --version` | prints `0.1.0` |
 | `QT_QPA_PLATFORM=offscreen uv run opcua-workbench --self-check` | starts and exits through shutdown |
@@ -87,7 +104,7 @@ src/opcua_workbench/
 - Layout persistence covers dock geometry and the active activity; open editors and split
   proportions are in-memory only until Phase 3.
 - Comparison, diagnostics, monitoring, events, condition state, history, trends and reports are not
-  built yet.
+  built yet (comparison is snapshot-only: export first, then load both sides).
 - No bundles, no Windows verification (the code is platform-neutral but only Linux was executed).
 
 ## 5. Next phases

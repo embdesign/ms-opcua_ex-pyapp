@@ -34,6 +34,7 @@ from .editor_grid import EditorGrid
 from .inspector import InspectorPanel
 from .log_dock import LogDock
 from .pages.address_space_page import AddressSpacePage
+from .pages.compare_page import ComparePage
 from .pages.export_page import ExportPage
 from .pages.not_built_page import NotBuiltPage
 from .pages.sessions_page import SessionsPage
@@ -200,6 +201,10 @@ class WorkbenchWindow(QMainWindow):
             address_space.details_requested.connect(self._on_details_requested)
             address_space.export_requested.connect(self._on_export_requested)
             page = address_space
+        elif spec.id == "compare":
+            compare = ComparePage(self._runner, self)
+            compare.status_changed.connect(self._set_status)
+            page = compare
         elif spec.id == "settings":
             page = SettingsPage(self._settings, self._manager, self._layouts, self)
         else:

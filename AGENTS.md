@@ -22,11 +22,12 @@ it, never import it, never edit it. The DCP project is likewise untouched. The s
   The version is read from installed distribution metadata, so `pyproject.toml` + `uv sync` is the
   only place to bump it.
 - Status: **Phase 2 in progress (verified 2026-12-12)** — Phase 1 is complete (connect → browse →
-  inspect → disconnect) and the first Phase 2 increment has landed: a bounded address-space
-  download with honest coverage reporting and versioned JSON/CSV export. 80 unit and 20 integration
-  tests pass, ruff and mypy are clean and the customization validator exits 0. Comparison,
-  diagnostics, monitoring, events, condition state, history, trends and reports are next. Do not
-  advertise a later phase as done before its gates are green.
+  inspect → disconnect) and two Phase 2 increments have landed: a bounded address-space download
+  with honest coverage reporting and versioned JSON/CSV export, and an offline comparison of two
+  snapshots with a versioned JSON report. 100 unit and 25 integration tests pass, ruff and mypy are
+  clean and the customization validator exits 0. Diagnostics, monitoring, events, condition state,
+  history, trends and reports are next. Do not advertise a later phase as done before its gates are
+  green.
 
 ## Commands (verified)
 
@@ -57,9 +58,14 @@ uv run opcua-wb-demo-server                   # local demo server on a free port
 ## Architecture constraints — do not break
 
 - **Layering.** `models/`, `config.py`, `defaults.py`, `project.py`, `layouts.py`, `errors.py`,
-  `logging_setup.py`, `operator_text.py`, `exporters/` import neither `asyncua` nor Qt.
-  `tests/unit/test_layer_boundaries.py` enforces this in subprocesses; extend its module list when
-  adding a pure module.
+  `logging_setup.py`, `operator_text.py`, `exporters/`, `compare.py` import neither `asyncua` nor
+  Qt. `tests/unit/test_layer_boundaries.py` enforces this in subprocesses; extend its module list
+  when adding a pure module.
+- **One comparison path.** `compare.py` compares two snapshots offline by namespace URI +
+  identifier; it never reads, connects or mutates. `exporters/address_space_loader.py` is the only
+  reader of a saved snapshot, and `exporters/comparison.py` the only comparison writer. A scope
+  mismatch (different roots, unread values, partial snapshot) is a warning and clears
+  `like_for_like`, never a difference row.
 - **One download path.** `opcua/traversal.py` is the only bounded address-space walk: it records the
   node/depth/reference budget, every cut (`limits_hit`, `references_not_included`), refused nodes and
   cancellation. `exporters/` only serialises the snapshot it is given; it never reads a server.

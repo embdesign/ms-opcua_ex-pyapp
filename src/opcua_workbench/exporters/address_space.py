@@ -68,6 +68,8 @@ def document(space: AddressSpace) -> dict[str, Any]:
             "errors": len(space.errors),
         },
         "nodes": [_node_document(space, node_id) for node_id in space.nodes],
+        "inaccessible": dict(space.inaccessible),
+        "errors": list(space.errors),
         "edges": [
             {
                 "source": edge.source,

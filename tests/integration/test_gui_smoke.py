@@ -8,6 +8,7 @@ from opcua_workbench.config import AppSettings, TrustStore
 from opcua_workbench.gui.activity import ACTIVITIES
 from opcua_workbench.gui.async_runner import AsyncRunner
 from opcua_workbench.gui.dock_registry import DOCK_IDS
+from opcua_workbench.gui.pages.compare_page import ComparePage
 from opcua_workbench.gui.pages.export_page import ExportPage
 from opcua_workbench.gui.pages.not_built_page import NotBuiltPage
 from opcua_workbench.gui.pages.settings_page import SettingsPage
@@ -49,6 +50,10 @@ def test_window_navigation_docks_and_clean_shutdown(qapp, tmp_path) -> None:
 
         recordings_page = window._open_activity("recordings")
         assert isinstance(recordings_page, NotBuiltPage)
+
+        compare_page = window._open_activity("compare")
+        assert isinstance(compare_page, ComparePage)
+        assert compare_page.result is None
 
         window._on_export_requested("i=85")
         export_page = window.export_page

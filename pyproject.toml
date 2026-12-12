@@ -79,6 +79,7 @@ ignore = ["E501"]
 # B008 would force a non-Qt signature just to satisfy the linter.
 "src/opcua_workbench/gui/browser_model.py" = ["B008"]
 "src/opcua_workbench/gui/log_dock.py" = ["B008"]
+"src/opcua_workbench/gui/pages/compare_page.py" = ["B008"]
 
 # ---------------------------------------------------------------------------
 # Types: only modules that import neither asyncua nor Qt are checked.

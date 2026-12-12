@@ -53,6 +53,11 @@ MAX_DOWNLOAD_CONCURRENCY = 16
 #: services, so the chunk stays well below the typical 1000-value limit.
 DEFAULT_READ_ATTRIBUTE_CHUNK_NODES = 100
 
+#: Rows kept per comparison bucket; counts stay complete when the listing stops.
+DEFAULT_COMPARISON_MAX_DIFFERENCES = 2_000
+MAX_COMPARISON_MAX_DIFFERENCES = 50_000
+DEFAULT_COMPARE_DESCRIPTIONS = False
+
 #: Named layouts: a name is a short label, not a path.
 MAX_LAYOUT_NAME_LENGTH = 60
 DEFAULT_LAYOUT_NAME = "default"

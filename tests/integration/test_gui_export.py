@@ -76,12 +76,11 @@ def test_download_and_export_through_the_window(qapp, tmp_path) -> None:
 
         target = tmp_path / "space.json"
         page.export_to(target)
-        assert pump_until(qapp, lambda: target.exists(), 60), page.status_label.text()
+        assert pump_until(qapp, lambda: "Wrote" in page.status_label.text(), 60), page.status_label.text()
         payload = json.loads(Path(target).read_text(encoding="utf-8"))
         assert payload["format"] == "opcua-workbench-address-space"
         assert payload["summary"]["nodes"] == space.node_count
         assert payload["summary"]["descriptions_included"] is True
-        assert "Wrote" in page.status_label.text()
 
         sessions.disconnect_button.click()
         assert pump_until(qapp, lambda: not manager.active.is_connected, 30)

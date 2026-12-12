@@ -11,11 +11,12 @@ editor grid and the Inspector/Log docks, and every gate is green.
 
 ## Current status (2026-12-12)
 
-Phase 0 and Phase 1 are complete, and the first Phase 2 increment (bounded download + JSON/CSV
-export) is implemented. Everything is uncommitted on branch `devel_ds`.
+Phase 0 and Phase 1 are complete, and two Phase 2 increments (bounded download + JSON/CSV export;
+  offline snapshot comparison with a JSON report) are implemented. Everything is uncommitted on
+  branch `devel_ds`.
 
-- 100 tests pass (80 unit, 20 integration) in ~55 s; ruff and mypy are clean; the customization
-  validator exits 0. Integration time is dominated by the demo-backed full-tree downloads.
+- 125 tests pass (100 unit, 25 integration) in ~40 s; ruff and mypy are clean; the customization
+  validator exits 0.
 - `uv run opcua-workbench --version` prints `0.1.0`.
 - `QT_QPA_PLATFORM=offscreen uv run opcua-workbench --self-check` starts and exits cleanly.
 - The demo server is started by the GUI tests as a subprocess; in-process demo fixtures are used by
@@ -44,8 +45,8 @@ export) is implemented. Everything is uncommitted on branch `devel_ds`.
 |---|---|
 | `uv run ruff check src tests scripts` | All checks passed |
 | `uv run mypy` | Success, 13 source files |
-| `uv run pytest tests/unit -q` | 80 passed |
-| `QT_QPA_PLATFORM=offscreen uv run pytest -q` | 100 passed |
+| `uv run pytest tests/unit -q` | 100 passed |
+| `QT_QPA_PLATFORM=offscreen uv run pytest -q` | 125 passed |
 | `python3 scripts/validate_customizations.py` | customizations ok |
 | `uv run opcua-workbench --version` | `0.1.0` |
 | `QT_QPA_PLATFORM=offscreen uv run opcua-workbench --self-check` | exit 0 |
@@ -66,21 +67,25 @@ export) is implemented. Everything is uncommitted on branch `devel_ds`.
 
 ## Next actions
 
-1. Phase 2 continued: comparison, server diagnostics, monitoring, events, condition state, history,
-   trends and reports — following the module map in `PLAN.md`.
-2. Add the certificate-approval flow before claiming any secure workflow.
-3. Keep the layering tests growing with every new pure module.
+1. Phase 2 continued: server diagnostics, monitoring, events, condition state, history, trends and
+   reports — following the module map in `PLAN.md`.
+2. A live comparison side (download inside the Compare page) so export-then-load is not mandatory.
+3. Add the certificate-approval flow before claiming any secure workflow.
+4. Keep the layering tests growing with every new pure module.
 
-## Known issues and review findings (Phase 2 increment 1)
+## Known issues and review findings (Phase 2)
 
 - A full-tree download against the demo server reads the attributes of every discovered node, so a
   20 000-node budget on a large tree is slow; a per-level or per-subtree progress estimate would
   help. The budget and the progress line already make the work visible.
+- Comparison is snapshot-only: both sides must be exported first. The GUI does not offer a live
+  download side yet.
+- The comparison report is JSON only; an HTML report belongs with the reporting increment.
 - The GUI cancel path (runner.cancel → `cancelled` signal → "partial snapshot discarded") is wired
   but only the cooperative `should_stop` path is covered by a test; the async bridge's own cancel
   path is tested separately in `tests/integration/test_async_runner.py`.
 - Export writes the whole document in memory; streaming export belongs with the recording phase.
-- Export snapshots are not yet re-readable by the app (no importer); that arrives with comparison.
+- Explorer snapshot formats are not imported; only this application's own documents load.
 
 ## How to resume
 

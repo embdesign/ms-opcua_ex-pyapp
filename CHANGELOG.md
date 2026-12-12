@@ -7,6 +7,14 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Phase 2 (second increment): offline comparison of two snapshots (`compare.py`,
+  `models/comparison.py`) by namespace URI + identifier, with opt-in values/descriptions and
+  references, complete counts under a capped listing, and `like_for_like` warnings for different
+  roots, partial snapshots or unread facts.
+- `exporters/address_space_loader.py` (the only snapshot reader) and
+  `exporters/comparison.py` (versioned `opcua-workbench-comparison` JSON report).
+- The **Compare** activity is now real: load two snapshots, choose the compared facts (scope always
+  shown), read warnings and differences in a model-backed table, export the report.
 - Phase 2 (first increment): bounded address-space download (`opcua/traversal.py`) with a clamped
   node/depth/reference budget, cancellation, and recorded cuts (`limits_hit`,
   `references_not_included`, inaccessible nodes).
@@ -28,7 +36,7 @@ All notable changes to this project are documented here. The format follows
 - Demo server with `opcua-wb-demo-server`, plus `--version` and `--self-check` flags on the GUI.
 - CI workflow (ruff, mypy, validator, unit matrix 3.11–3.13, offscreen Linux suite, Windows unit)
   and the Qt runtime composite action.
-- 80 unit and 20 integration tests, including the end-to-end GUI slice and the Qt stability guard.
+- 100 unit and 25 integration tests, including the end-to-end GUI slice and the Qt stability guard.
 ### Security
 
 - Passwords and private-key passwords are memory-only, redacted in logs, and refused by every

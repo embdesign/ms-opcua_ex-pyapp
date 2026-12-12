@@ -52,6 +52,7 @@ from .records import (
     ValueSampleRow,
     redact_row,
 )
+from .replay import ReplayController, ReplayItem, ReplayStatus
 from .retention import PruneReport, delete_segment, prune
 from .schema import (
     DDL_STATEMENTS,
@@ -86,6 +87,9 @@ __all__ = [
     "RecordingRow",
     "RecordingStatus",
     "RecordingStore",
+    "ReplayController",
+    "ReplayItem",
+    "ReplayStatus",
     "SegmentInfo",
     "StreamInfo",
     "ValueSampleRow",

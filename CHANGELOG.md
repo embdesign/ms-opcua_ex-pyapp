@@ -222,3 +222,44 @@ the installed distribution metadata (`pyproject.toml` is the only place to bump 
   `itemSelectionChanged` mirror, and coalescing: twenty requests → one
   repaint, `flush`, `stop`). The existing GUI assertions keep passing through
   the shim — no test was rewritten to a new API.
+
+### Added — Phase 3, Increment 6 (connection state surface + projects)
+- The Connection page is the session's honest status surface. A `status_chip`
+  alias, an inline `error_label` that names a refused connect or discovery
+  instead of hiding it in the status bar, and a **recent-endpoint picker**
+  (`AppSettings.recent_endpoints`, newest first, bounded): selecting an entry
+  only fills the URL field — it never discovers, connects or sends.
+- **Automatic reconnect** is an explicit choice: a Resilience group with an
+  `auto_reconnect` checkbox persisted in settings, and a connection-state
+  observer that polls the client only while connected. With the supervisor
+  enabled (the setting the *connect* used, not the current checkbox), every
+  non-connected state means *still trying*: the chip reads
+  `Link lost · reconnecting…` and `reconnect_started` fires once — a dropped
+  link is never shown as connected, and a retried link is never marked
+  disconnected. Without it the loss is final, reported once through
+  `connection_lost`, and the chip reads `Link lost (state)`. A restored link
+  says so (`connection_restored`).
+- `apply_profile` / `connection_profile` round-trip the editor through a
+  secret-free `ConnectionProfile`: a password is never restored, and applying
+  a profile fills widgets and says *Nothing has been sent*.
+- **File-menu projects**: `project.open` (Ctrl+O) and `project.save` (Ctrl+S)
+  in the command registry, the File menu and the palette. `MainWindow.project_state` /
+  `save_project` / `open_project` and `SessionWorkspace.project_state` /
+  `apply_project_state` are the only entry points; blocking file work runs on
+  the runner's executor (`submit_call`), never in a widget slot. Saving
+  captures every open session (connection profile, start node, active page,
+  export/monitor/tests configuration); loading replaces the sessions,
+  restores their editors, and **connects, subscribes and sends nothing** —
+  the report says so explicitly. A monitor list restored from a project is
+  pending rows, never a subscription.
+- Tests: `tests/integration/test_gui_connection_states.py` (idle error label,
+  a refused connect names itself, the recent picker fills only the URL, the
+  checkbox persists and the *connect-time* setting decides a loss, supervisor
+  loss → reconnecting chip + one `reconnect_started`, final loss → one
+  `connection_lost`, profile round-trip is secret-free) and
+  `tests/integration/test_gui_project.py` (save writes the document without
+  touching a server and captures every session, loading restores editors and
+  connects nothing, a broken or newer document is refused and keeps the
+  sessions, a smuggled password is refused before use and never echoed, a
+  cancelled dialog changes nothing, the File-menu actions come from the
+  registry, and a secure profile round-trips through the document).

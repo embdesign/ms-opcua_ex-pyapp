@@ -21,11 +21,13 @@ session never touches any session — that is an explicit test.
 from __future__ import annotations
 
 import logging
+from pathlib import Path
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QAction, QKeySequence
 from PySide6.QtWidgets import (
     QButtonGroup,
+    QFileDialog,
     QFrame,
     QHBoxLayout,
     QLabel,
@@ -40,6 +42,7 @@ from .. import __version__
 from ..config import AppSettings
 from ..layouts import LayoutStore, NamedLayout, sanitize_name
 from ..operator_text import layout_applied_text, layout_panes_text, layout_recovery_text
+from ..project import PROJECT_FILE_FILTER, PROJECT_SUFFIX, ProjectFile
 from ..session import open_session_context
 from ..shortcuts import CommandRegistry, standard_registry
 from .async_runner import AsyncRunner
@@ -263,6 +266,8 @@ class MainWindow(QMainWindow):
             "session.close": self._close_active_session,
             "session.next": lambda: self.step_session(1),
             "session.previous": lambda: self.step_session(-1),
+            "project.open": self._on_open_project,
+            "project.save": self._on_save_project,
             "view.page.next": lambda: self.step_page(1),
             "view.page.previous": lambda: self.step_page(-1),
             "view.descriptions": self._on_show_descriptions_toggled,
@@ -337,6 +342,9 @@ class MainWindow(QMainWindow):
         self._bind_commands()
 
         file_menu = self.menuBar().addMenu("&File")
+        self._command_action("project.open", file_menu, text="&Open project\u2026")
+        self._command_action("project.save", file_menu, text="&Save project\u2026")
+        file_menu.addSeparator()
         self._command_action("window.exit", file_menu, text="E&xit")
 
         session_menu = self.menuBar().addMenu("&Session")
@@ -653,6 +661,92 @@ class MainWindow(QMainWindow):
         self.inspector_dock.panel.set_connected(workspace.chip_state == "connected", workspace.connection)
         self._refresh_status(workspace)
         self._sync_page_button(workspace.current_page_id())
+
+    # -- projects ----------------------------------------------------------
+    def project_state(self) -> ProjectFile:
+        """Everything a project file stores: the configuration of every session."""
+        return ProjectFile(
+            sessions=[workspace.project_state(name=workspace.title) for workspace in self.workspaces]
+        )
+
+    def save_project(self, path: str | Path) -> None:
+        """Write the project to ``path`` on the runner's executor.
+
+        The document is captured on the GUI thread (it is plain widget state); the
+        blocking file write never runs in a widget slot.
+        """
+        project = self.project_state()
+        target = Path(path)
+        sessions = len(project.sessions)
+
+        def write() -> str:
+            project.save(target)
+            return str(target)
+
+        self._runner.submit_call(
+            write,
+            on_done=lambda text: self._on_project_saved(text, sessions),
+            on_error=lambda message: self._on_project_failed("Saving the project", message),
+        )
+
+    def _on_project_saved(self, path_text: str, sessions: int) -> None:
+        self._settings.last_project_path = path_text
+        try:
+            self._settings.save()
+        except OSError as exc:  # pragma: no cover - depends on the profile directory
+            _logger.warning("Remembering the project path failed: %s", exc)
+        self.logs_page.append_report(f"Project saved: {path_text} ({sessions} session(s)).")
+        self._on_message(f"Project saved to {path_text}.", 8000)
+
+    def open_project(self, path: str | Path) -> None:
+        """Read ``path`` on the runner's executor and replace the sessions with it.
+
+        Loading performs no device activity: no connect, no subscribe, no send.
+        """
+        target = Path(path)
+        self._runner.submit_call(
+            ProjectFile.load,
+            target,
+            on_done=lambda project: self._apply_project(project, target),
+            on_error=lambda message: self._on_project_failed(f"Opening {target}", message),
+        )
+
+    def _apply_project(self, project: ProjectFile, path: Path) -> None:
+        for workspace in list(self.workspaces):
+            self._discard_workspace(workspace)
+        for session in project.sessions:
+            workspace = self.add_session()
+            workspace.apply_project_state(session)
+            workspace.set_project_title(session.name)
+        if self.workspaces:
+            self._activate_workspace(self.workspaces[0])
+        self._settings.last_project_path = str(path)
+        try:
+            self._settings.save()
+        except OSError as exc:  # pragma: no cover - depends on the profile directory
+            _logger.warning("Remembering the project path failed: %s", exc)
+        self.logs_page.append_report(
+            f"Project loaded: {len(project.sessions)} session(s) from {path}. Nothing is connected, "
+            "subscribed or run; press Connect on a session to resume."
+        )
+        self._on_message("Project loaded. Press Connect on the session that should be used next.", 12000)
+
+    def _on_project_failed(self, what: str, message: str) -> None:
+        _logger.warning("%s failed: %s", what, message)
+        self.logs_page.append_report(f"{what} failed: {message}")
+        self._on_message(f"{what} failed: {message}", 12000)
+
+    def _on_save_project(self) -> None:
+        suggested = self._settings.last_project_path or f"workbench{PROJECT_SUFFIX}"
+        path, _selected = QFileDialog.getSaveFileName(self, "Save project", suggested, PROJECT_FILE_FILTER)
+        if path:
+            self.save_project(path)
+
+    def _on_open_project(self) -> None:
+        start = self._settings.last_project_path or ""
+        path, _selected = QFileDialog.getOpenFileName(self, "Open project", start, PROJECT_FILE_FILTER)
+        if path:
+            self.open_project(path)
 
     # -- compatibility accessors (the first session's pages) ---------------
     # The window is a shell; per-session state lives in the workspace. These

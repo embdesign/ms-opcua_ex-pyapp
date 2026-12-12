@@ -21,11 +21,19 @@ from dataclasses import dataclass, field
 from typing import Any
 
 CATEGORY_SESSION = "Session"
+CATEGORY_PROJECT = "Project"
 CATEGORY_VIEW = "View"
 CATEGORY_EDITOR = "Editor"
 CATEGORY_LAYOUT = "Layout"
 CATEGORY_WINDOW = "Window"
-CATEGORIES = (CATEGORY_SESSION, CATEGORY_VIEW, CATEGORY_EDITOR, CATEGORY_LAYOUT, CATEGORY_WINDOW)
+CATEGORIES = (
+    CATEGORY_SESSION,
+    CATEGORY_PROJECT,
+    CATEGORY_VIEW,
+    CATEGORY_EDITOR,
+    CATEGORY_LAYOUT,
+    CATEGORY_WINDOW,
+)
 
 
 def normalize_key(text: str) -> str:
@@ -208,6 +216,20 @@ STANDARD_COMMANDS: tuple[CommandSpec, ...] = (
     _spec("session.close", "Close session", CATEGORY_SESSION),
     _spec("session.next", "Next session", CATEGORY_SESSION, "Ctrl+Tab"),
     _spec("session.previous", "Previous session", CATEGORY_SESSION, "Ctrl+Shift+Tab"),
+    _spec(
+        "project.open",
+        "Open project\u2026",
+        CATEGORY_PROJECT,
+        "Ctrl+O",
+        description="Restore the sessions of a project file. Nothing is connected, subscribed or run.",
+    ),
+    _spec(
+        "project.save",
+        "Save project\u2026",
+        CATEGORY_PROJECT,
+        "Ctrl+S",
+        description="Write every session's configuration and editor state. No password is ever stored.",
+    ),
     _spec("view.page.next", "Next page", CATEGORY_VIEW, "Ctrl+PgDown"),
     _spec("view.page.previous", "Previous page", CATEGORY_VIEW, "Ctrl+PgUp"),
     _spec("view.descriptions", "Show page descriptions", CATEGORY_VIEW, checkable=True, toggle=True),

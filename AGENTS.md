@@ -22,7 +22,7 @@ patterns from it, never import it, never edit it. The DCP project is likewise un
   guards that every `cli*.py` module, entry point and doc mention stay in step.
   The version is read from the installed distribution metadata; `pyproject.toml` +
   `uv sync` is the only place to bump it.
-- Status: **Phase 3 in progress (Increments 1–5 landed)** — Phase 2 is complete:
+- Status: **Phase 3 in progress (Increments 1–6 landed)** — Phase 2 is complete:
   the pure domain, protocol layer, composition root, demo server and the
   read-only engineering services are implemented and tested (bounded downloads,
   JSON/CSV/NodeSet2 export/import, comparison, server diagnostics, live
@@ -43,7 +43,11 @@ patterns from it, never import it, never edit it. The DCP project is likewise un
   (`shortcuts.py`/`gui/command_palette.py`), and the searchable **settings
   editor** (`gui/settings_dialog.py`) renders `settings_registry.py`.
   The graph-aware browser (`gui/tabs/browser_tab.py`) is the
-  full inspection tree. The Qt-free CLIs `opcua-wb-export`, `opcua-wb-compare`,
+  full inspection tree. The Connection page carries the **recent-endpoint
+  picker** (fills the URL only), the **auto-reconnect** choice and a
+  connection-state observer that reports a dropped link honestly, and the File
+  menu saves/loads **projects** (`project.py` documents through the window's
+  `project_state`/`open_project`). The Qt-free CLIs `opcua-wb-export`, `opcua-wb-compare`,
   `opcua-wb-read`, `opcua-wb-monitor`, `opcua-wb-events`, `opcua-wb-conditions`,
   `opcua-wb-history`, `opcua-wb-status` and `opcua-wb-check` are thin front ends
   over the same services. `cli_events.py` is the read-only twin (live events,
@@ -173,6 +177,25 @@ uv run python scripts/generate_example_nodeset.py  # regenerate examples/demo-no
   (`item(r, c)` → `CellHandle`, `itemSelectionChanged`, `setRowCount`,
   `setRangeSelected`, `currentRow`) exists for call sites and tests — new fill
   code uses the model API (`row_model`), not the shim.
+- **One project path.** `project.py` (pure) owns the versioned project document
+  (`format`/`version`, secret-free by construction, newer refused, unknown keys
+  filtered); `MainWindow.project_state`/`save_project`/`open_project` are the
+  only window entry points and `SessionWorkspace.project_state`/
+  `apply_project_state` the only per-session ones. The File menu and the palette
+  go through the same `project.open`/`project.save` commands. Blocking file work
+  runs on the runner's executor (`submit_call`), never in a widget slot. Loading
+  a project causes **no device activity**: it fills widgets and returns.
+  A page that contributes project state exposes one `*_state()` getter and one
+  `apply_*_state()` setter — never a second copy of the fields in the window.
+- **A dropped link is never a connected chip.** `ConnectionPage` polls
+  `service.connection_state()` only while connected; with the reconnect
+  supervisor enabled (the setting the *connect* used, not the current checkbox)
+  every non-connected state means "still trying" and the chip says
+  *Link lost · reconnecting…* plus `reconnect_started`; without it the loss is
+  final, is reported once via `connection_lost`, and the chip says
+  *Link lost (state)*. Never mark a retried link disconnected, never claim a
+  session the client is still retrying, and never retry a send on the operator's
+  behalf.
 - **Honesty rules.** A timeout is `outcome_unknown`, never "failed" or "absent". An
   acknowledgement is never proof of persistence. Partial, inaccessible or differently
   scoped data is warned about explicitly. Safety-relevant operator text lives in

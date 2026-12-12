@@ -26,6 +26,7 @@ from PySide6.QtWidgets import QStackedWidget, QVBoxLayout, QWidget
 from ..config import AppSettings
 from ..models import ConnectionInfo
 from ..opcua.client_service import OpcUaService
+from ..project import ProjectSession
 from .async_runner import AsyncRunner
 from .selection_marker import refresh_markers
 from .tab_notice import apply_notices
@@ -288,6 +289,34 @@ class SessionWorkspace(QWidget):
             return
         self._title = cleaned
         self.changed.emit(self)
+
+    # -- project state -----------------------------------------------------
+    def project_state(self, name: str | None = None) -> ProjectSession:
+        """Capture this session's configuration and editor state for a project file.
+
+        The Events and History pages are deliberately absent: their rows are live
+        session state, like the monitor log itself. The sequence state stays default
+        until the guarded write surfaces exist (Phase 5).
+        """
+        return ProjectSession(
+            name=(name or self._title).strip() or self._title,
+            connection=self.connection_page.connection_profile(),
+            start_node_id=self.browser_page.start_node(),
+            active_page=self.current_page_id(),
+            export=self.export_page.export_state(),
+            monitor=self.monitor_page.monitor_state(),
+            tests=self.tests_page.tests_state(),
+        )
+
+    def apply_project_state(self, session: ProjectSession) -> None:
+        """Restore a project session. Nothing connects, subscribes, downloads or runs."""
+        self.connection_page.apply_profile(session.connection)
+        self.browser_page.apply_start_node(session.start_node_id)
+        self.export_page.apply_export_state(session.export)
+        self.monitor_page.apply_monitor_state(session.monitor)
+        self.tests_page.apply_tests_state(session.tests)
+        if not self.show_page(session.active_page):
+            self.show_page("connection")
 
     def _report(self, text: Any) -> None:
         """Prefix operator-facing summaries with the session name."""

@@ -37,7 +37,15 @@ described once, validated on apply, with managed keys shown read-only. Every
 data table is a bounded **model/view** table (`gui/models_table.py`): the
 notification logs keep their **Keep rows** bound inside the model, name the
 rows they dropped, and repaint on a coalesced timer instead of per
-notification. The Qt-free headless CLIs over the same services:
+notification. The Connection page is the session's honest status surface: a
+**recent-endpoint picker** that only fills the URL, an **auto-reconnect**
+choice whose *connect-time* value decides how a dropped link reads —
+`Link lost · reconnecting…` while the client retries, `Link lost (state)`
+when it does not, never a connected chip — and an inline error label that
+names a refused connect. The File menu saves and loads **projects**
+(Ctrl+S / Ctrl+O): every session's connection profile and editor state in one
+versioned, secret-free document; loading replaces the sessions, restores their
+editors, and connects, subscribes and sends nothing. The Qt-free headless CLIs over the same services:
 
 ```bash
 uv sync

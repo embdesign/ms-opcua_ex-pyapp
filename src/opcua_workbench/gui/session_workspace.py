@@ -1,4 +1,4 @@
-"""One OPC UA session: its own service, connection state and eight pages.
+"""One OPC UA session: its own service, connection state and nine pages.
 
 The window shell (:class:`~opcua_workbench.gui.main_window.MainWindow`) hosts any
 number of these workspaces. Each workspace owns an independent
@@ -43,6 +43,7 @@ from .tabs.events_tab import EventsTab
 from .tabs.export_tab import ExportTab
 from .tabs.history_tab import HistoryTab
 from .tabs.monitor_tab import MonitorTab
+from .tabs.recording_tab import RecordingTab
 from .tabs.server_tab import ServerTab
 from .tabs.tests_tab import TestsTab
 
@@ -61,6 +62,7 @@ SESSION_PAGES: tuple[tuple[str, str], ...] = (
     ("history", "History"),
     ("tests", "Tests"),
     ("export", "Export"),
+    ("recording", "Recording"),
 )
 
 
@@ -143,6 +145,16 @@ class SessionWorkspace(QWidget):
         self.export_page = ExportTab(
             runner, service, settings, self, selection_provider=self.browser_page.current_node_id
         )
+        # The recording page drives and displays the session's writer. It is
+        # deliberately **not** in ``_session_pages``: a disconnect must never
+        # stop a recording, so the connection fan-out never touches it.
+        self.recording_page = RecordingTab(
+            runner,
+            settings,
+            recording,
+            self,
+            selection_provider=self.browser_page.current_node_id,
+        )
 
         self._pages: dict[str, QWidget] = {
             "connection": self.connection_page,
@@ -153,6 +165,7 @@ class SessionWorkspace(QWidget):
             "history": self.history_page,
             "tests": self.tests_page,
             "export": self.export_page,
+            "recording": self.recording_page,
         }
         for page in self._pages.values():
             self.stack.addWidget(page)
@@ -516,5 +529,8 @@ class SessionWorkspace(QWidget):
         self.connection_page.shutdown()
         for page in self._session_pages:
             page.shutdown()
+        # The recording page follows the store, not the link, so it is not in
+        # ``_session_pages``; its refresh timer still has to stop here.
+        self.recording_page.shutdown()
         if self._recording is not None:
             self._recording.request_stop()

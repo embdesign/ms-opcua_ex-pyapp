@@ -172,7 +172,7 @@ def test_unified_monitor_follows_sessions(qapp, tmp_path) -> None:
 
 
 def test_view_menu_offers_page_and_session_navigation(qapp, tmp_path, monkeypatch) -> None:
-    """Eleven pages across N sessions need a keyboard path, not only the activity bar."""
+    """Thirteen pages across N sessions need a keyboard path, not only the activity bar."""
     monkeypatch.setattr(AppSettings, "save", lambda self, path=None: None)
     window = _make_multi_window(qapp, tmp_path)
     try:
@@ -187,9 +187,10 @@ def test_view_menu_offers_page_and_session_navigation(qapp, tmp_path, monkeypatc
         assert workspace.current_page_id() == "server"
         window.previous_page_action.trigger()
         assert workspace.current_page_id() == "connection"
-        # Wraps around instead of stopping at the ends.
+        # Wraps around instead of stopping at the ends. The last session page is
+        # now Recording, so backing up from Connection lands there.
         window.previous_page_action.trigger()
-        assert workspace.current_page_id() == "export"
+        assert workspace.current_page_id() == "recording"
         window.next_page_action.trigger()
         assert workspace.current_page_id() == "connection"
 

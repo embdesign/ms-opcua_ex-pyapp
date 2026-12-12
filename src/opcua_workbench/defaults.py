@@ -129,6 +129,8 @@ RECORDING_CLOSE_BUSY_TIMEOUT_MS = 750
 
 #: Rows one recording preview/log table keeps in the GUI (the store keeps all).
 DEFAULT_RECORDING_KEEP_ROWS = 2_000
+MIN_RECORDING_KEEP_ROWS = 100
+MAX_RECORDING_KEEP_ROWS = 50_000
 
 #: Rows one offline query page returns, and the hard ceiling a caller may ask for.
 DEFAULT_RECORDING_QUERY_ROWS = 2_000

@@ -25,6 +25,22 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
+from .defaults import (
+    DEFAULT_RECORDING_BATCH_SIZE,
+    DEFAULT_RECORDING_FLUSH_INTERVAL_MS,
+    DEFAULT_RECORDING_MAX_AGE_DAYS,
+    DEFAULT_RECORDING_MAX_TOTAL_MEGABYTES,
+    DEFAULT_RECORDING_QUEUE_ITEMS,
+    MAX_RECORDING_BATCH_SIZE,
+    MAX_RECORDING_FLUSH_INTERVAL_MS,
+    MAX_RECORDING_MAX_AGE_DAYS,
+    MAX_RECORDING_MAX_TOTAL_MEGABYTES,
+    MAX_RECORDING_QUEUE_ITEMS,
+    MIN_RECORDING_BATCH_SIZE,
+    MIN_RECORDING_FLUSH_INTERVAL_MS,
+    MIN_RECORDING_QUEUE_ITEMS,
+)
+
 CATEGORY_BASIC = "Basic"
 CATEGORY_ADVANCED = "Advanced"
 CATEGORIES = (CATEGORY_BASIC, CATEGORY_ADVANCED)
@@ -159,6 +175,91 @@ SETTINGS: tuple[SettingSpec, ...] = (
         key="last_project_path",
         title="Last project file",
         description="The project the Open dialog starts from.",
+        kind=KIND_TEXT,
+        default=None,
+        category=CATEGORY_ADVANCED,
+    ),
+    SettingSpec(
+        key="recording_directory",
+        title="Recording folder",
+        description=(
+            "Folder new recordings are written to. Empty uses the recordings folder "
+            "next to the settings file."
+        ),
+        kind=KIND_TEXT,
+        default=None,
+    ),
+    SettingSpec(
+        key="recording_queue_capacity",
+        title="Recording queue size",
+        description=(
+            "Rows the recording writer may hold in memory. A full queue drops the "
+            "newest rows and records the loss as gap evidence — never silently."
+        ),
+        kind=KIND_INT,
+        default=DEFAULT_RECORDING_QUEUE_ITEMS,
+        minimum=MIN_RECORDING_QUEUE_ITEMS,
+        maximum=MAX_RECORDING_QUEUE_ITEMS,
+        category=CATEGORY_ADVANCED,
+    ),
+    SettingSpec(
+        key="recording_batch_size",
+        title="Recording batch size",
+        description="Rows one committed batch carries. Smaller batches commit sooner.",
+        kind=KIND_INT,
+        default=DEFAULT_RECORDING_BATCH_SIZE,
+        minimum=MIN_RECORDING_BATCH_SIZE,
+        maximum=MAX_RECORDING_BATCH_SIZE,
+        category=CATEGORY_ADVANCED,
+    ),
+    SettingSpec(
+        key="recording_flush_interval_ms",
+        title="Recording flush interval (ms)",
+        description="Milliseconds an open batch waits before it is committed.",
+        kind=KIND_FLOAT,
+        default=DEFAULT_RECORDING_FLUSH_INTERVAL_MS,
+        minimum=MIN_RECORDING_FLUSH_INTERVAL_MS,
+        maximum=MAX_RECORDING_FLUSH_INTERVAL_MS,
+        category=CATEGORY_ADVANCED,
+    ),
+    SettingSpec(
+        key="recording_prune_enabled",
+        title="Automatic recording retention",
+        description=(
+            "When on, opening a recording may delete stopped segments older than the age "
+            "budget or beyond the size budget. Off by default: retention is manual."
+        ),
+        kind=KIND_BOOL,
+        default=False,
+        category=CATEGORY_ADVANCED,
+    ),
+    SettingSpec(
+        key="recording_max_age_days",
+        title="Recording age budget (days)",
+        description="How old a stopped segment must be before the opt-in retention pass may delete it.",
+        kind=KIND_INT,
+        default=DEFAULT_RECORDING_MAX_AGE_DAYS,
+        minimum=1,
+        maximum=MAX_RECORDING_MAX_AGE_DAYS,
+        category=CATEGORY_ADVANCED,
+    ),
+    SettingSpec(
+        key="recording_max_total_megabytes",
+        title="Recording size budget (MB)",
+        description=(
+            "Largest a recording file may grow before the opt-in retention pass deletes "
+            "the oldest stopped segments to fit."
+        ),
+        kind=KIND_INT,
+        default=DEFAULT_RECORDING_MAX_TOTAL_MEGABYTES,
+        minimum=1,
+        maximum=MAX_RECORDING_MAX_TOTAL_MEGABYTES,
+        category=CATEGORY_ADVANCED,
+    ),
+    SettingSpec(
+        key="last_recording_path",
+        title="Last opened recording",
+        description="The recording the Recordings page starts from. Opening it stays an operator action.",
         kind=KIND_TEXT,
         default=None,
         category=CATEGORY_ADVANCED,

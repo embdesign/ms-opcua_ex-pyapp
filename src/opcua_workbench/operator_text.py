@@ -12,6 +12,8 @@ sent. ``docs/architecture.md`` §11 describes the rules it implements.
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 from .models import (
     CONDITION_ACTION_METHODS,
     AddressSpace,
@@ -20,6 +22,9 @@ from .models import (
     TestConfig,
     condition_action_label,
 )
+
+if TYPE_CHECKING:  # pragma: no cover - typing only, never imported at runtime
+    from .recording import ExportReport, PruneReport, RecordingStatus, ReplayStatus
 
 #: Shown before any write or method call, and repeated in the confirmation dialog.
 EQUIPMENT_WARNING = (
@@ -601,3 +606,86 @@ def download_status_text(snapshot: AddressSpace) -> str:
             f"{references} reference(s) collected (partial snapshot)."
         )
     return f"Download complete: {nodes} node(s) and {references} reference(s)."
+
+
+# ---------------------------------------------------------------------------
+# Recording (Phase 4)
+# ---------------------------------------------------------------------------
+
+#: Shown wherever a recording is offered. The recording layer guarantees none of
+#: these things, so the page says so rather than letting a "Recording" chip imply them.
+RECORDING_NO_LOSSLESS_CLAIM = (
+    "A recording is best-effort: it is not lossless, not durable across a power loss, not encrypted at "
+    "rest, and not a historian. When the writer cannot keep up it drops the newest rows and records the "
+    "loss as gap evidence; the counts it reports are what actually reached the database."
+)
+
+
+def recording_started_text(path: str, *, endpoint: str, name: str) -> str:
+    """One line when a recording starts: where it writes and what it captures."""
+    label = f" '{name}'" if name else ""
+    where = f" to {path}" if path else ""
+    return (
+        f"Recording{label} started{where}. Capturing values, events, connection transitions, "
+        f"gaps and operation audits{f' from {endpoint}' if endpoint else ''}."
+    )
+
+
+def recording_stopped_text(status: RecordingStatus) -> str:
+    """One honest line when a recording stops, naming every drop it recorded."""
+    parts = [
+        f"Recording {status.state}",
+        f"{status.samples_written} value(s)",
+        f"{status.events_written} event(s)",
+    ]
+    if status.dropped_total:
+        parts.append(f"{status.dropped_total} row(s) dropped")
+    if status.gap_count:
+        parts.append(f"{status.gap_count} gap record(s)")
+    if status.close_reason:
+        parts.append(f"reason {status.close_reason}")
+    text = "; ".join(parts) + "."
+    if status.problems:
+        text += " Problems: " + "; ".join(status.problems)
+    return text
+
+
+def recording_status_text(status: RecordingStatus) -> str:
+    """The running status line: what is committed so far and what was dropped."""
+    state = "stopping" if not status.active and status.state == "recording" else status.state
+    text = (
+        f"{state} · {status.samples_written} value(s), {status.events_written} event(s) committed"
+        f" · {status.queued} queued"
+    )
+    if status.dropped_total or status.gap_count:
+        text += f" · {status.dropped_total} dropped, {status.gap_count} gap(s)"
+    if status.problems:
+        text += " · ⚠ " + "; ".join(status.problems)
+    return text
+
+
+def recording_gap_notice(dropped: int, gaps: int) -> str:
+    """Name the drop counter in a page's status line; a dropped row is never silent."""
+    if not dropped and not gaps:
+        return ""
+    parts = []
+    if dropped:
+        parts.append(f"{dropped} row(s) dropped")
+    if gaps:
+        parts.append(f"{gaps} gap record(s)")
+    return "Backpressure: " + ", ".join(parts) + " (see the Gaps table)."
+
+
+def recording_replay_text(status: ReplayStatus) -> str:
+    """Label a replay as a replay: these rows come from the file, never from a device."""
+    return "Replay (from the recording, not the device) · " + status.summary_text()
+
+
+def recording_export_text(report: ExportReport) -> str:
+    """What an export wrote, straight from the report's own coverage block."""
+    return report.summary_text()
+
+
+def recording_retention_text(report: PruneReport) -> str:
+    """What a retention pass did — or the fact that it was asked to do nothing."""
+    return report.summary_text()

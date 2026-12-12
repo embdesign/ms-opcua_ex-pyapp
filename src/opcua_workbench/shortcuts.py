@@ -22,6 +22,7 @@ from typing import Any
 
 CATEGORY_SESSION = "Session"
 CATEGORY_PROJECT = "Project"
+CATEGORY_RECORDING = "Recording"
 CATEGORY_VIEW = "View"
 CATEGORY_EDITOR = "Editor"
 CATEGORY_LAYOUT = "Layout"
@@ -29,6 +30,7 @@ CATEGORY_WINDOW = "Window"
 CATEGORIES = (
     CATEGORY_SESSION,
     CATEGORY_PROJECT,
+    CATEGORY_RECORDING,
     CATEGORY_VIEW,
     CATEGORY_EDITOR,
     CATEGORY_LAYOUT,
@@ -229,6 +231,24 @@ STANDARD_COMMANDS: tuple[CommandSpec, ...] = (
         CATEGORY_PROJECT,
         "Ctrl+S",
         description="Write every session's configuration and editor state. No password is ever stored.",
+    ),
+    _spec(
+        "recording.start",
+        "Start recording\u2026",
+        CATEGORY_RECORDING,
+        description="Record the active session's values, events, connection changes and audits to a file.",
+    ),
+    _spec(
+        "recording.stop",
+        "Stop recording",
+        CATEGORY_RECORDING,
+        description="Flush and close the active session's recording; the status names every drop it recorded.",
+    ),
+    _spec(
+        "recording.open",
+        "Open recordings\u2026",
+        CATEGORY_RECORDING,
+        description="Show the Recordings page. Opening a recording reads the file offline; no device is contacted.",
     ),
     _spec("view.page.next", "Next page", CATEGORY_VIEW, "Ctrl+PgDown"),
     _spec("view.page.previous", "Previous page", CATEGORY_VIEW, "Ctrl+PgUp"),

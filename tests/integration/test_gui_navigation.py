@@ -67,6 +67,8 @@ def test_every_page_has_a_bound_jump_command_and_the_bar_shows_it(qapp, tmp_path
         # The View menu's page rows carry the same shortcut the registry holds.
         assert window._page_jump_actions["connection"].shortcut().toString() == "Alt+1"
         assert window._page_jump_actions["export"].shortcut().toString() == "Alt+8"
+        # Recording is the ninth session page: it takes the last number key.
+        assert window._page_jump_actions["recording"].shortcut().toString() == "Alt+9"
     finally:
         close_window(window)
 

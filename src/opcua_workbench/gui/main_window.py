@@ -57,6 +57,7 @@ from .tabs.compare_tab import CompareTab
 from .tabs.inspector_tab import InspectorDock
 from .tabs.log_tab import LogDock
 from .tabs.logs_tab import LogsTab
+from .tabs.recordings_tab import RecordingsTab
 from .tabs.unified_monitor_tab import UnifiedMonitorTab
 from .theme import THEME_MODES, apply_theme
 
@@ -67,6 +68,7 @@ _WINDOW_PAGES: tuple[tuple[str, str], ...] = (
     ("monitors", "All monitors"),
     ("compare", "Compare"),
     ("logs", "Logs & reports"),
+    ("recordings", "Recordings"),
 )
 
 #: (page id, button glyph) for every activity-bar button, in display order.
@@ -80,9 +82,11 @@ _GLYPHS = {
     "history": "🕒",
     "tests": "✔",
     "export": "⤓",
+    "recording": "⏺",
     "monitors": "☰",
     "compare": "⇄",
     "logs": "📝",
+    "recordings": "🗄",
 }
 
 
@@ -121,6 +125,9 @@ class MainWindow(QMainWindow):
         self.unified_monitor_page = UnifiedMonitorTab(self)
         self.compare_page = CompareTab(runner, settings, self)
         self.logs_page = LogsTab(runner, self)
+        # The recordings library owns no client and no session: it opens saved
+        # recording files read-only and analyses them offline.
+        self.recordings_page = RecordingsTab(runner, settings, self)
         #: Compatibility aliases (pre-rename callers and the File menu).
         self.logs_tab = self.logs_page
         self.unified_monitor_tab = self.unified_monitor_page
@@ -251,6 +258,7 @@ class MainWindow(QMainWindow):
             "monitors": self.unified_monitor_page,
             "compare": self.compare_page,
             "logs": self.logs_page,
+            "recordings": self.recordings_page,
         }
         for page in self._window_pages.values():
             self.stack.addWidget(page)
@@ -327,6 +335,9 @@ class MainWindow(QMainWindow):
             "session.previous": lambda: self.step_session(-1),
             "project.open": self._on_open_project,
             "project.save": self._on_save_project,
+            "recording.start": self._command_start_recording,
+            "recording.stop": self._command_stop_recording,
+            "recording.open": lambda: self._show_page("recordings"),
             "view.page.next": lambda: self.step_page(1),
             "view.page.previous": lambda: self.step_page(-1),
             "view.focus.cycle": self._focus_next_area,
@@ -449,6 +460,12 @@ class MainWindow(QMainWindow):
         session_menu = self.menuBar().addMenu("&Session")
         self._command_action("session.new", session_menu, text="&New session")
         self._command_action("session.close", session_menu, text="&Close session")
+
+        recording_menu = self.menuBar().addMenu("&Recording")
+        self._command_action("recording.start", recording_menu, text="&Start recording\u2026")
+        self._command_action("recording.stop", recording_menu, text="&Stop recording")
+        recording_menu.addSeparator()
+        self._command_action("recording.open", recording_menu, text="Open &recordings\u2026")
 
         view_menu = self.menuBar().addMenu("&View")
         self.next_page_action = self._command_action("view.page.next", view_menu)
@@ -687,7 +704,12 @@ class MainWindow(QMainWindow):
         network I/O and creates no recording file.
         """
         self._session_counter += 1
-        context = open_session_context(self._trust_store)
+        # The recording writer honours the persisted recording settings: the
+        # folder it writes to and the queue/batch/flush bounds the writer obeys.
+        context = open_session_context(
+            self._trust_store,
+            recording_directory=self._settings.recording_directory,
+        )
         session_service = service if service is not None else context.service
         workspace = SessionWorkspace(
             self._runner,
@@ -788,6 +810,31 @@ class MainWindow(QMainWindow):
             for recorder in (workspace.recording for workspace in self.workspaces)
             if recorder is not None
         ]
+
+    # -- recording commands -------------------------------------------------
+    def _command_start_recording(self) -> None:
+        """Start the active session's recording through its own page.
+
+        The page owns the start (it runs the blocking open on the executor and
+        reports the honest started sentence); the command only routes to the
+        active session and shows its Recording page so the operator sees the
+        status line change.
+        """
+        workspace = self.active_workspace or (self.workspaces[0] if self.workspaces else None)
+        if workspace is None:  # pragma: no cover - the window always has a session
+            self._on_message("There is no session to record.", 4000)
+            return
+        self.show_tab(workspace.recording_page)
+        workspace.recording_page.start_recording()
+
+    def _command_stop_recording(self) -> None:
+        """Stop the active session's recording through its own page."""
+        workspace = self.active_workspace or (self.workspaces[0] if self.workspaces else None)
+        if workspace is None:  # pragma: no cover - the window always has a session
+            self._on_message("There is no session to record.", 4000)
+            return
+        self.show_tab(workspace.recording_page)
+        workspace.recording_page.stop_recording()
 
     @property
     def service(self):
@@ -1104,5 +1151,6 @@ class MainWindow(QMainWindow):
         self.unified_monitor_page.shutdown()
         self.compare_page.shutdown()
         self.logs_page.shutdown()
+        self.recordings_page.shutdown()
         self.inspector_dock.shutdown()
         self.log_dock.shutdown()

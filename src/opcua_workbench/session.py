@@ -30,15 +30,21 @@ from .opcua.client_service import OpcUaService
 from .recording import RecordingStore
 
 
-def default_recording_path(now: datetime | None = None) -> Path:
+def default_recording_path(
+    now: datetime | None = None, directory: str | Path | None = None
+) -> Path:
     """The default file for one recording segment, under the config directory.
 
     The name carries the session start time so two recordings never collide;
     the file itself is only created when the operator starts the recording.
+    ``directory`` is the operator's configured recording folder — when it is
+    empty the recordings folder next to the settings file is used, so the
+    setting can never silently point a recording at an unexpected place.
     """
     stamp = iso_utc(now or utc_now() or utc_now()) or ""
     stamp = stamp.replace("-", "").replace(":", "").replace("+00:00", "Z")
-    return config_dir() / "recordings" / f"recording-{stamp or 'unsynced'}.db"
+    folder = Path(directory) if directory else config_dir() / "recordings"
+    return folder / f"recording-{stamp or 'unsynced'}.db"
 
 
 @dataclass(slots=True)
@@ -74,10 +80,11 @@ def build_recording_store(
     queue_capacity: int | None = None,
     batch_size: int | None = None,
     flush_interval_ms: float | None = None,
+    directory: str | Path | None = None,
 ) -> RecordingStore:
     """Construct one session's recording writer. Opens no file, starts no thread."""
     return RecordingStore(
-        default_recording_path() if path is None else path,
+        default_recording_path(directory=directory) if path is None else path,
         session_name=session_name,
         endpoint_url=endpoint_url,
         queue_capacity=(
@@ -95,14 +102,25 @@ def open_session_context(
     application_uri: str | None = None,
     *,
     recording_path: str | Path | None = None,
+    recording_directory: str | Path | None = None,
+    recording_queue_capacity: int | None = None,
+    recording_batch_size: int | None = None,
+    recording_flush_interval_ms: float | None = None,
 ) -> SessionContext:
     """Build the full per-session object graph.
 
     This is the entry point the GUI and the CLIs use. It performs no network
     I/O and no disk I/O: constructing a context never connects, subscribes,
-    sends, or creates a recording file.
+    sends, or creates a recording file. The ``recording_*`` arguments are the
+    persisted settings the writer honours; ``None`` keeps the factory bound.
     """
     return SessionContext(
         service=build_service(trust_store, application_uri),
-        recording=build_recording_store(recording_path),
+        recording=build_recording_store(
+            recording_path,
+            directory=recording_directory,
+            queue_capacity=recording_queue_capacity,
+            batch_size=recording_batch_size,
+            flush_interval_ms=recording_flush_interval_ms,
+        ),
     )

@@ -26,6 +26,22 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from .defaults import (
+    DEFAULT_RECORDING_BATCH_SIZE,
+    DEFAULT_RECORDING_FLUSH_INTERVAL_MS,
+    DEFAULT_RECORDING_MAX_AGE_DAYS,
+    DEFAULT_RECORDING_MAX_TOTAL_MEGABYTES,
+    DEFAULT_RECORDING_QUEUE_ITEMS,
+    MAX_RECORDING_BATCH_SIZE,
+    MAX_RECORDING_FLUSH_INTERVAL_MS,
+    MAX_RECORDING_MAX_AGE_DAYS,
+    MAX_RECORDING_MAX_TOTAL_MEGABYTES,
+    MAX_RECORDING_QUEUE_ITEMS,
+    MIN_RECORDING_BATCH_SIZE,
+    MIN_RECORDING_FLUSH_INTERVAL_MS,
+    MIN_RECORDING_QUEUE_ITEMS,
+)
+
 _logger = logging.getLogger(__name__)
 
 APP_DIR_NAME = "opcua-workbench"
@@ -414,6 +430,24 @@ class ConnectionProfile:
         )
 
 
+def _bounded_int(raw: Any, default: int, minimum: int, maximum: int) -> int:
+    """A persisted integer, coerced and clamped into its documented bounds."""
+    try:
+        value = int(raw)
+    except (TypeError, ValueError):
+        return int(default)
+    return max(int(minimum), min(int(maximum), value))
+
+
+def _bounded_float(raw: Any, default: float, minimum: float, maximum: float) -> float:
+    """A persisted float, coerced and clamped into its documented bounds."""
+    try:
+        value = float(raw)
+    except (TypeError, ValueError):
+        return float(default)
+    return max(float(minimum), min(float(maximum), value))
+
+
 @dataclass(slots=True)
 class AppSettings:
     """Persisted application state."""
@@ -434,6 +468,29 @@ class AppSettings:
     active_layout: str = "Default"
     #: Endpoints that were connected to successfully, newest first (bounded).
     recent_endpoints: list[str] = field(default_factory=list)
+
+    # -- recording (Phase 4) -------------------------------------------------
+    # Every number here is a bound the recording writer honours; the values and
+    # their limits live once in defaults.py. Retention is manual by default:
+    # the age/size budget is opt-in and never deletes silently.
+    #: Folder new recordings are written to (``None`` = the config directory's
+    #: ``recordings`` folder). Machine-local, like every other setting.
+    recording_directory: str | None = None
+    #: Rows the writer queue holds before drop-newest backpressure kicks in.
+    recording_queue_capacity: int = DEFAULT_RECORDING_QUEUE_ITEMS
+    #: Rows one committed batch carries.
+    recording_batch_size: int = DEFAULT_RECORDING_BATCH_SIZE
+    #: Milliseconds an open batch waits before it is committed.
+    recording_flush_interval_ms: float = DEFAULT_RECORDING_FLUSH_INTERVAL_MS
+    #: Apply the age/size budget when a recording is opened. Off by default.
+    recording_prune_enabled: bool = False
+    #: Age budget (days) the opt-in retention pass applies.
+    recording_max_age_days: int = DEFAULT_RECORDING_MAX_AGE_DAYS
+    #: Size budget (megabytes) the opt-in retention pass applies.
+    recording_max_total_megabytes: int = DEFAULT_RECORDING_MAX_TOTAL_MEGABYTES
+    #: The recording the Recordings page last had open (a starting point only;
+    #: opening it is an operator action, never automatic).
+    last_recording_path: str | None = None
 
     #: How many endpoints the Connection page offers as "recent".
     MAX_RECENT_ENDPOINTS = 10
@@ -494,6 +551,43 @@ class AppSettings:
                 for item in data.get("recent_endpoints", [])
                 if isinstance(item, str) and item.strip()
             ][: cls.MAX_RECENT_ENDPOINTS],
+            recording_directory=(
+                str(data["recording_directory"]) if data.get("recording_directory") else None
+            ),
+            recording_queue_capacity=_bounded_int(
+                data.get("recording_queue_capacity"),
+                DEFAULT_RECORDING_QUEUE_ITEMS,
+                MIN_RECORDING_QUEUE_ITEMS,
+                MAX_RECORDING_QUEUE_ITEMS,
+            ),
+            recording_batch_size=_bounded_int(
+                data.get("recording_batch_size"),
+                DEFAULT_RECORDING_BATCH_SIZE,
+                MIN_RECORDING_BATCH_SIZE,
+                MAX_RECORDING_BATCH_SIZE,
+            ),
+            recording_flush_interval_ms=_bounded_float(
+                data.get("recording_flush_interval_ms"),
+                DEFAULT_RECORDING_FLUSH_INTERVAL_MS,
+                MIN_RECORDING_FLUSH_INTERVAL_MS,
+                MAX_RECORDING_FLUSH_INTERVAL_MS,
+            ),
+            recording_prune_enabled=bool(data.get("recording_prune_enabled", False)),
+            recording_max_age_days=_bounded_int(
+                data.get("recording_max_age_days"),
+                DEFAULT_RECORDING_MAX_AGE_DAYS,
+                1,
+                MAX_RECORDING_MAX_AGE_DAYS,
+            ),
+            recording_max_total_megabytes=_bounded_int(
+                data.get("recording_max_total_megabytes"),
+                DEFAULT_RECORDING_MAX_TOTAL_MEGABYTES,
+                1,
+                MAX_RECORDING_MAX_TOTAL_MEGABYTES,
+            ),
+            last_recording_path=(
+                str(data["last_recording_path"]) if data.get("last_recording_path") else None
+            ),
             profiles=profiles,
         )
 
@@ -511,6 +605,14 @@ class AppSettings:
             "theme": self.theme,
             "active_layout": self.active_layout,
             "recent_endpoints": list(self.recent_endpoints),
+            "recording_directory": self.recording_directory,
+            "recording_queue_capacity": self.recording_queue_capacity,
+            "recording_batch_size": self.recording_batch_size,
+            "recording_flush_interval_ms": self.recording_flush_interval_ms,
+            "recording_prune_enabled": self.recording_prune_enabled,
+            "recording_max_age_days": self.recording_max_age_days,
+            "recording_max_total_megabytes": self.recording_max_total_megabytes,
+            "last_recording_path": self.last_recording_path,
             "profiles": [profile.to_dict() for profile in self.profiles],
         }
         assert_no_secrets(payload, context=str(target))

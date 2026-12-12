@@ -102,6 +102,7 @@ python_version = "3.11"
 files = [
     "src/opcua_workbench/models",
     "src/opcua_workbench/exporters",
+    "src/opcua_workbench/recording",
     "src/opcua_workbench/compare.py",
     "src/opcua_workbench/defaults.py",
     "src/opcua_workbench/config.py",

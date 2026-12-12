@@ -35,6 +35,7 @@ _PURE_MODULES = (
     "opcua_workbench.errors",
     "opcua_workbench.logging_setup",
     "opcua_workbench.exporters",
+    "opcua_workbench.recording",
     "opcua_workbench.compare",
     "opcua_workbench.reporting",
     "opcua_workbench.trend",
@@ -215,6 +216,49 @@ def test_condition_state_reader_is_read_only() -> None:
         "opcua/condition_state.py must only browse and read: "
         f"{sites.get('opcua/condition_state.py')}"
     )
+
+
+#: Modules a file under recording/ may never import: recording is offline-only,
+#: so it may neither talk to a device nor reach the GUI/asyncio machinery.
+_RECORDING_FORBIDDEN_IMPORTS = ("asyncua", "asyncio", "PySide6", "PySide2", "shiboken6")
+
+
+def test_recording_is_pure_offline_storage() -> None:
+    """Every file under recording/ is stdlib-only storage: no device, no Qt, no asyncio.
+
+    A recording is written from notification objects that were already delivered
+    and read back offline; constructing a client or awaiting a coroutine anywhere
+    under ``recording/`` would break the "replay never contacts a server" rule.
+    """
+    recording_root = _PACKAGE_ROOT / "recording"
+    offenders: dict[str, list[str]] = {}
+    client_sites: dict[str, list[int]] = {}
+    for path in sorted(recording_root.rglob("*.py")):
+        relative = path.relative_to(_PACKAGE_ROOT).as_posix()
+        tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                names = [alias.name for alias in node.names]
+            elif isinstance(node, ast.ImportFrom) and node.level == 0:
+                names = [node.module or ""]
+            else:
+                names = []
+            for name in names:
+                parts = name.split(".")
+                if (
+                    parts[0] in _RECORDING_FORBIDDEN_IMPORTS
+                    or (parts[0] == "opcua_workbench" and len(parts) > 1 and parts[1] == "opcua")
+                    or (parts[0] == "opcua_workbench" and len(parts) > 1 and parts[1] == "gui")
+                ):
+                    offenders.setdefault(relative, []).append(name)
+            if (
+                isinstance(node, ast.Call)
+                and isinstance(node.func, ast.Name)
+                and node.func.id == "Client"
+            ):
+                client_sites.setdefault(relative, []).append(node.lineno)
+    assert offenders == {}, f"recording/ must stay device-free, Qt-free and asyncio-free: {offenders}"
+    assert client_sites == {}, f"recording/ must never construct a client: {client_sites}"
 
 
 def test_every_send_requires_an_authority() -> None:

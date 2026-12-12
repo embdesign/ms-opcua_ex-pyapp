@@ -54,3 +54,15 @@ class FileTransferError(OpcUaWorkbenchError):
     The message names the step that failed and the StatusCode the server
     returned; a transfer is never retried and never resumed automatically.
     """
+
+
+class RecordingError(OpcUaWorkbenchError):
+    """Raised when a recording cannot be started, closed or written as asked.
+
+    The message names the state that made the request impossible; a recording
+    failure is reported, never retried silently.
+    """
+
+
+class RecordingFormatError(RecordingError):
+    """Raised when a recording file is foreign or written by a newer build."""

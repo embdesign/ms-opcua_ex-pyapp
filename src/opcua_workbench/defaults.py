@@ -100,3 +100,49 @@ MAX_LAYOUT_NAME_LENGTH = 60
 #: a layouts file. A real window state is a few thousand characters; anything
 #: far beyond that is corrupt or hostile and is dropped with a problem note.
 MAX_LAYOUT_STATE_CHARS = 200_000
+
+# --- Recording (Phase 4) -----------------------------------------------------
+# The recording writer is a bounded queue in front of one SQLite writer thread.
+# Every bound here exists so a fast server cannot turn recording into unbounded
+# memory: when the queue is full the writer drops the NEWEST row and persists
+# gap evidence, so a drop is never silent and never a lossless claim.
+
+#: Pending rows the writer will hold before it starts dropping the newest.
+DEFAULT_RECORDING_QUEUE_ITEMS = 20_000
+MIN_RECORDING_QUEUE_ITEMS = 1_000
+MAX_RECORDING_QUEUE_ITEMS = 200_000
+
+#: Rows committed in one ``BEGIN IMMEDIATE`` transaction (the durability unit).
+DEFAULT_RECORDING_BATCH_SIZE = 200
+MIN_RECORDING_BATCH_SIZE = 1
+MAX_RECORDING_BATCH_SIZE = 5_000
+
+#: How long the writer waits for more rows before committing a partial batch.
+DEFAULT_RECORDING_FLUSH_INTERVAL_MS = 250.0
+MIN_RECORDING_FLUSH_INTERVAL_MS = 10.0
+MAX_RECORDING_FLUSH_INTERVAL_MS = 10_000.0
+
+#: Rows one recording preview/log table keeps in the GUI (the store keeps all).
+DEFAULT_RECORDING_KEEP_ROWS = 2_000
+
+#: Rows one offline query page returns, and the hard ceiling a caller may ask for.
+DEFAULT_RECORDING_QUERY_ROWS = 2_000
+MAX_RECORDING_QUERY_ROWS = 50_000
+
+#: Rows one streamed export may write before it reports itself truncated.
+MAX_RECORDING_EXPORT_ROWS = 1_000_000
+
+#: Opt-in age/size retention. Both are off unless the operator enables pruning.
+DEFAULT_RECORDING_MAX_AGE_DAYS = 30
+MAX_RECORDING_MAX_AGE_DAYS = 3_650
+DEFAULT_RECORDING_MAX_TOTAL_MEGABYTES = 2_048
+MAX_RECORDING_MAX_TOTAL_MEGABYTES = 262_144
+
+#: Replay speed multipliers and the GUI tick that drives the pull-based replay.
+MIN_REPLAY_SPEED = 0.1
+MAX_REPLAY_SPEED = 50.0
+DEFAULT_REPLAY_SPEED = 1.0
+REPLAY_TICK_MS = 50
+
+#: A recording name is a label, not a document; it is trimmed and bounded.
+MAX_RECORDING_NAME_LENGTH = 60

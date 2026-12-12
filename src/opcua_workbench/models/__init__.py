@@ -20,6 +20,7 @@ in one module per feature cluster:
 * ``history`` - raw history read records
 * ``server_status`` - read-only server diagnostics snapshot
 * ``sequences`` - operator-written sequence documents and run results
+* ``recording`` - the recording document identity, segment/gap vocabularies
 """
 
 from __future__ import annotations
@@ -116,6 +117,13 @@ from .monitor import (
     MonitorNotification,
     MonitorStart,
     MonitorStatusEvent,
+)
+from .recording import (
+    AUDIT_KINDS,
+    RECORDING_FORMAT,
+    CloseReason,
+    GapKind,
+    SegmentState,
 )
 from .sequences import (
     KEEPALIVE_ABORT,
@@ -234,6 +242,11 @@ __all__ = [
     "PHASE_STEP",
     "REFRESH_END_EVENT_TYPE_ID",
     "REFRESH_START_EVENT_TYPE_ID",
+    "RECORDING_FORMAT",
+    "AUDIT_KINDS",
+    "CloseReason",
+    "GapKind",
+    "SegmentState",
     "ReferenceInfo",
     "RevocationCheck",
     "SEQUENCE_FORMAT",

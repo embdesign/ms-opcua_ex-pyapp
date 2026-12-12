@@ -153,6 +153,16 @@ dock geometry only. A future project document will record endpoints and start no
 credentials and never geometry. **Hiding a panel or loading a layout never connects, disconnects or
 subscribes.**
 
+### Settings editor
+
+The **Settings** activity shows this installation (version, configuration directory, layouts file,
+trust store) and a searchable editor over every persisted setting. **Show advanced** reveals the
+ones that normally stay out of the way; the filter matches keys, titles and descriptions. Pick a
+setting, change its value and press **Apply**: a choice or a boolean is validated, a rejected value
+names itself and nothing is written, and a *managed* row (recent endpoints, profiles, the last
+activity/layout/project) is read-only because only the code that owns it changes it. The theme is
+applied immediately; every other setting is read when it is next used.
+
 ## Architecture
 
 | Layer | Modules | Rule |

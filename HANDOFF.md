@@ -9,16 +9,17 @@ Build the workbench described in `PROMPT.md`. Phase 1 is done when one complete 
 the demo server (connect → browse → inspect → disconnect), the window shows the activity bar, an
 editor grid and the Inspector/Log docks, and every gate is green.
 
-## Current status (2026-12-12)
+## Current status (2026-12-13)
 
-Phase 0, Phase 1 and **Phase 2 are complete**: ten increments (bounded download + JSON/CSV export;
+Phase 0, Phase 1 and **Phase 2 are complete** (ten increments: bounded download + JSON/CSV export;
   offline snapshot comparison with a JSON report; ServerStatus diagnostics with a status snapshot;
   a user-started live monitor; a user-started live event subscription; an on-demand condition-state
   read; a bounded raw history read; a trend view of the values already read; read-only functional
-  checks with versioned JSON/HTML reports; NodeSet2 export/import). Phase 3 (workbench ergonomics)
-  is next.
+  checks with versioned JSON/HTML reports; NodeSet2 export/import). **Phase 3 is in progress**: the
+  settings registry and its searchable editor have landed; the command palette, model/view logs,
+  projects and focus/accessibility are next.
 
-- 200 tests pass (145 unit, 55 integration) in ~145 s; ruff and mypy are clean; the customization
+- 212 tests pass (156 unit, 56 integration) in ~107 s; ruff and mypy are clean; the customization
   validator exits 0.
 - `uv run opcua-workbench --version` prints `0.1.0`.
 - `QT_QPA_PLATFORM=offscreen uv run opcua-workbench --self-check` starts and exits cleanly.
@@ -47,9 +48,9 @@ Phase 0, Phase 1 and **Phase 2 are complete**: ten increments (bounded download 
 | Command | Result |
 |---|---|
 | `uv run ruff check src tests scripts` | All checks passed |
-| `uv run mypy` | Success, 23 source files |
-| `uv run pytest tests/unit -q` | 145 passed |
-| `QT_QPA_PLATFORM=offscreen uv run pytest -q` | 200 passed |
+| `uv run mypy` | Success, 24 source files |
+| `uv run pytest tests/unit -q` | 156 passed |
+| `QT_QPA_PLATFORM=offscreen uv run pytest -q` | 212 passed |
 | `python3 scripts/validate_customizations.py` | customizations ok |
 | `uv run opcua-workbench --version` | `0.1.0` |
 | `QT_QPA_PLATFORM=offscreen uv run opcua-workbench --self-check` | exit 0 |
@@ -70,9 +71,8 @@ Phase 0, Phase 1 and **Phase 2 are complete**: ten increments (bounded download 
 
 ## Next actions
 
-1. Phase 3 (workbench ergonomics): settings registry and searchable editor, command palette and
-   shortcut report, model/view tables, project documents, focus/accessibility — following the
-   module map in `PLAN.md`.
+1. Phase 3 continued: the command palette and shortcut report, model/view logs, project documents
+   and focus/accessibility — following the module map in `PLAN.md`.
 2. Then Phase 4 (recording) and Phase 5 (guarded writes and the Qt-free CLIs).
 3. Add the certificate-approval flow before claiming any secure workflow.
 4. Keep the layering tests growing with every new pure module.

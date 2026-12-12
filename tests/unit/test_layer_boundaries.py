@@ -21,6 +21,7 @@ PURE_MODULES = (
     "opcua_workbench.operator_text",
     "opcua_workbench.reporting",
     "opcua_workbench.trend",
+    "opcua_workbench.settings_registry",
     "opcua_workbench.exporters",
 )
 

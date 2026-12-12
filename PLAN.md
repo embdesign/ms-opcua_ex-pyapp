@@ -231,10 +231,21 @@ src/opcua_workbench/
 
 ## 5. Next phases
 
-- **Phase 2**: bounded download, JSON/CSV/NodeSet2 export/import, comparison, diagnostics, live
-  monitoring, events, condition state, history, trends, reports.
-- **Phase 3**: layout migration/corrupt recovery, command palette, searchable settings, system
-  theme, model/view tables and logs, accessibility, side-by-side sessions.
+- **Phase 2**: complete — bounded download, JSON/CSV/NodeSet2 export/import, comparison,
+  diagnostics, live monitoring, events, condition state, history, trends, checks and reports.
+- **Phase 3**: settings registry and searchable editor (landed), command palette, system theme,
+  model/view tables and logs, accessibility, side-by-side sessions.
 - **Phase 4**: SQLite WAL recording, drop-newest backpressure with gap evidence, offline replay.
 - **Phase 5**: guarded writes/calls, sequences, Qt-free CLIs, architecture tests.
 - **Phase 6**: full gates, Windows tests, bundles, release workflow, native checks.
+
+**Phase 3 — first increment (2026-12-13)**
+
+- `settings_registry.py` (pure): every persisted `AppSettings` field described once (key, title,
+  description, kind, choices, Basic/Advanced), with search, `current_value`/`value_text` and an
+  `apply_value` that refuses a managed key or a bad choice by name and changes nothing.
+- The Settings page is now the searchable editor: a filter over the registry, a Basic/Advanced
+  toggle, one widget per kind, read-only managed rows, and Apply → save. The theme is applied
+  immediately; every other setting says it is read when it is next used.
+- Tests: 156 unit + 56 integration (212 total), including field/registry parity, every refusal and
+  the end-to-end editor (search, apply, managed row, unknown search).

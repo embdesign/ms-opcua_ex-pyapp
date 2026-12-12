@@ -225,6 +225,7 @@ class WorkbenchWindow(QMainWindow):
             page = compare
         elif spec.id == "settings":
             page = SettingsPage(self._settings, self._manager, self._layouts, self)
+            page.status_changed.connect(self._set_status)
         else:
             page = NotBuiltPage(spec, self)
         self._pages[spec.id] = page

@@ -21,17 +21,14 @@ it, never import it, never edit it. The DCP project is likewise untouched. The s
   their phases; `tests/unit/test_cli_registration.py` keeps modules, entry points and docs in step.
   The version is read from installed distribution metadata, so `pyproject.toml` + `uv sync` is the
   only place to bump it.
-- Status: **Phase 2 complete (verified 2026-12-13)** — Phase 1 (connect → browse → inspect →
-  disconnect) plus ten Phase 2 increments: a bounded address-space download with honest coverage
-  reporting and versioned JSON/CSV export, an offline comparison of two snapshots with a versioned
-  JSON report, a ServerStatus/BuildInfo/OperationLimits read with a versioned status snapshot, a
-  user-started live monitor (one data-change subscription per session, bounded rows, no retry), a
-  user-started live event subscription that keeps every field the server filled in, an on-demand
-  condition-state read, a bounded raw history read, a trend view of the values already read,
-  read-only functional checks with versioned JSON/HTML reports, and NodeSet2 export/import.
-  145 unit and 55 integration tests pass, ruff and mypy are clean and the customization validator
-  exits 0. Phase 3 (settings registry, command palette, model/view tables, projects,
-  focus/accessibility) is next; do not advertise a later phase as done before its gates are green.
+- Status: **Phase 3 in progress (verified 2026-12-13)** — Phase 1 and Phase 2 are complete (ten
+  read-only increments through NodeSet2 export/import). Phase 3 has one increment: the settings
+  registry (`settings_registry.py`) now describes every persisted `AppSettings` field once and the
+  Settings page renders it as a searchable Basic/Advanced editor with read-only managed rows; the
+  theme is applied immediately, every other setting is read when it is next used. 156 unit and 56
+  integration tests pass, ruff and mypy are clean and the customization validator exits 0. The
+  command palette, model/view logs, projects and focus/accessibility are next; do not advertise a
+  later phase as done before its gates are green.
 
 ## Commands (verified)
 
@@ -96,6 +93,12 @@ uv run opcua-wb-demo-server                   # local demo server on a free port
   values and whether the server still holds more. A refused window or an empty answer is reported,
   never turned into "the node has no history"; a continuation point is reported and released, never
   paged silently.
+- **One settings contract.** `settings_registry.py` (pure) describes every persisted `AppSettings`
+  field once (key, title, kind, choices, Basic/Advanced); the Settings page renders that registry and
+  never invents a key. `tests/unit/test_settings_registry.py` fails when a field and its description
+  drift apart, and a *managed* key (recent endpoints, profiles, last activity/layout/project) is
+  read-only there because only the code that owns it may change it. A rejected value names itself
+  and nothing is written.
 - **Trends are views, never queries.** `trend.py` (pure) extracts the single numbers from a
   `HistoryResult` it is given, counts what it skipped (arrays, structures, unparsable text) and sets
   `time_based` only when every point has a timestamp; `gui/trend_chart.py` only paints that series.

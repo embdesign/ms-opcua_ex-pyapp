@@ -35,6 +35,7 @@ from .inspector import InspectorPanel
 from .log_dock import LogDock
 from .pages.address_space_page import AddressSpacePage
 from .pages.compare_page import ComparePage
+from .pages.condition_page import ConditionPage
 from .pages.events_page import EventsPage
 from .pages.export_page import ExportPage
 from .pages.monitor_page import MonitorPage
@@ -75,6 +76,7 @@ class WorkbenchWindow(QMainWindow):
         self._server_page: ServerStatusPage | None = None
         self._monitor_page: MonitorPage | None = None
         self._events_page: EventsPage | None = None
+        self._condition_page: ConditionPage | None = None
         self._shut_down = False
 
         self.setWindowTitle(f"OPC UA Workbench {__version__}")
@@ -209,6 +211,7 @@ class WorkbenchWindow(QMainWindow):
             address_space.details_requested.connect(self._on_details_requested)
             address_space.export_requested.connect(self._on_export_requested)
             address_space.monitor_requested.connect(self._on_monitor_requested)
+            address_space.condition_requested.connect(self._on_condition_requested)
             page = address_space
         elif spec.id == "compare":
             compare = ComparePage(self._runner, self)
@@ -279,6 +282,19 @@ class WorkbenchWindow(QMainWindow):
     @property
     def events_page(self) -> EventsPage | None:
         return self._events_page
+
+    @property
+    def condition_page(self) -> ConditionPage | None:
+        return self._condition_page
+
+    def _on_condition_requested(self, node_id: str) -> None:
+        if self._condition_page is None:
+            self._condition_page = ConditionPage(self._runner, self._manager, self)
+            self._condition_page.status_changed.connect(self._set_status)
+        self.editor_grid.open_editor("tool:conditions", "Condition state", self._condition_page)
+        self._condition_page.set_context(self._manager.active)
+        self._condition_page.set_node(node_id)
+        self._condition_page.read()
 
     def _on_events_requested(self) -> None:
         if self._events_page is None:
@@ -395,6 +411,8 @@ class WorkbenchWindow(QMainWindow):
             self._monitor_page.shutdown()
         if self._events_page is not None:
             self._events_page.shutdown()
+        if self._condition_page is not None:
+            self._condition_page.shutdown()
         for page in self._pages.values():
             close = getattr(page, "shutdown", None)
             if callable(close):

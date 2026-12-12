@@ -100,6 +100,16 @@ Environment: `Python 3.11.2 · asyncua 2.1.0 · PySide6 6.11.3 · uv`.
 | Non-notifier node | Subscribing to a node without the `SubscribeToEvents` bit is **refused by the server** and asyncua raises `UaStatusCodeError` (`BadServiceUnsupported` against the demo server); the item is not silently accepted. |
 | Server side | `Server.get_event_generator(etype=None, emitting_node=ObjectIds.Server)` is a coroutine that sets `SubscribeToEvents` on the emitting node; `generator.event.Severity = …` then `await generator.trigger(message=…)` sends one event. Without that generator the demo Server object has no notifier bit. |
 
+## Condition state
+
+| API | Verified behaviour |
+|---|---|
+| Component layout | `AckedState`, `ConfirmedState` and `EnabledState` are hierarchical components whose Boolean **`Id`** property carries the state; `Retain` is a Boolean property of the condition itself. Browsing with `HierarchicalReferences` (`i=33`, subtypes included) returns components and properties together, so one browse per node finds all four. |
+| Browse-name matching | A demo node created with `add_object(nodeid, "DemoAlarm")` gets a **namespace-0 BrowseName** (`DemoAlarm`, not `2:DemoAlarm`); matching must therefore use the name part, never the qualified text. |
+| Reading | The `Id` values and `Retain` are read in one batched `Read` (`read_value_payloads`); a Null or non-Boolean answer is *not exposed*/*wrong type*, never coerced to `False`. |
+| Missing component | A browsed node without the component simply has no such child; this is evidence of absence and is reported as *not exposed*, not as `False`. |
+| Unknown node | Browsing a NodeId the server does not know raises (`BadNodeIdUnknown`) rather than returning an empty child list, so the reader surfaces a `BrowseError`. |
+
 ## Demo server (tests only)
 
 | API | Verified behaviour |

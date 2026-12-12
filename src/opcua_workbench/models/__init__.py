@@ -18,6 +18,12 @@ from .comparison import (
     ComparisonResult,
     Difference,
 )
+from .condition import (
+    CONDITION_RETAIN_PROPERTY,
+    CONDITION_STATE_COMPONENTS,
+    ConditionState,
+    describe_condition_value,
+)
 from .discovery import DiscoveryResult, EndpointInfo, ServerApplication
 from .event import STANDARD_EVENT_FIELDS, EventConfig, EventRecord
 from .graph import BrowseOptions, ChildEntry, NodeAttribute, NodeDetails, clean_node_id
@@ -33,9 +39,12 @@ __all__ = [
     "BuildInfo",
     "CHANGED",
     "COMPARISON_KINDS",
+    "CONDITION_RETAIN_PROPERTY",
+    "CONDITION_STATE_COMPONENTS",
     "ChildEntry",
     "ComparisonConfig",
     "ComparisonResult",
+    "ConditionState",
     "ConnectionInfo",
     "Difference",
     "DiscoveryResult",
@@ -63,6 +72,7 @@ __all__ = [
     "STANDARD_EVENT_FIELDS",
     "TraversalConfig",
     "clean_node_id",
+    "describe_condition_value",
     "isoformat",
     "utc_now",
 ]

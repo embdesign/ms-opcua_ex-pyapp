@@ -100,16 +100,27 @@ node the server answers with a Null value is shown as **not stated**, never as z
 4. **Stop** unsubscribes and deletes the subscription, and disconnecting does the same. Events
    arrive only if the server emits them — the page never polls and never retries.
 
+### Condition state
+
+1. Select a condition node in the Address space (or type its NodeId as the start node) and press
+   **Condition state…**.
+2. The editor reads the standard components once — `AckedState`, `ConfirmedState`, `EnabledState`
+   with their Boolean `Id`, and `Retain` — and shows each fact separately. A component the node
+   does not have reads **not exposed**, never `false`, and a component that could not be read
+   names its StatusCode below the table.
+3. **Refresh** re-reads the same node. Nothing is tracked, subscribed or written: the state is only
+   what the server answered at that moment.
+
 ## What this build deliberately does not do
 
 - No write, method call, node management or file transfer. There is no write path in the code.
 - No secure connection yet: endpoint discovery and selection exist and a secure request is refused
   rather than downgraded, but the certificate-approval dialog arrives with the security work.
-- No condition state, history, trends or reports yet — those are the next Phase 2 increments;
-  server status is a single read with no history. Comparison is offline: export two snapshots
-  first. The live monitor and the live event subscription are the only subscriptions, and both are
-  user-started: no background scanning, no polling and no retry. Recordings and Sequences state
-  that they are not built.
+- No history, trends or reports yet — those are the next Phase 2 increments; server status is a
+  single read with no history. Comparison is offline: export two snapshots first. The live monitor
+  and the live event subscription are the only subscriptions, and both are user-started: no
+  background scanning, no polling and no retry. Condition state is one read on demand, never a
+  tracked state. Recordings and Sequences state that they are not built.
 
 ## Layout and settings
 

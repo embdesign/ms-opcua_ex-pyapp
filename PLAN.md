@@ -109,6 +109,22 @@ Product contract and phases: `PROMPT.md`. Working rules: `AGENTS.md`. Verified l
   refusal, the non-notifier refusal with its StatusCode, disconnect-stops-subscription and the
   end-to-end GUI event stream.
 
+**Phase 2 — sixth increment (2026-12-13)**
+
+- `models/condition.py` + `opcua/condition_state.py`: an on-demand read of the standard condition
+  components (`AckedState`, `ConfirmedState`, `EnabledState` with their Boolean `Id`, plus the
+  `Retain` property). It is a read, never a tracker: no event is used to infer a state, nothing is
+  cached, nothing is subscribed and nothing is written. A component the node does not expose reads
+  as *not exposed* (never `False`), and an unreadable one names its StatusCode.
+- `node_reader.read_browse_names()`: one batched BrowseName read, so the state rows can carry the
+  node's name instead of a bare NodeId.
+- The demo server gains a structural `DemoAlarm` object (the standard component names with Boolean
+  `Id` properties) so the read can be observed without hardware.
+- GUI: **Condition state…** on the Address space page opens a read-only editor for the selected or
+  start node with Read state / Refresh, the four facts and every problem named.
+- Tests: 121 unit + 43 integration (164 total), including an exposed/missing mix, a node without
+  any condition component, an unknown node, a re-read proving nothing changed and the GUI read.
+
 ## 2. Module map
 
 ```
@@ -116,17 +132,17 @@ src/opcua_workbench/
   app.py                    GUI entry (lazy Qt import)
   defaults.py  errors.py  config.py  project.py  layouts.py
   logging_setup.py  operator_text.py
-  models/                   common comparison discovery event graph server_status sessions layout
-                            space monitor
+  models/                   common comparison condition discovery event graph server_status
+                            sessions layout space monitor
   compare.py                pure snapshot comparison
-  opcua/                    client_factory diagnostics event_session monitor_session node_reader
-                            security service traversal ua_names
+  opcua/                    client_factory condition_state diagnostics event_session monitor_session
+                            node_reader security service traversal ua_names
   exporters/                address_space address_space_loader comparison status (JSON + CSV)
   gui/                      app async_runner theme activity dock_registry editor_grid
                             shell session_manager session_context browser_model
                             inspector log_dock tab_notice table_clipboard
-  gui/pages/                sessions address_space export compare monitor events server_status
-                            settings not_built
+  gui/pages/                sessions address_space export compare monitor events condition
+                            server_status settings not_built
   demo/                     demo_server
 ```
 
@@ -135,9 +151,9 @@ src/opcua_workbench/
 | Gate | Result |
 |---|---|
 | `uv run ruff check src tests scripts` | clean |
-| `uv run mypy` | clean (18 files) |
-| `uv run pytest tests/unit -q` | 116 passed |
-| `QT_QPA_PLATFORM=offscreen uv run pytest -q` | 154 passed |
+| `uv run mypy` | clean (19 files) |
+| `uv run pytest tests/unit -q` | 121 passed |
+| `QT_QPA_PLATFORM=offscreen uv run pytest -q` | 164 passed |
 | `python3 scripts/validate_customizations.py` | exit 0 |
 | `uv run opcua-workbench --version` | prints `0.1.0` |
 | `QT_QPA_PLATFORM=offscreen uv run opcua-workbench --self-check` | starts and exits through shutdown |

@@ -203,6 +203,36 @@ async def read_values(
     return {node_id: (format_value(payload), status) for node_id, (payload, status) in payloads.items()}
 
 
+async def read_browse_names(
+    session: Any,
+    node_ids: list[str],
+    *,
+    chunk_size: int = DEFAULT_READ_ATTRIBUTE_CHUNK_NODES,
+) -> dict[str, str]:
+    """BrowseName text per node; a node that cannot be read is simply absent."""
+    normalised = [parse_node_id(item).to_string() for item in node_ids]
+    names: dict[str, str] = {}
+    for chunk in _chunks(normalised, chunk_size):
+        params = ua.ReadParameters()
+        params.MaxAge = 0
+        params.TimestampsToReturn = ua.TimestampsToReturn.Neither
+        for node_text in chunk:
+            value_id = ua.ReadValueId()
+            value_id.NodeId = ua.NodeId.from_string(node_text)
+            value_id.AttributeId = ua.AttributeIds.BrowseName
+            params.NodesToRead.append(value_id)
+        try:
+            results = await session.read(params)
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:
+            raise BrowseError(f"Reading {len(chunk)} browse name(s) failed: {exc}.") from exc
+        for node_text, result in zip(chunk, results, strict=False):
+            if result.StatusCode.is_good():
+                names[node_text] = qualified_name(_variant_value(result))
+    return names
+
+
 async def read_snapshots(
     session: Any,
     node_ids: list[str],

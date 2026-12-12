@@ -100,6 +100,13 @@ def test_only_event_session_subscribes_to_events() -> None:
     assert offenders == []
 
 
+def test_the_condition_reader_stays_read_only() -> None:
+    """Condition state is read on demand: no write, no method call, no subscription."""
+    text = (SRC / "opcua" / "condition_state.py").read_text(encoding="utf-8")
+    for forbidden in ("write_value", "write_attribute", "call_method", "create_subscription", "subscribe_"):
+        assert forbidden not in text, f"condition_state.py must not contain {forbidden!r}"
+
+
 def test_the_write_path_does_not_exist_before_phase_five() -> None:
     """Phase 1 must not quietly grow a write path."""
     assert not (SRC / "writes").exists()

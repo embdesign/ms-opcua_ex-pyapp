@@ -57,6 +57,7 @@ class DemoModel:
     pressure: Any
     samples: Any
     device_config: Any
+    alarm: Any = None
     update_task: asyncio.Task[Any] | None = None
     event_generator: Any = None
     event_task: asyncio.Task[Any] | None = None
@@ -105,6 +106,25 @@ async def build_demo_server(
     )
     await device_config.add_property(ua.NodeId("Name", index), "Name", "demo-device")
 
+    # A structural stand-in for a condition: the standard component names with
+    # Boolean Id properties, so a condition-state read has something to observe.
+    alarm = await objects.add_object(ua.NodeId("DemoAlarm", index), "DemoAlarm")
+    enabled_state = await alarm.add_variable(
+        ua.NodeId("EnabledState", index), "EnabledState", True, varianttype=ua.VariantType.Boolean
+    )
+    await enabled_state.add_property(
+        ua.NodeId("EnabledStateId", index), "Id", True, varianttype=ua.VariantType.Boolean
+    )
+    acked_state = await alarm.add_variable(
+        ua.NodeId("AckedState", index), "AckedState", False, varianttype=ua.VariantType.Boolean
+    )
+    await acked_state.add_property(
+        ua.NodeId("AckedStateId", index), "Id", False, varianttype=ua.VariantType.Boolean
+    )
+    await alarm.add_property(
+        ua.NodeId("Retain", index), "Retain", False, varianttype=ua.VariantType.Boolean
+    )
+
     return DemoModel(
         server=server,
         endpoint=endpoint,
@@ -115,6 +135,7 @@ async def build_demo_server(
         pressure=pressure,
         samples=samples,
         device_config=device_config,
+        alarm=alarm,
     )
 
 

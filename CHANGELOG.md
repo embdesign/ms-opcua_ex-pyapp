@@ -7,6 +7,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Phase 2 (sixth increment): an on-demand condition-state read (`models/condition.py`,
+  `opcua/condition_state.py`) of `AckedState`/`ConfirmedState`/`EnabledState` (with their Boolean
+  `Id`) and `Retain`. Never inferred from an event, never cached, never subscribed, never written; a
+  missing component reads as *not exposed* and an unreadable one names its StatusCode.
+- **Condition state…** on the Address space page opens a read-only editor with Read state and
+  Refresh. The demo server gains a structural `DemoAlarm` object for the read.
 - Phase 2 (fifth increment): a user-started live event subscription (`models/event.py`,
   `opcua/event_session.py`) — one per session with a clamped publishing interval, queue depth and
   kept rows; a notification keeps every field the server filled in and reports an empty field as
@@ -56,8 +62,8 @@ All notable changes to this project are documented here. The format follows
 - Demo server with `opcua-wb-demo-server`, plus `--version` and `--self-check` flags on the GUI.
 - CI workflow (ruff, mypy, validator, unit matrix 3.11–3.13, offscreen Linux suite, Windows unit)
   and the Qt runtime composite action.
-- 154 unit and integration tests (116 unit, 38 integration), including the end-to-end GUI slices,
-  the streaming monitor and event cases and the Qt stability guard.
+- 164 unit and integration tests (121 unit, 43 integration), including the end-to-end GUI slices,
+  the streaming monitor and event cases, the condition-state read and the Qt stability guard.
 ### Security
 
 - Passwords and private-key passwords are memory-only, redacted in logs, and refused by every

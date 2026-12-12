@@ -18,6 +18,7 @@ from ..models import (
     AddressSpace,
     BrowseOptions,
     ChildEntry,
+    ConditionState,
     ConnectionInfo,
     DiscoveryResult,
     EventConfig,
@@ -29,7 +30,7 @@ from ..models import (
     SessionState,
     TraversalConfig,
 )
-from . import diagnostics, node_reader, traversal
+from . import condition_state, diagnostics, node_reader, traversal
 from .client_factory import discover as discover_impl
 from .client_factory import fingerprint_of, normalise_url, open_session, safe_disconnect, select_endpoint
 from .event_session import EventCallback, LiveEvents
@@ -217,6 +218,14 @@ class WorkbenchService:
         if session is None:
             raise ConnectionFailedError("The session is not open on the client.")
         return await diagnostics.read_server_status(session, endpoint_url=self.endpoint_url)
+
+    async def read_condition_states(self, node_ids: list[str]) -> list[ConditionState]:
+        """Read the condition state of each node once; this never tracks or writes."""
+        client = self._require_client()
+        session = getattr(client.uaclient, "session", None)
+        if session is None:
+            raise ConnectionFailedError("The session is not open on the client.")
+        return await condition_state.read_condition_states(session, node_ids)
 
     # -- monitoring -------------------------------------------------------
     @property

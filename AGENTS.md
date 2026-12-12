@@ -22,14 +22,14 @@ it, never import it, never edit it. The DCP project is likewise untouched. The s
   The version is read from installed distribution metadata, so `pyproject.toml` + `uv sync` is the
   only place to bump it.
 - Status: **Phase 2 in progress (verified 2026-12-13)** — Phase 1 is complete (connect → browse →
-  inspect → disconnect) and five Phase 2 increments have landed: a bounded address-space download
+  inspect → disconnect) and six Phase 2 increments have landed: a bounded address-space download
   with honest coverage reporting and versioned JSON/CSV export, an offline comparison of two
   snapshots with a versioned JSON report, a ServerStatus/BuildInfo/OperationLimits read with a
   versioned status snapshot, a user-started live monitor (one data-change subscription per
-  session, bounded rows, no retry), and a user-started live event subscription that keeps every
-  field the server filled in. 116 unit and 38 integration tests pass, ruff and mypy are clean and
-  the customization validator exits 0. Condition state, history, trends and reports are next. Do
-  not advertise a later phase as done before its gates are green.
+  session, bounded rows, no retry), a user-started live event subscription that keeps every field
+  the server filled in, and an on-demand condition-state read. 121 unit and 43 integration tests
+  pass, ruff and mypy are clean and the customization validator exits 0. History, trends and
+  reports are next. Do not advertise a later phase as done before its gates are green.
 
 ## Commands (verified)
 
@@ -82,6 +82,11 @@ uv run opcua-wb-demo-server                   # local demo server on a free port
   asyncio thread. The pages must keep the runner listener alive after the start task completes
   (`runner.listen`, not `on_progress`) and remove it on stop, error and shutdown, so a notification
   can never reach a dead widget.
+- **Condition state is read, never tracked.** `opcua/condition_state.py` browses the standard
+  condition components (`AckedState`/`ConfirmedState`/`EnabledState` and their Boolean `Id`, plus
+  `Retain`) and reads them once per request. It never infers a state from an event, never caches,
+  never subscribes and never writes; a component the node does not expose reads as *not exposed*,
+  never as `False`. `tests/unit/test_layer_boundaries.py` enforces the read-only rule.
 - **One composition root.** `opcua/service.py` (`WorkbenchService`) is the only place that wires a
   session's client, readers and caches together. GUI pages and, later, the CLIs must not rebuild
   that wiring.

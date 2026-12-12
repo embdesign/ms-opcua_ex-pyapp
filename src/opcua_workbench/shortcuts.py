@@ -98,6 +98,8 @@ def standard_registry() -> CommandRegistry:
             CommandSpec("view.reset_layout", "Reset to the default layout", "View"),
             CommandSpec("view.toggle_inspector", "Toggle the Inspector dock", "View"),
             CommandSpec("view.toggle_log", "Toggle the Log dock", "View"),
+            CommandSpec("view.focus_cycle", "Move focus to the next region", "View", "F6"),
+            CommandSpec("view.focus_cycle_back", "Move focus to the previous region", "View", "Shift+F6"),
             CommandSpec(f"{GOTO_PREFIX}sessions", "Go to Sessions", "Go", "Alt+1"),
             CommandSpec(f"{GOTO_PREFIX}address_space", "Go to Address space", "Go", "Alt+2"),
             CommandSpec(f"{GOTO_PREFIX}compare", "Go to Compare", "Go", "Alt+3"),

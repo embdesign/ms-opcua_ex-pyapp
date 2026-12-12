@@ -7,6 +7,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Phase 3 (fifth increment): `F6`/`Shift+F6` (`gui/focus.py`) cycle focus through the activity bar,
+  the active page and the visible docks, skipping a hidden one, without touching a session. The
+  activity bar, its buttons, both docks, the address space tree, the inspector table, the log list
+  and every page data view now carry accessible names.
 - Phase 3 (fourth increment): the Log dock's bound is named — every evicted row is counted and the
   count line reports `N older line(s) dropped (keep M)`, so a truncation is never silent. Copying now
   uses the shared table-clipboard path.
@@ -95,10 +99,10 @@ All notable changes to this project are documented here. The format follows
 - Demo server with `opcua-wb-demo-server`, plus `--version` and `--self-check` flags on the GUI.
 - CI workflow (ruff, mypy, validator, unit matrix 3.11–3.13, offscreen Linux suite, Windows unit)
   and the Qt runtime composite action.
-- 228 unit and integration tests (164 unit, 64 integration), including the end-to-end GUI slices,
+- 230 unit and integration tests (164 unit, 66 integration), including the end-to-end GUI slices,
   the streaming monitor and event cases, the condition-state and history reads, the trend view, the
   functional checks, the NodeSet2 round-trip, the settings editor, the command palette, the project
-  round trip, the log bound and the Qt stability guard.
+  round trip, the log bound, focus cycling and the accessible names, plus the Qt stability guard.
 ### Security
 
 - Passwords and private-key passwords are memory-only, redacted in logs, and refused by every

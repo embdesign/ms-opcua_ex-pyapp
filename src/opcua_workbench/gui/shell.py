@@ -37,6 +37,7 @@ from .async_runner import AsyncRunner
 from .command_palette import CommandPalette
 from .dock_registry import DOCK_IDS, INSPECTOR_DOCK_ID, LOG_DOCK_ID
 from .editor_grid import EditorGrid
+from .focus import focus_next
 from .inspector import InspectorPanel
 from .log_dock import LogDock
 from .pages.address_space_page import AddressSpacePage
@@ -126,6 +127,7 @@ class WorkbenchWindow(QMainWindow):
         bar.setFloatable(False)
         bar.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextOnly)
         self.addToolBar(Qt.ToolBarArea.LeftToolBarArea, bar)
+        bar.setAccessibleName("Activities")
         self.activity_bar = bar
 
         group = QActionGroup(self)
@@ -139,12 +141,16 @@ class WorkbenchWindow(QMainWindow):
             action.triggered.connect(functools.partial(self._on_activity_action, spec.id))
             group.addAction(action)
             bar.addAction(action)
+            button = bar.widgetForAction(action)
+            if button is not None:
+                button.setAccessibleName(f"{spec.title} ({spec.phase})")
             self._activity_actions[spec.id] = action
 
     def _build_docks(self) -> None:
         self.inspector = InspectorPanel(self)
         inspector_dock = QDockWidget("Inspector", self)
         inspector_dock.setObjectName("inspectorDock")
+        inspector_dock.setAccessibleName("Inspector dock")
         inspector_dock.setWidget(self.inspector)
         inspector_dock.setAllowedAreas(
             Qt.DockWidgetArea.LeftDockWidgetArea | Qt.DockWidgetArea.RightDockWidgetArea
@@ -154,6 +160,7 @@ class WorkbenchWindow(QMainWindow):
         self.log_panel = LogDock(self._log_bus, self._runner, self)
         log_dock = QDockWidget("Log", self)
         log_dock.setObjectName("logDock")
+        log_dock.setAccessibleName("Log dock")
         log_dock.setWidget(self.log_panel)
         log_dock.setAllowedAreas(
             Qt.DockWidgetArea.BottomDockWidgetArea | Qt.DockWidgetArea.TopDockWidgetArea
@@ -182,6 +189,9 @@ class WorkbenchWindow(QMainWindow):
         view_menu.addSeparator()
         view_menu.addAction(self._docks[INSPECTOR_DOCK_ID].toggleViewAction())
         view_menu.addAction(self._docks[LOG_DOCK_ID].toggleViewAction())
+        view_menu.addSeparator()
+        for command_id in ("view.focus_cycle", "view.focus_cycle_back"):
+            view_menu.addAction(self._command_actions[command_id])
 
         go_menu = self.menuBar().addMenu("&Go")
         for spec in ACTIVITIES:
@@ -241,6 +251,12 @@ class WorkbenchWindow(QMainWindow):
         if command_id == "view.toggle_log":
             dock = self._docks[LOG_DOCK_ID]
             dock.setVisible(not dock.isVisible())
+            return True
+        if command_id == "view.focus_cycle":
+            focus_next(self)
+            return True
+        if command_id == "view.focus_cycle_back":
+            focus_next(self, reverse=True)
             return True
         if command_id == "help.command_palette":
             self.open_command_palette()

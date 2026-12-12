@@ -117,6 +117,7 @@ class ConditionPage(QWidget):
 
         self.model = ConditionFactModel(self)
         self.view = QTableView(self)
+        self.view.setAccessibleName("Condition state facts")
         self.view.setModel(self.model)
         self.view.setAlternatingRowColors(True)
         self.view.setSelectionBehavior(QTableView.SelectionBehavior.SelectRows)

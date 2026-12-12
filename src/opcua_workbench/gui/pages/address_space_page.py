@@ -113,6 +113,7 @@ class AddressSpacePage(QWidget):
         self.model = NodeTreeModel(self)
         self.model.browse_requested.connect(self._request_browse)
         self.view = QTreeView(self)
+        self.view.setAccessibleName("Address space tree")
         self.view.setModel(self.model)
         self.view.setUniformRowHeights(True)
         self.view.setAlternatingRowColors(True)

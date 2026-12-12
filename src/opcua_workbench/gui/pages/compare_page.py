@@ -150,6 +150,7 @@ class ComparePage(QWidget):
 
         self.model = DifferenceTableModel(self)
         self.view = QTableView(self)
+        self.view.setAccessibleName("Comparison differences")
         self.view.setModel(self.model)
         self.view.setAlternatingRowColors(True)
         self.view.setSelectionBehavior(QTableView.SelectionBehavior.SelectRows)

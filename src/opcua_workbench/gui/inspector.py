@@ -33,6 +33,7 @@ class InspectorPanel(QWidget):
         self.status_label.setWordWrap(True)
 
         self.attributes = QTableWidget(0, 3, self)
+        self.attributes.setAccessibleName("Node attributes")
         self.attributes.setHorizontalHeaderLabels(["Attribute", "Value", "Status"])
         self.attributes.verticalHeader().setVisible(False)
         self.attributes.setAlternatingRowColors(True)

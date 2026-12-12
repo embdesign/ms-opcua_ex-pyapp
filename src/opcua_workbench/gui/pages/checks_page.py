@@ -121,6 +121,7 @@ class ChecksPage(QWidget):
 
         self.model = CheckTableModel(self)
         self.view = QTableView(self)
+        self.view.setAccessibleName("Functional checks")
         self.view.setModel(self.model)
         self.view.setAlternatingRowColors(True)
         self.view.setSelectionBehavior(QTableView.SelectionBehavior.SelectRows)

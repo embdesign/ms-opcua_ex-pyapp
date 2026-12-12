@@ -167,6 +167,7 @@ class HistoryPage(QWidget):
 
         self.model = HistoryTableModel(self)
         self.view = QTableView(self)
+        self.view.setAccessibleName("History values")
         self.view.setModel(self.model)
         self.view.setAlternatingRowColors(True)
         self.view.setSelectionBehavior(QTableView.SelectionBehavior.SelectRows)

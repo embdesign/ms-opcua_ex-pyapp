@@ -234,7 +234,7 @@ src/opcua_workbench/
 - **Phase 2**: complete — bounded download, JSON/CSV/NodeSet2 export/import, comparison,
   diagnostics, live monitoring, events, condition state, history, trends, checks and reports.
 - **Phase 3**: settings registry and searchable editor, command palette and shortcut report,
-  projects, model/view logs (all landed), system theme, accessibility, side-by-side sessions.
+  projects, model/view logs, focus/accessibility (all landed), system theme, side-by-side sessions.
 - **Phase 4**: SQLite WAL recording, drop-newest backpressure with gap evidence, offline replay.
 - **Phase 5**: guarded writes/calls, sequences, Qt-free CLIs, architecture tests.
 - **Phase 6**: full gates, Windows tests, bundles, release workflow, native checks.
@@ -280,3 +280,13 @@ src/opcua_workbench/
   clipboard itself.
 - Tests: 164 unit + 64 integration (228 total), including the eviction, the reset and the rendered
   count line.
+
+**Phase 3 — fifth increment (2026-12-13)**
+
+- `gui/focus.py`: `F6`/`Shift+F6` (`view.focus_cycle`, `view.focus_cycle_back`) walk the visible
+  regions — activity bar, active editor page, Inspector and Log — and skip a hidden dock. The cycle
+  only moves focus; it never connects, subscribes or sends.
+- Accessible names: the activity bar and its buttons (name = title + phase), both docks, the address
+  space tree, the inspector table, the log list and every page data view.
+- Tests: 164 unit + 66 integration (230 total), including the forward/backward walk, the hidden-dock
+  skip and the accessible names of regions and views.

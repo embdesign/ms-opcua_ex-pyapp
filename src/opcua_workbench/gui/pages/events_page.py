@@ -183,6 +183,7 @@ class EventsPage(QWidget):
 
         self.model = EventTableModel(parent=self)
         self.view = QTableView(self)
+        self.view.setAccessibleName("Live events")
         self.view.setModel(self.model)
         self.view.setAlternatingRowColors(True)
         self.view.setSelectionBehavior(QTableView.SelectionBehavior.SelectRows)

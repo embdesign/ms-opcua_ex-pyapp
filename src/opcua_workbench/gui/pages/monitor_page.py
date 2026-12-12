@@ -198,6 +198,7 @@ class MonitorPage(QWidget):
 
         self.model = MonitorTableModel(parent=self)
         self.view = QTableView(self)
+        self.view.setAccessibleName("Live monitor samples")
         self.view.setModel(self.model)
         self.view.setAlternatingRowColors(True)
         self.view.setSelectionBehavior(QTableView.SelectionBehavior.SelectRows)

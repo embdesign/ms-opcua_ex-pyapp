@@ -113,6 +113,7 @@ class LogDock(QWidget):
         self.export_button.clicked.connect(self._on_export)
 
         self.view = QListView(self)
+        self.view.setAccessibleName("Log lines")
         self.view.setModel(self.proxy)
         self.view.setUniformItemSizes(True)
         self.view.setFont(monospace_font())

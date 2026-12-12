@@ -171,7 +171,9 @@ Press `Ctrl+Shift+P` (or use **Help → Show all commands…**) to open the comm
 every command of this build by name, category or id and runs the highlighted one. The File, View, Go
 and Help menus and the key bindings (`Alt+1`…`Alt+6` jump to the first six activities) all come from
 the same registry, so a command the palette lists is exactly a command a menu offers; two commands
-sharing a chord are reported by the registry, never silently rebound.
+sharing a chord are reported by the registry, never silently rebound. `F6` and `Shift+F6` walk focus
+through the activity bar, the active page and the visible docks (a hidden dock is skipped), and every
+region and data view carries an accessible name for screen readers.
 
 ### Settings editor
 

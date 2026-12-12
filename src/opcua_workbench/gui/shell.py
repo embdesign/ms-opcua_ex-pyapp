@@ -8,11 +8,13 @@ from __future__ import annotations
 
 import functools
 import logging
+from pathlib import Path
 
 from PySide6.QtCore import QByteArray, Qt
 from PySide6.QtGui import QAction, QActionGroup, QKeySequence
 from PySide6.QtWidgets import (
     QDockWidget,
+    QFileDialog,
     QLabel,
     QMainWindow,
     QMessageBox,
@@ -28,6 +30,7 @@ from ..logging_setup import LogBus
 from ..models import ConnectionInfo, LayoutDocument, NodeDetails
 from ..opcua import WorkbenchService
 from ..operator_text import NO_WRITE_PATHS_YET
+from ..project import DEFAULT_PAGE, DEFAULT_START_NODE_ID, ProjectDocument, ProjectSession
 from ..shortcuts import standard_registry
 from .activity import ACTIVITIES, DEFAULT_ACTIVITY, ActivitySpec, activity_spec
 from .async_runner import AsyncRunner
@@ -79,6 +82,7 @@ class WorkbenchWindow(QMainWindow):
         self._activity_actions: dict[str, QAction] = {}
         self._command_actions: dict[str, QAction] = {}
         self._palette: CommandPalette | None = None
+        self._project_path: Path | None = None
         self.commands = standard_registry()
         self._export_page: ExportPage | None = None
         self._server_page: ServerStatusPage | None = None
@@ -163,6 +167,13 @@ class WorkbenchWindow(QMainWindow):
 
     def _build_menus(self) -> None:
         file_menu = self.menuBar().addMenu("&File")
+        for command_id in (
+            "file.open_project",
+            "file.save_project",
+            "file.save_project_as",
+        ):
+            file_menu.addAction(self._command_actions[command_id])
+        file_menu.addSeparator()
         file_menu.addAction(self._command_actions["file.quit"])
 
         view_menu = self.menuBar().addMenu("&View")
@@ -207,6 +218,15 @@ class WorkbenchWindow(QMainWindow):
             return False
         if command_id == "file.quit":
             self.close()
+            return True
+        if command_id == "file.open_project":
+            self.choose_open_project()
+            return True
+        if command_id == "file.save_project":
+            self.choose_save_project()
+            return True
+        if command_id == "file.save_project_as":
+            self.choose_save_project(always_ask=True)
             return True
         if command_id == "view.save_layout":
             self.save_layout()
@@ -438,6 +458,115 @@ class WorkbenchWindow(QMainWindow):
     def _on_details_error(self, node_id: str, message: str) -> None:
         self.inspector.show_error(node_id, message)
         self._set_status(f"Reading {node_id} failed: {message}")
+
+    # -- project ----------------------------------------------------------
+    @property
+    def project_path(self) -> Path | None:
+        return self._project_path
+
+    def project_state(self) -> ProjectDocument:
+        """The portable intent of this window: endpoint, start node, open page."""
+        sessions_page = self._pages.get("sessions")
+        address_page = self._pages.get("address_space")
+        endpoint = (
+            sessions_page.current_endpoint()
+            if isinstance(sessions_page, SessionsPage)
+            else self._settings.last_endpoint
+        )
+        start_node = (
+            address_page.current_start_node()
+            if isinstance(address_page, AddressSpacePage)
+            else DEFAULT_START_NODE_ID
+        )
+        activity = self._settings.active_activity or DEFAULT_PAGE
+        return ProjectDocument(
+            sessions=[
+                ProjectSession(
+                    name="session",
+                    endpoint_url=endpoint,
+                    start_node_id=start_node,
+                    active_page=activity,
+                )
+            ],
+            active_session=0,
+        )
+
+    def apply_project(self, document: ProjectDocument) -> bool:
+        """Fill the fields a project records; never discover, connect, subscribe or send."""
+        if not document.sessions:
+            self._set_status("The project contains no session; nothing was applied.")
+            return False
+        index = document.active_session if 0 <= document.active_session < len(document.sessions) else 0
+        entry = document.sessions[index]
+        sessions_page = self._pages.get("sessions")
+        if isinstance(sessions_page, SessionsPage):
+            sessions_page.set_endpoint(entry.endpoint_url)
+        address_page = self._pages.get("address_space")
+        if isinstance(address_page, AddressSpacePage):
+            address_page.set_start_node(entry.start_node_id)
+        activity = entry.active_page or DEFAULT_PAGE
+        if activity in {spec.id for spec in ACTIVITIES}:
+            self._open_activity(activity, persist=False)
+        problems = document.problems()
+        suffix = f" Problems: {' '.join(problems)}" if problems else ""
+        self._set_status(
+            f"Project filled in: {entry.endpoint_url}, start node {entry.start_node_id}. "
+            f"Nothing was connected.{suffix}"
+        )
+        return True
+
+    def save_project(self, path: Path | str) -> None:
+        target = Path(path)
+        document = self.project_state()
+        self._set_status(f"Writing {target}…")
+        self._runner.submit_call(
+            document.save,
+            target,
+            on_done=functools.partial(self._on_project_saved, target),
+            on_error=functools.partial(self._on_project_error, "save"),
+        )
+
+    def open_project(self, path: Path | str) -> None:
+        target = Path(path)
+        self._set_status(f"Reading {target}…")
+        self._runner.submit_call(
+            ProjectDocument.load,
+            target,
+            on_done=functools.partial(self._on_project_loaded, target),
+            on_error=functools.partial(self._on_project_error, "open"),
+        )
+
+    def choose_save_project(self, always_ask: bool = False) -> None:
+        target = None if always_ask else self._project_path
+        if target is None:
+            chosen, _filter = QFileDialog.getSaveFileName(
+                self, "Save project", str(self._project_path or "project.wb-project.json"),
+                "OPC UA Workbench project (*.json)",
+            )
+            if not chosen:
+                return
+            target = Path(chosen)
+        self.save_project(target)
+
+    def choose_open_project(self) -> None:
+        chosen, _filter = QFileDialog.getOpenFileName(
+            self, "Open project", "", "OPC UA Workbench project (*.json)"
+        )
+        if chosen:
+            self.open_project(Path(chosen))
+
+    def _on_project_saved(self, target: Path, _result: object = None) -> None:
+        self._project_path = target
+        self._settings.last_project_path = str(target)
+        self._set_status(f"Project saved to {target} (no credentials, no geometry).")
+
+    def _on_project_loaded(self, target: Path, document: ProjectDocument) -> None:
+        self._project_path = target
+        self._settings.last_project_path = str(target)
+        self.apply_project(document)
+
+    def _on_project_error(self, action: str, message: str) -> None:
+        self._set_status(f"Project {action} failed: {message}")
 
     # -- layout -----------------------------------------------------------
     def capture_layout(self, name: str = DEFAULT_LAYOUT_NAME) -> LayoutDocument:

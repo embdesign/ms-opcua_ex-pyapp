@@ -149,9 +149,17 @@ node the server answers with a Null value is shown as **not stated**, never as z
 
 Settings and named layouts are machine-local, in the per-user configuration directory
 (`~/.config/opcua-workbench` on Linux, `%APPDATA%\opcua-workbench` on Windows). A layout records
-dock geometry only. A future project document will record endpoints and start nodes, never
-credentials and never geometry. **Hiding a panel or loading a layout never connects, disconnects or
-subscribes.**
+dock geometry only. A project document records endpoints, start nodes and the open page — never
+credentials and never geometry. **Hiding a panel, loading a layout or opening a project never
+connects, disconnects or subscribes.**
+
+### Projects
+
+**File → Save the project** (or `Ctrl+S`) writes a small JSON document with the session's endpoint,
+its start node and the page that was open. **File → Open a project…** (`Ctrl+O`) fills those fields
+back in and opens the recorded page — it never discovers, connects, subscribes or sends anything, and
+it never reads a password. Geometry and settings stay machine-local, so the same project works on
+another machine without carrying window state; a file written by a newer build is refused by name.
 
 ### Commands and the palette
 

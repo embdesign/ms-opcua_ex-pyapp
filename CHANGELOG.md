@@ -7,6 +7,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Phase 3 (third increment): **File → Open/Save/Save-as project** (`Ctrl+O`, `Ctrl+S`) over the
+  versioned, secret-free `project.py` document. A project records endpoint, start node and page; it
+  carries no geometry and no credentials, and loading one fills the fields and opens the recorded
+  page without discovering, connecting or sending.
 - Phase 3 (second increment): the one command registry (`shortcuts.py`) — every window command
   described once, with search, a conflict report that never rebinds, and an unknown id refused by
   name. `Ctrl+Shift+P` opens the command palette (`gui/command_palette.py`), the File/View/Go/Help
@@ -88,10 +92,10 @@ All notable changes to this project are documented here. The format follows
 - Demo server with `opcua-wb-demo-server`, plus `--version` and `--self-check` flags on the GUI.
 - CI workflow (ruff, mypy, validator, unit matrix 3.11–3.13, offscreen Linux suite, Windows unit)
   and the Qt runtime composite action.
-- 222 unit and integration tests (164 unit, 58 integration), including the end-to-end GUI slices,
+- 225 unit and integration tests (164 unit, 61 integration), including the end-to-end GUI slices,
   the streaming monitor and event cases, the condition-state and history reads, the trend view, the
-  functional checks, the NodeSet2 round-trip, the settings editor, the command palette and the Qt
-  stability guard.
+  functional checks, the NodeSet2 round-trip, the settings editor, the command palette, the project
+  round trip and the Qt stability guard.
 ### Security
 
 - Passwords and private-key passwords are memory-only, redacted in logs, and refused by every

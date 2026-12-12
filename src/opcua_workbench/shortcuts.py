@@ -90,6 +90,9 @@ def standard_registry() -> CommandRegistry:
     return CommandRegistry(
         (
             CommandSpec("help.command_palette", "Show all commands…", "Help", "Ctrl+Shift+P"),
+            CommandSpec("file.open_project", "Open a project…", "File", "Ctrl+O"),
+            CommandSpec("file.save_project", "Save the project", "File", "Ctrl+S"),
+            CommandSpec("file.save_project_as", "Save the project as…", "File"),
             CommandSpec("file.quit", "Quit", "File", "Ctrl+Q"),
             CommandSpec("view.save_layout", "Save the current layout…", "View"),
             CommandSpec("view.reset_layout", "Reset to the default layout", "View"),

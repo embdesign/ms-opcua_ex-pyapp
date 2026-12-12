@@ -210,6 +210,19 @@ class AddressSpacePage(QWidget):
         self._set_status(f"Browsing {node_id} failed: {message}")
 
     # -- selection --------------------------------------------------------
+    def current_start_node(self) -> str:
+        return self.start_edit.text().strip() or "i=85"
+
+    def set_start_node(self, node_id: str) -> bool:
+        """Fill the start node only; this page never browses because of it."""
+        try:
+            cleaned = clean_node_id(node_id)
+        except InvalidNodeIdError as exc:
+            self._set_status(str(exc))
+            return False
+        self.start_edit.setText(cleaned)
+        return True
+
     def _on_export_clicked(self) -> None:
         node_id = self.start_edit.text().strip() or "i=85"
         self.export_requested.emit(node_id)

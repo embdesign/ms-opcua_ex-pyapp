@@ -233,8 +233,9 @@ src/opcua_workbench/
 
 - **Phase 2**: complete — bounded download, JSON/CSV/NodeSet2 export/import, comparison,
   diagnostics, live monitoring, events, condition state, history, trends, checks and reports.
-- **Phase 3**: settings registry and searchable editor (landed), command palette and shortcut
-  report (landed), system theme, model/view tables and logs, accessibility, side-by-side sessions.
+- **Phase 3**: settings registry and searchable editor, command palette and shortcut report,
+  projects (all landed), system theme, model/view tables and logs, accessibility, side-by-side
+  sessions.
 - **Phase 4**: SQLite WAL recording, drop-newest backpressure with gap evidence, offline replay.
 - **Phase 5**: guarded writes/calls, sequences, Qt-free CLIs, architecture tests.
 - **Phase 6**: full gates, Windows tests, bundles, release workflow, native checks.
@@ -262,3 +263,12 @@ src/opcua_workbench/
 - Tests: 164 unit + 58 integration (222 total), including a conflict-free shipped keymap, the
   duplicate/unknown refusals, palette filtering and execution, and every menu action resolving to a
   registry command.
+
+**Phase 3 — third increment (2026-12-13)**
+
+- `project.py` (already pure and versioned) is now reachable from the window: `project_state()`
+  describes the portable intent (endpoint, start node, open page), `save_project()` writes it on the
+  runner's executor, and `open_project()` loads it and fills the fields **without connecting**. The
+  File menu gains Open/Save/Save-as as registry commands (`Ctrl+O`, `Ctrl+S`).
+- Tests: 164 unit + 61 integration (225 total), including the round trip, the "no device activity"
+  assertion, a newer-version refusal and the File-menu commands.

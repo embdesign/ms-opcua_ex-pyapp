@@ -143,6 +143,13 @@ class SessionsPage(QWidget):
     def _url(self) -> str:
         return self.endpoint_edit.text().strip()
 
+    def current_endpoint(self) -> str:
+        return self._url()
+
+    def set_endpoint(self, url: str) -> None:
+        """Fill the field only: a project load never discovers, connects or sends."""
+        self.endpoint_edit.setText(str(url or ""))
+
     # -- actions ----------------------------------------------------------
     def _on_recent_selected(self, index: int) -> None:
         url = self.recent_combo.itemText(index)

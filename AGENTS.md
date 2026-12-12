@@ -26,9 +26,11 @@ it, never import it, never edit it. The DCP project is likewise untouched. The s
   registry (`settings_registry.py`) describes every persisted `AppSettings` field once and the
   Settings page renders it as a searchable Basic/Advanced editor; and `shortcuts.py` describes every
   window command once, which the menus, the key bindings ("Go" = Alt+1..6) and the command palette
-  (`Ctrl+Shift+P`) all consume. 164 unit and 58 integration tests pass, ruff and mypy are clean and
-  the customization validator exits 0. Model/view logs, projects and focus/accessibility are next;
-  do not advertise a later phase as done before its gates are green.
+  (`Ctrl+Shift+P`) all consume; and a project document can be saved and opened from the File menu
+  (endpoint, start node and page only — no credentials, no geometry, and a load connects nothing).
+  164 unit and 61 integration tests pass, ruff and mypy are clean and the customization validator
+  exits 0. Model/view logs and focus/accessibility are next; do not advertise a later phase as done
+  before its gates are green.
 
 ## Commands (verified)
 
@@ -104,6 +106,11 @@ uv run opcua-wb-demo-server                   # local demo server on a free port
   `WorkbenchWindow.run_command` is the single dispatcher. `conflicts()` reports a shared chord and
   never rebinds or drops a command; the shipped keymap must stay conflict-free
   (`tests/unit/test_shortcuts.py`). A widget never invents a key binding.
+- **Projects hold intent, never geometry.** `project.py` (pure) owns the versioned document
+  (`format`/`version`, secret-free by construction, atomic save, newer versions refused).
+  `WorkbenchWindow.project_state`/`save_project`/`open_project` are the only window entry points and
+  the File menu's commands are registry commands. Loading a project fills the endpoint and start-node
+  fields and opens the recorded activity — it never discovers, connects, subscribes or sends.
 - **Trends are views, never queries.** `trend.py` (pure) extracts the single numbers from a
   `HistoryResult` it is given, counts what it skipped (arrays, structures, unparsable text) and sets
   `time_based` only when every point has a timestamp; `gui/trend_chart.py` only paints that series.

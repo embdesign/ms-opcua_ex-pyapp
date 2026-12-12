@@ -125,6 +125,20 @@ Product contract and phases: `PROMPT.md`. Working rules: `AGENTS.md`. Verified l
 - Tests: 121 unit + 43 integration (164 total), including an exposed/missing mix, a node without
   any condition component, an unknown node, a re-read proving nothing changed and the GUI read.
 
+**Phase 2 — seventh increment (2026-12-13)**
+
+- `models/history.py` + `opcua/history_service.py`: the one `HistoryRead` implementation. One raw
+  read per node with a bounded `NumValuesPerNode`; the result keeps the server StatusCode, every
+  value with its own status and both timestamps, and whether a continuation point was returned. An
+  empty answer is reported as "nothing in this request", never as "no history"; a result that
+  reaches the requested bound is called bounded/unknown; a continuation point is released.
+- The demo server historizes a dedicated `HistoryValue` with a seeded, spaced series, so a history
+  read is deterministic without touching Temperature's documented value.
+- GUI: **History…** on the Address space page opens the editor (node, optional time window over all
+  stored values, value bound, Read/Refresh, the values and every limit named).
+- Tests: 128 unit + 49 integration (177 total), including the seeded series, the bound/continuation
+  case, an empty window, a node without history and the GUI read.
+
 ## 2. Module map
 
 ```
@@ -132,16 +146,17 @@ src/opcua_workbench/
   app.py                    GUI entry (lazy Qt import)
   defaults.py  errors.py  config.py  project.py  layouts.py
   logging_setup.py  operator_text.py
-  models/                   common comparison condition discovery event graph server_status
-                            sessions layout space monitor
+  models/                   common comparison condition discovery event graph history
+                            server_status sessions layout space monitor
   compare.py                pure snapshot comparison
-  opcua/                    client_factory condition_state diagnostics event_session monitor_session
-                            node_reader security service traversal ua_names
+  opcua/                    client_factory condition_state diagnostics event_session
+                            history_service monitor_session node_reader security service traversal
+                            ua_names
   exporters/                address_space address_space_loader comparison status (JSON + CSV)
   gui/                      app async_runner theme activity dock_registry editor_grid
                             shell session_manager session_context browser_model
                             inspector log_dock tab_notice table_clipboard
-  gui/pages/                sessions address_space export compare monitor events condition
+  gui/pages/                sessions address_space export compare monitor events condition history
                             server_status settings not_built
   demo/                     demo_server
 ```
@@ -151,9 +166,9 @@ src/opcua_workbench/
 | Gate | Result |
 |---|---|
 | `uv run ruff check src tests scripts` | clean |
-| `uv run mypy` | clean (19 files) |
-| `uv run pytest tests/unit -q` | 121 passed |
-| `QT_QPA_PLATFORM=offscreen uv run pytest -q` | 164 passed |
+| `uv run mypy` | clean (20 files) |
+| `uv run pytest tests/unit -q` | 128 passed |
+| `QT_QPA_PLATFORM=offscreen uv run pytest -q` | 177 passed |
 | `python3 scripts/validate_customizations.py` | exit 0 |
 | `uv run opcua-workbench --version` | prints `0.1.0` |
 | `QT_QPA_PLATFORM=offscreen uv run opcua-workbench --self-check` | starts and exits through shutdown |

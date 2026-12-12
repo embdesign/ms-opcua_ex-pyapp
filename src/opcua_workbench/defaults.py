@@ -58,6 +58,13 @@ DEFAULT_COMPARISON_MAX_DIFFERENCES = 2_000
 MAX_COMPARISON_MAX_DIFFERENCES = 50_000
 DEFAULT_COMPARE_DESCRIPTIONS = False
 
+#: Raw history reads: one request per node with a bounded value count. A server
+#: that has more values returns a continuation point, which the client reports
+#: and releases instead of paging silently.
+DEFAULT_HISTORY_NUM_VALUES = 1_000
+MIN_HISTORY_NUM_VALUES = 1
+MAX_HISTORY_NUM_VALUES = 100_000
+
 #: Live monitoring (Phase 2). One user-started subscription; the bounds keep a
 #: fast variable from turning one refresh into an unbounded redraw.
 DEFAULT_PUBLISHING_INTERVAL_MS = 500.0

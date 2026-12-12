@@ -22,6 +22,8 @@ from ..models import (
     ConnectionInfo,
     DiscoveryResult,
     EventConfig,
+    HistoryQuery,
+    HistoryResult,
     MonitorConfig,
     MonitoredItem,
     NamespaceEntry,
@@ -30,7 +32,7 @@ from ..models import (
     SessionState,
     TraversalConfig,
 )
-from . import condition_state, diagnostics, node_reader, traversal
+from . import condition_state, diagnostics, history_service, node_reader, traversal
 from .client_factory import discover as discover_impl
 from .client_factory import fingerprint_of, normalise_url, open_session, safe_disconnect, select_endpoint
 from .event_session import EventCallback, LiveEvents
@@ -226,6 +228,14 @@ class WorkbenchService:
         if session is None:
             raise ConnectionFailedError("The session is not open on the client.")
         return await condition_state.read_condition_states(session, node_ids)
+
+    async def read_history(self, node_id: str, query: HistoryQuery) -> HistoryResult:
+        """Read raw history once; the page decides when, this never polls."""
+        client = self._require_client()
+        session = getattr(client.uaclient, "session", None)
+        if session is None:
+            raise ConnectionFailedError("The session is not open on the client.")
+        return await history_service.read_history(session, node_id, query)
 
     # -- monitoring -------------------------------------------------------
     @property

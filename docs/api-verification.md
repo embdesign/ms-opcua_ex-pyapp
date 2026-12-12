@@ -110,6 +110,19 @@ Environment: `Python 3.11.2 · asyncua 2.1.0 · PySide6 6.11.3 · uv`.
 | Missing component | A browsed node without the component simply has no such child; this is evidence of absence and is reported as *not exposed*, not as `False`. |
 | Unknown node | Browsing a NodeId the server does not know raises (`BadNodeIdUnknown`) rather than returning an empty child list, so the reader surfaces a `BrowseError`. |
 
+## History reads
+
+| API | Verified behaviour |
+|---|---|
+| Entry point | `Client` has **no** `history_read` in 2.1.0; `UaClient.history_read(params)` exists and delegates to `Session.history_read(params)`, which takes one `HistoryReadParameters` and returns one `HistoryReadResult` **per node** in the request. |
+| `HistoryReadParameters` | `HistoryReadDetails` is typed as `ExtensionObject` but accepts the typed `ReadRawModifiedDetails` directly. `ReleaseContinuationPoints` defaults to **`True`**, so a normal read must set it to `False` or the server treats it as a release request. `TimestampsToReturn` defaults to `Source`; use `Both` to keep the server timestamp too. |
+| Result shape | `HistoryReadResult.StatusCode`, `.ContinuationPoint` (bytes) and `.HistoryData` converted back to `HistoryData` with `DataValues` (each a `ua.DataValue` with `Value`, `StatusCode`, `SourceTimestamp`, `ServerTimestamp`). |
+| `NumValuesPerNode` clipping | The asyncua demo server **clips at `NumValuesPerNode` without returning a continuation point**, so a result that reaches the requested bound cannot be called complete: report it as bounded/unknown. |
+| Empty answer | For a node without history (and even for an unknown NodeId) the demo server answers `Good` with an empty `HistoryData` and only logs a warning server-side. An empty list is therefore evidence of "nothing in this request", never of "no history exists". |
+| Ordering | An unbounded read (`StartTime` = `EndTime` = win epoch, i.e. no bounds) returns the stored values **newest first**; a bounded window returns them oldest first. The client keeps the server order and does not re-sort. |
+| Server-side storage | `Server.historize_node_data_change(node)` stores through a **10 ms publish subscription**, so several writes inside one publish interval are coalesced into fewer stored values. `HistoryManager.set_storage(...)` accepts any `HistoryStorageInterface`; the demo replaces it with a storage that takes its own seed values and then ignores subscription writes, which is the only way to get a timing-independent series. `HistoryStorageInterface.save_node_value` requires the node to be registered first (`new_historized_node`), and a storage-level registration is idempotent only if the subclass makes it so — `HistoryDict.new_historized_node` raises for a node it already knows. |
+| Timestamps on write | A `DataValue` written with a `SourceTimestamp` older than the value currently on the node can be stored with the server's own "now" instead (seen on the first seeded write), so a test must not assume the timestamp it supplied was kept. |
+
 ## Demo server (tests only)
 
 | API | Verified behaviour |

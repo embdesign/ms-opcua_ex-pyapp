@@ -22,14 +22,15 @@ it, never import it, never edit it. The DCP project is likewise untouched. The s
   The version is read from installed distribution metadata, so `pyproject.toml` + `uv sync` is the
   only place to bump it.
 - Status: **Phase 2 in progress (verified 2026-12-13)** — Phase 1 is complete (connect → browse →
-  inspect → disconnect) and six Phase 2 increments have landed: a bounded address-space download
+  inspect → disconnect) and seven Phase 2 increments have landed: a bounded address-space download
   with honest coverage reporting and versioned JSON/CSV export, an offline comparison of two
   snapshots with a versioned JSON report, a ServerStatus/BuildInfo/OperationLimits read with a
   versioned status snapshot, a user-started live monitor (one data-change subscription per
   session, bounded rows, no retry), a user-started live event subscription that keeps every field
-  the server filled in, and an on-demand condition-state read. 121 unit and 43 integration tests
-  pass, ruff and mypy are clean and the customization validator exits 0. History, trends and
-  reports are next. Do not advertise a later phase as done before its gates are green.
+  the server filled in, an on-demand condition-state read, and a bounded raw history read. 128 unit
+  and 49 integration tests pass, ruff and mypy are clean and the customization validator exits 0.
+  Trends, functional checks and reports are next. Do not advertise a later phase as done before its
+  gates are green.
 
 ## Commands (verified)
 
@@ -87,6 +88,11 @@ uv run opcua-wb-demo-server                   # local demo server on a free port
   `Retain`) and reads them once per request. It never infers a state from an event, never caches,
   never subscribes and never writes; a component the node does not expose reads as *not exposed*,
   never as `False`. `tests/unit/test_layer_boundaries.py` enforces the read-only rule.
+- **One history path.** `opcua/history_service.py` is the only `HistoryRead` implementation: one
+  request per node, a bounded `NumValuesPerNode`, and a result that reports its StatusCode, its
+  values and whether the server still holds more. A refused window or an empty answer is reported,
+  never turned into "the node has no history"; a continuation point is reported and released, never
+  paged silently.
 - **One composition root.** `opcua/service.py` (`WorkbenchService`) is the only place that wires a
   session's client, readers and caches together. GUI pages and, later, the CLIs must not rebuild
   that wiring.

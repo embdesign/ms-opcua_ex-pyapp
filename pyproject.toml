@@ -82,6 +82,7 @@ ignore = ["E501"]
 "src/opcua_workbench/gui/pages/compare_page.py" = ["B008"]
 "src/opcua_workbench/gui/pages/condition_page.py" = ["B008"]
 "src/opcua_workbench/gui/pages/events_page.py" = ["B008"]
+"src/opcua_workbench/gui/pages/history_page.py" = ["B008"]
 "src/opcua_workbench/gui/pages/monitor_page.py" = ["B008"]
 
 # ---------------------------------------------------------------------------

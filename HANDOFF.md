@@ -11,13 +11,13 @@ editor grid and the Inspector/Log docks, and every gate is green.
 
 ## Current status (2026-12-12)
 
-Phase 0 and Phase 1 are complete, and six Phase 2 increments (bounded download + JSON/CSV export;
+Phase 0 and Phase 1 are complete, and seven Phase 2 increments (bounded download + JSON/CSV export;
   offline snapshot comparison with a JSON report; ServerStatus diagnostics with a status snapshot;
   a user-started live monitor; a user-started live event subscription; an on-demand condition-state
-  read) are implemented. Everything through the events increment is committed as `e8d83c2`; the
-  condition-state increment is uncommitted.
+  read; a bounded raw history read) are implemented. Everything through the condition-state
+  increment is committed as `8585606`; the history increment is uncommitted.
 
-- 164 tests pass (121 unit, 43 integration) in ~77 s; ruff and mypy are clean; the customization
+- 177 tests pass (128 unit, 49 integration) in ~130 s; ruff and mypy are clean; the customization
   validator exits 0.
 - `uv run opcua-workbench --version` prints `0.1.0`.
 - `QT_QPA_PLATFORM=offscreen uv run opcua-workbench --self-check` starts and exits cleanly.
@@ -46,9 +46,9 @@ Phase 0 and Phase 1 are complete, and six Phase 2 increments (bounded download +
 | Command | Result |
 |---|---|
 | `uv run ruff check src tests scripts` | All checks passed |
-| `uv run mypy` | Success, 19 source files |
-| `uv run pytest tests/unit -q` | 121 passed |
-| `QT_QPA_PLATFORM=offscreen uv run pytest -q` | 164 passed |
+| `uv run mypy` | Success, 20 source files |
+| `uv run pytest tests/unit -q` | 128 passed |
+| `QT_QPA_PLATFORM=offscreen uv run pytest -q` | 177 passed |
 | `python3 scripts/validate_customizations.py` | customizations ok |
 | `uv run opcua-workbench --version` | `0.1.0` |
 | `QT_QPA_PLATFORM=offscreen uv run opcua-workbench --self-check` | exit 0 |
@@ -69,7 +69,8 @@ Phase 0 and Phase 1 are complete, and six Phase 2 increments (bounded download +
 
 ## Next actions
 
-1. Phase 2 continued: history, trends and reports — following the module map in `PLAN.md`.
+1. Phase 2 continued: trends, functional checks and reports — following the module map in
+   `PLAN.md`.
 2. A live comparison side (download inside the Compare page) so export-then-load is not mandatory.
 3. Add the certificate-approval flow before claiming any secure workflow.
 4. Keep the layering tests growing with every new pure module.
@@ -94,6 +95,12 @@ Phase 0 and Phase 1 are complete, and six Phase 2 increments (bounded download +
   acknowledgement. The demo `DemoAlarm` is a structural stand-in (standard component names and
   Boolean `Id` properties), not an instantiated `ConditionType`, and it exposes no
   `ConfirmedState` on purpose so the *not exposed* rendering is exercised.
+- History is raw values only: no aggregates, no modified-history read and no paging. A server that
+  clips at `NumValuesPerNode` without a continuation point is reported as bounded/unknown, and the
+  asyncua demo server answers `Good` + empty for a node without history, so the page says "nothing
+  in this request" rather than "no history". The history read returns values newest first when
+  unbounded and oldest first for a bounded window (server behaviour, not re-sorted). The demo seeds
+  its own `DemoHistoryStorage` because the subscription-backed storage coalesces bursts.
 - The GUI cancel path (runner.cancel → `cancelled` signal → "partial snapshot discarded") is wired
   but only the cooperative `should_stop` path is covered by a test; the async bridge's own cancel
   path is tested separately in `tests/integration/test_async_runner.py`.

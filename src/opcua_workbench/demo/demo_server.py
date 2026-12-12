@@ -13,9 +13,11 @@ import contextlib
 import logging
 import math
 from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from asyncua import Server, ua
+from asyncua.server.history import HistoryDict
 from asyncua.server.user_managers import User, UserManager, UserRole
 
 _logger = logging.getLogger(__name__)
@@ -25,6 +27,32 @@ DEMO_USERNAME = "demo"
 DEMO_PASSWORD = "demo-pass"
 
 DEMO_FILE_CONTENT = b"device=demo\nline=Line1\nspeed=1500\n"
+
+
+class DemoHistoryStorage(HistoryDict):
+    """In-memory history that the demo seeds itself.
+
+    asyncua's history manager stores through a 10 ms publish subscription, so a
+    burst of seeded writes would be coalesced and the stored series would depend on
+    timing. This storage registers the historized node once, takes the demo's seed
+    values while ``seeded`` is still false, and then ignores subscription writes, so
+    the series a test reads is exactly the one the demo wrote.
+    """
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.seeded = False
+
+    async def new_historized_node(
+        self, node_id: ua.NodeId, period: timedelta | None, count: int = 0
+    ) -> None:
+        self._datachanges.setdefault(node_id, [])
+        self._datachanges_period[node_id] = (period, count)
+
+    async def save_node_value(self, node_id: ua.NodeId, datavalue: ua.DataValue) -> None:
+        if self.seeded:
+            return
+        await super().save_node_value(node_id, datavalue)
 
 
 class DemoUserManager(UserManager):
@@ -58,6 +86,7 @@ class DemoModel:
     samples: Any
     device_config: Any
     alarm: Any = None
+    history_value: Any = None
     update_task: asyncio.Task[Any] | None = None
     event_generator: Any = None
     event_task: asyncio.Task[Any] | None = None
@@ -125,6 +154,12 @@ async def build_demo_server(
         ua.NodeId("Retain", index), "Retain", False, varianttype=ua.VariantType.Boolean
     )
 
+    # A historized variable with a fixed series, so a history read is deterministic
+    # and Temperature keeps the value the walkthrough documents.
+    history_value = await line1.add_variable(
+        ua.NodeId("HistoryValue", index), "HistoryValue", 1.0, varianttype=ua.VariantType.Double
+    )
+
     return DemoModel(
         server=server,
         endpoint=endpoint,
@@ -136,6 +171,7 @@ async def build_demo_server(
         samples=samples,
         device_config=device_config,
         alarm=alarm,
+        history_value=history_value,
     )
 
 
@@ -187,6 +223,24 @@ async def start_demo_server(
         private_key=private_key,
     )
     await model.server.start()
+    # Seed the dedicated history node's storage directly: the subscription-backed
+    # storage coalesces writes inside one publish interval, which would make the
+    # seeded series depend on timing.
+    storage = DemoHistoryStorage()
+    await storage.init()
+    model.server.iserver.history_manager.set_storage(storage)
+    await storage.new_historized_node(model.history_value.nodeid, None)
+    now = datetime.now(UTC)
+    for minutes_ago, value in ((3, 1.0), (2, 2.0), (1, 3.0)):
+        await storage.save_node_value(
+            model.history_value.nodeid,
+            ua.DataValue(
+                ua.Variant(value, ua.VariantType.Double),
+                SourceTimestamp=now - timedelta(minutes=minutes_ago),
+            ),
+        )
+    storage.seeded = True
+    await model.server.historize_node_data_change(model.history_value)
     if update_values:
         # The event generator sets SubscribeToEvents on the Server object, which a
         # client needs before its event MonitoredItem can be accepted.

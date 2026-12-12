@@ -111,16 +111,27 @@ node the server answers with a Null value is shown as **not stated**, never as z
 3. **Refresh** re-reads the same node. Nothing is tracked, subscribed or written: the state is only
    what the server answered at that moment.
 
+### History
+
+1. Select a node with history in the Address space and press **History…**.
+2. The editor reads **all stored values** by default, bounded by the value count; tick **Limit to a
+   time window** to narrow it, or press **Last hour**.
+3. Each row carries the value, its own status and the timestamp the server stored. Below the table
+   the page names every limit: a refused window, an empty window (which is *not* proof that the
+   node has no history), a result that reached the value bound, or a continuation point the server
+   left unread.
+4. **Refresh** re-reads the same request. Nothing is written and nothing is polled.
+
 ## What this build deliberately does not do
 
 - No write, method call, node management or file transfer. There is no write path in the code.
 - No secure connection yet: endpoint discovery and selection exist and a secure request is refused
   rather than downgraded, but the certificate-approval dialog arrives with the security work.
-- No history, trends or reports yet — those are the next Phase 2 increments; server status is a
-  single read with no history. Comparison is offline: export two snapshots first. The live monitor
-  and the live event subscription are the only subscriptions, and both are user-started: no
-  background scanning, no polling and no retry. Condition state is one read on demand, never a
-  tracked state. Recordings and Sequences state that they are not built.
+- No trends, functional checks or reports yet — those are the next Phase 2 increments; server
+  status is a single read with no history. Comparison is offline: export two snapshots first. The
+  live monitor and the live event subscription are the only subscriptions, and both are
+  user-started: no background scanning, no polling and no retry. Condition state and history are
+  one read on demand, never tracked. Recordings and Sequences state that they are not built.
 
 ## Layout and settings
 

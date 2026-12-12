@@ -7,6 +7,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Phase 2 (seventh increment): the one `HistoryRead` implementation (`models/history.py`,
+  `opcua/history_service.py`) — one raw read per node with a bounded `NumValuesPerNode`, every value
+  with its own status and timestamps, and an honest report for a refused window, an empty answer, a
+  result that reached the bound and a continuation point (which is released, never paged silently).
+- **History…** on the Address space page opens a read-only editor (node, optional time window, value
+  bound, Read/Refresh). The demo server historizes a dedicated `HistoryValue` with a seeded series.
 - Phase 2 (sixth increment): an on-demand condition-state read (`models/condition.py`,
   `opcua/condition_state.py`) of `AckedState`/`ConfirmedState`/`EnabledState` (with their Boolean
   `Id`) and `Retain`. Never inferred from an event, never cached, never subscribed, never written; a
@@ -62,8 +68,9 @@ All notable changes to this project are documented here. The format follows
 - Demo server with `opcua-wb-demo-server`, plus `--version` and `--self-check` flags on the GUI.
 - CI workflow (ruff, mypy, validator, unit matrix 3.11–3.13, offscreen Linux suite, Windows unit)
   and the Qt runtime composite action.
-- 164 unit and integration tests (121 unit, 43 integration), including the end-to-end GUI slices,
-  the streaming monitor and event cases, the condition-state read and the Qt stability guard.
+- 177 unit and integration tests (128 unit, 49 integration), including the end-to-end GUI slices,
+  the streaming monitor and event cases, the condition-state and history reads and the Qt stability
+  guard.
 ### Security
 
 - Passwords and private-key passwords are memory-only, redacted in logs, and refused by every

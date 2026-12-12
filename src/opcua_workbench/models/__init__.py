@@ -27,6 +27,7 @@ from .condition import (
 from .discovery import DiscoveryResult, EndpointInfo, ServerApplication
 from .event import STANDARD_EVENT_FIELDS, EventConfig, EventRecord
 from .graph import BrowseOptions, ChildEntry, NodeAttribute, NodeDetails, clean_node_id
+from .history import HistoryQuery, HistoryResult, HistorySample, default_history_query
 from .layout import LayoutDocument
 from .monitor import MonitorConfig, MonitoredItem, MonitorSample
 from .server_status import BuildInfo, OperationLimit, ServerStatusSnapshot
@@ -54,6 +55,9 @@ __all__ = [
     "EndpointInfo",
     "EventConfig",
     "EventRecord",
+    "HistoryQuery",
+    "HistoryResult",
+    "HistorySample",
     "KIND_LABELS",
     "LayoutDocument",
     "MISSING_IN_CANDIDATE",
@@ -72,6 +76,7 @@ __all__ = [
     "STANDARD_EVENT_FIELDS",
     "TraversalConfig",
     "clean_node_id",
+    "default_history_query",
     "describe_condition_value",
     "isoformat",
     "utc_now",

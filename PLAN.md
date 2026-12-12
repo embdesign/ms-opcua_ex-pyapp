@@ -163,6 +163,21 @@ Product contract and phases: `PROMPT.md`. Working rules: `AGENTS.md`. Verified l
 - Tests: 137 unit + 53 integration (190 total), including a disconnected run (all skipped), a
   connected demo run (all passed) and the GUI export.
 
+**Phase 2 — tenth increment (2026-12-13) — phase complete**
+
+- `exporters/nodeset2.py`: UANodeSet XML writer for a snapshot — nodes with their class, BrowseName,
+  DisplayName, Description, a Variable's DataType/ValueRank and the references it starts; a class
+  NodeSet2 cannot express is skipped with a comment instead of being written as a wrong class, and a
+  comment states the observation's budget (`complete`, values/descriptions read or not).
+- `exporters/nodeset2_loader.py`: the only NodeSet2 reader (`xml.etree`, DOCTYPE refused, namespace
+  URIs, alias resolution, unknown elements ignored). It invents no endpoint and no download root,
+  and says so in the snapshot's `errors`.
+- `exporters.load_snapshot_file()` is the single dispatcher for opening a saved snapshot (`.json`
+  or `.xml`); Compare accepts both sides as either format, and **Export NodeSet2…** joins the
+  download editor.
+- Tests: 145 unit + 55 integration (200 total), including the escaping/class-skip rules, the
+  DOCTYPE refusal, a real download round-trip and a NodeSet2 side compared with its own snapshot.
+
 ## 2. Module map
 
 ```
@@ -177,7 +192,8 @@ src/opcua_workbench/
   opcua/                    checks client_factory condition_state diagnostics event_session
                             history_service monitor_session node_reader security service traversal
                             ua_names
-  exporters/                address_space address_space_loader comparison status (JSON + CSV)
+  exporters/                address_space address_space_loader comparison nodeset2
+                            nodeset2_loader status (JSON + CSV + NodeSet2)
   gui/                      app async_runner theme activity dock_registry editor_grid
                             shell session_manager session_context browser_model trend_chart
                             inspector log_dock tab_notice table_clipboard
@@ -192,8 +208,8 @@ src/opcua_workbench/
 |---|---|
 | `uv run ruff check src tests scripts` | clean |
 | `uv run mypy` | clean (23 files) |
-| `uv run pytest tests/unit -q` | 137 passed |
-| `QT_QPA_PLATFORM=offscreen uv run pytest -q` | 190 passed |
+| `uv run pytest tests/unit -q` | 145 passed |
+| `QT_QPA_PLATFORM=offscreen uv run pytest -q` | 200 passed |
 | `python3 scripts/validate_customizations.py` | exit 0 |
 | `uv run opcua-workbench --version` | prints `0.1.0` |
 | `QT_QPA_PLATFORM=offscreen uv run opcua-workbench --self-check` | starts and exits through shutdown |

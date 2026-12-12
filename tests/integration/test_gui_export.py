@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 
 from opcua_workbench.config import AppSettings, TrustStore
+from opcua_workbench.exporters import load_snapshot_file
 from opcua_workbench.gui.async_runner import AsyncRunner
 from opcua_workbench.gui.pages.address_space_page import AddressSpacePage
 from opcua_workbench.gui.pages.export_page import ExportPage
@@ -81,6 +82,14 @@ def test_download_and_export_through_the_window(qapp, tmp_path) -> None:
         assert payload["format"] == "opcua-workbench-address-space"
         assert payload["summary"]["nodes"] == space.node_count
         assert payload["summary"]["descriptions_included"] is True
+
+        # The same snapshot can be written as NodeSet2 and read back.
+        nodeset = tmp_path / "space.xml"
+        page.export_to(nodeset)
+        assert pump_until(qapp, lambda: nodeset.exists(), 60), page.status_label.text()
+        assert pump_until(qapp, lambda: "space.xml" in page.status_label.text(), 60)
+        loaded = load_snapshot_file(nodeset)
+        assert set(loaded.nodes) == set(space.nodes)
 
         sessions.disconnect_button.click()
         assert pump_until(qapp, lambda: not manager.active.is_connected, 30)

@@ -11,14 +11,14 @@ editor grid and the Inspector/Log docks, and every gate is green.
 
 ## Current status (2026-12-12)
 
-Phase 0 and Phase 1 are complete, and nine Phase 2 increments (bounded download + JSON/CSV export;
+Phase 0, Phase 1 and **Phase 2 are complete**: ten increments (bounded download + JSON/CSV export;
   offline snapshot comparison with a JSON report; ServerStatus diagnostics with a status snapshot;
   a user-started live monitor; a user-started live event subscription; an on-demand condition-state
   read; a bounded raw history read; a trend view of the values already read; read-only functional
-  checks with versioned JSON/HTML reports) are implemented. NodeSet2 export/import is the last
-  Phase 2 item.
+  checks with versioned JSON/HTML reports; NodeSet2 export/import). Phase 3 (workbench ergonomics)
+  is next.
 
-- 190 tests pass (137 unit, 53 integration) in ~105 s; ruff and mypy are clean; the customization
+- 200 tests pass (145 unit, 55 integration) in ~145 s; ruff and mypy are clean; the customization
   validator exits 0.
 - `uv run opcua-workbench --version` prints `0.1.0`.
 - `QT_QPA_PLATFORM=offscreen uv run opcua-workbench --self-check` starts and exits cleanly.
@@ -48,8 +48,8 @@ Phase 0 and Phase 1 are complete, and nine Phase 2 increments (bounded download 
 |---|---|
 | `uv run ruff check src tests scripts` | All checks passed |
 | `uv run mypy` | Success, 23 source files |
-| `uv run pytest tests/unit -q` | 137 passed |
-| `QT_QPA_PLATFORM=offscreen uv run pytest -q` | 190 passed |
+| `uv run pytest tests/unit -q` | 145 passed |
+| `QT_QPA_PLATFORM=offscreen uv run pytest -q` | 200 passed |
 | `python3 scripts/validate_customizations.py` | customizations ok |
 | `uv run opcua-workbench --version` | `0.1.0` |
 | `QT_QPA_PLATFORM=offscreen uv run opcua-workbench --self-check` | exit 0 |
@@ -70,9 +70,10 @@ Phase 0 and Phase 1 are complete, and nine Phase 2 increments (bounded download 
 
 ## Next actions
 
-1. NodeSet2 export/import — the last Phase 2 item — following the module map in `PLAN.md`.
-2. Then Phase 3 (workbench ergonomics): settings registry, command palette, model/view tables,
-   projects and focus/accessibility.
+1. Phase 3 (workbench ergonomics): settings registry and searchable editor, command palette and
+   shortcut report, model/view tables, project documents, focus/accessibility — following the
+   module map in `PLAN.md`.
+2. Then Phase 4 (recording) and Phase 5 (guarded writes and the Qt-free CLIs).
 3. Add the certificate-approval flow before claiming any secure workflow.
 4. Keep the layering tests growing with every new pure module.
 
@@ -106,6 +107,11 @@ Phase 0 and Phase 1 are complete, and nine Phase 2 increments (bounded download 
   is not a single number is counted as skipped, never coerced.
 - The functional checks are a fixed read-only list with no per-check selection and no write checks;
   the report writers are deliberately dumb (they serialise the run they are given).
+- NodeSet2 export writes the model the snapshot holds: no `<Value>` elements (a typed value writer
+  would have to guess a Variant type), no type hierarchies for unknown classes (skipped with a
+  comment) and no endpoint. NodeSet2 import restores nodes, classes, browse names,
+  DataType/ValueRank, descriptions and references; it does not restore values or an endpoint, and
+  it records that a NodeSet2 document names no download root.
 - The GUI cancel path (runner.cancel → `cancelled` signal → "partial snapshot discarded") is wired
   but only the cooperative `should_stop` path is covered by a test; the async bridge's own cancel
   path is tested separately in `tests/integration/test_async_runner.py`.

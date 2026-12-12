@@ -7,6 +7,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Phase 2 (tenth increment, phase complete): NodeSet2 export (`exporters/nodeset2.py`) and import
+  (`exporters/nodeset2_loader.py`, DOCTYPE refused) of a snapshot, with
+  `exporters.load_snapshot_file()` as the single dispatcher so the Compare activity accepts `.json`
+  or `.xml` sides. **Export NodeSet2…** joins the download editor. A node class NodeSet2 cannot
+  express is skipped with a comment, and the file states the observation's budget.
 - Phase 2 (eighth increment): a trend view of history values (`trend.py`, `gui/trend_chart.py`) that
   extracts the single numbers of one read, counts skipped samples and falls back to row order when
   the values carry no timestamps. The History page paints it; it never queries.
@@ -74,9 +79,9 @@ All notable changes to this project are documented here. The format follows
 - Demo server with `opcua-wb-demo-server`, plus `--version` and `--self-check` flags on the GUI.
 - CI workflow (ruff, mypy, validator, unit matrix 3.11–3.13, offscreen Linux suite, Windows unit)
   and the Qt runtime composite action.
-- 190 unit and integration tests (137 unit, 53 integration), including the end-to-end GUI slices,
+- 200 unit and integration tests (145 unit, 55 integration), including the end-to-end GUI slices,
   the streaming monitor and event cases, the condition-state and history reads, the trend view, the
-  functional checks and the Qt stability guard.
+  functional checks, the NodeSet2 round-trip and the Qt stability guard.
 ### Security
 
 - Passwords and private-key passwords are memory-only, redacted in logs, and refused by every

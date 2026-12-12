@@ -55,13 +55,15 @@ QT_QPA_PLATFORM=offscreen uv run opcua-workbench --self-check     # starts and e
    them (they cost extra reads and are off by default).
 3. Press **Download**. The status line names the budget before it starts and the outcome after; a
    node limit, a depth cut, a refused node or a cancellation is stated, never hidden.
-4. **Export JSON…** or **Export CSV…** writes the snapshot. The JSON summary carries `complete`,
-   `limits_hit`, `cancelled`, `nodes_inaccessible` and `references_not_included`, so a partial
-   observation cannot be mistaken for an inventory.
+4. **Export JSON…**, **Export CSV…** or **Export NodeSet2…** writes the snapshot. The JSON summary
+   carries `complete`, `limits_hit`, `cancelled`, `nodes_inaccessible` and `references_not_included`,
+   so a partial observation cannot be mistaken for an inventory; the NodeSet2 file carries a comment
+   with the same budget and skips any node class it cannot express.
 
 ### Compare two snapshots
 
-1. Open the **Compare** activity and load a reference and a candidate JSON snapshot.
+1. Open the **Compare** activity and load a reference and a candidate snapshot — JSON or NodeSet2
+   (`.xml`).
 2. Choose the compared facts (values, descriptions, references); the scope line always states it.
 3. Press **Compare**. The summary and the warning list come first: different start nodes, a
    partial snapshot or unread values mean **not like-for-like**, and the table is labelled
@@ -136,15 +138,12 @@ node the server answers with a Null value is shown as **not stated**, never as z
 
 ## What this build deliberately does not do
 
-- No write, method call, node management or file transfer. There is no write path in the code.
+- No writes of any kind: no value write, method call, node management, file transfer or
+  HistoryUpdate, and no Phase 5 guarded operation. There is no write path in the code. Recordings
+  and Sequences state that they are not built. NodeSet2 import restores the model a document
+  describes — nodes, classes, names, references — never values and never an endpoint.
 - No secure connection yet: endpoint discovery and selection exist and a secure request is refused
   rather than downgraded, but the certificate-approval dialog arrives with the security work.
-- No NodeSet2 export or import yet — that is the last Phase 2 item; server status is a single read
-  with no history. Comparison is offline: export two snapshots first. The live monitor and the live
-  event subscription are the only subscriptions, and both are user-started: no background scanning,
-  no polling and no retry. Condition state and history are one read on demand, never tracked; a
-  trend is a view of values already read, never a second query. Recordings and Sequences state that
-  they are not built.
 
 ## Layout and settings
 

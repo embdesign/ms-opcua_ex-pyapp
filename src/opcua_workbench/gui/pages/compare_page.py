@@ -23,7 +23,7 @@ from PySide6.QtWidgets import (
 )
 
 from ...compare import compare_address_spaces
-from ...exporters import load_address_space, write_comparison
+from ...exporters import load_snapshot_file, write_comparison
 from ...models import AddressSpace, ComparisonConfig, ComparisonResult, Difference
 from ..async_runner import AsyncRunner, TaskHandle
 from ..tab_notice import OptionsRow, TabNotice
@@ -197,7 +197,10 @@ class ComparePage(QWidget):
 
     def _choose(self, side: str) -> None:
         path, _selected = QFileDialog.getOpenFileName(
-            self, "Load an address-space snapshot", "", "Address-space JSON (*.json)"
+            self,
+            "Load an address-space snapshot",
+            "",
+            "Address-space snapshots (*.json *.xml);;JSON (*.json);;NodeSet2 (*.xml)",
         )
         if path:
             self.load_side(side, path)
@@ -210,7 +213,7 @@ class ComparePage(QWidget):
         self._refresh_controls()
         self._set_status(f"Reading {target.name}…")
         handle = self._runner.submit_call(
-            load_address_space,
+            load_snapshot_file,
             target,
             on_done=functools.partial(self._on_loaded, side, target),
             on_error=functools.partial(self._on_error, f"Reading {target.name}"),

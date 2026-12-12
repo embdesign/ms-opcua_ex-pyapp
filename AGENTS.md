@@ -21,17 +21,17 @@ it, never import it, never edit it. The DCP project is likewise untouched. The s
   their phases; `tests/unit/test_cli_registration.py` keeps modules, entry points and docs in step.
   The version is read from installed distribution metadata, so `pyproject.toml` + `uv sync` is the
   only place to bump it.
-- Status: **Phase 2 in progress (verified 2026-12-13)** — Phase 1 is complete (connect → browse →
-  inspect → disconnect) and nine Phase 2 increments have landed: a bounded address-space download
-  with honest coverage reporting and versioned JSON/CSV export, an offline comparison of two
-  snapshots with a versioned JSON report, a ServerStatus/BuildInfo/OperationLimits read with a
-  versioned status snapshot, a user-started live monitor (one data-change subscription per
-  session, bounded rows, no retry), a user-started live event subscription that keeps every field
-  the server filled in, an on-demand condition-state read, a bounded raw history read, a trend view
-  of the values already read, and read-only functional checks with versioned JSON/HTML reports.
-  137 unit and 53 integration tests pass, ruff and mypy are clean and the customization validator
-  exits 0. NodeSet2 export/import is the last Phase 2 item. Do not advertise a later phase as done
-  before its gates are green.
+- Status: **Phase 2 complete (verified 2026-12-13)** — Phase 1 (connect → browse → inspect →
+  disconnect) plus ten Phase 2 increments: a bounded address-space download with honest coverage
+  reporting and versioned JSON/CSV export, an offline comparison of two snapshots with a versioned
+  JSON report, a ServerStatus/BuildInfo/OperationLimits read with a versioned status snapshot, a
+  user-started live monitor (one data-change subscription per session, bounded rows, no retry), a
+  user-started live event subscription that keeps every field the server filled in, an on-demand
+  condition-state read, a bounded raw history read, a trend view of the values already read,
+  read-only functional checks with versioned JSON/HTML reports, and NodeSet2 export/import.
+  145 unit and 55 integration tests pass, ruff and mypy are clean and the customization validator
+  exits 0. Phase 3 (settings registry, command palette, model/view tables, projects,
+  focus/accessibility) is next; do not advertise a later phase as done before its gates are green.
 
 ## Commands (verified)
 
@@ -67,9 +67,11 @@ uv run opcua-wb-demo-server                   # local demo server on a free port
   when adding a pure module.
 - **One comparison path.** `compare.py` compares two snapshots offline by namespace URI +
   identifier; it never reads, connects or mutates. `exporters/address_space_loader.py` is the only
-  reader of a saved snapshot, and `exporters/comparison.py` the only comparison writer. A scope
-  mismatch (different roots, unread values, partial snapshot) is a warning and clears
-  `like_for_like`, never a difference row.
+  reader of a saved JSON snapshot, `exporters/nodeset2_loader.py` the only NodeSet2 reader, and
+  `exporters/__init__.py::load_snapshot_file` the single dispatcher for "open a snapshot file"
+  (`.json` or `.xml`, anything else refused). `exporters/comparison.py` is the only comparison
+  writer. A scope mismatch (different roots, unread values, partial snapshot) is a warning and
+  clears `like_for_like`, never a difference row.
 - **One download path.** `opcua/traversal.py` is the only bounded address-space walk: it records the
   node/depth/reference budget, every cut (`limits_hit`, `references_not_included`), refused nodes and
   cancellation. `exporters/` only serialises the snapshot it is given; it never reads a server.

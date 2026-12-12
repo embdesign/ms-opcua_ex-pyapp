@@ -30,7 +30,7 @@ from ...defaults import (
     MAX_DOWNLOAD_MAX_NODES,
 )
 from ...errors import InvalidNodeIdError
-from ...exporters import write_address_space
+from ...exporters import write_address_space, write_nodeset2
 from ...models import AddressSpace, DownloadProgress, TraversalConfig, clean_node_id
 from ..async_runner import AsyncRunner, TaskHandle
 from ..session_context import SessionContext
@@ -102,6 +102,8 @@ class ExportPage(QWidget):
         self.export_json_button.clicked.connect(lambda: self._export_dialog(".json"))
         self.export_csv_button = QPushButton("Export CSV…", self)
         self.export_csv_button.clicked.connect(lambda: self._export_dialog(".csv"))
+        self.export_nodeset_button = QPushButton("Export NodeSet2…", self)
+        self.export_nodeset_button.clicked.connect(lambda: self._export_dialog(".xml"))
 
         top_row = QHBoxLayout()
         top_row.addWidget(QLabel("Start node", self))
@@ -112,6 +114,7 @@ class ExportPage(QWidget):
         export_row = QHBoxLayout()
         export_row.addWidget(self.export_json_button)
         export_row.addWidget(self.export_csv_button)
+        export_row.addWidget(self.export_nodeset_button)
         export_row.addStretch(1)
 
         self.progress_label = QLabel("", self)
@@ -231,8 +234,9 @@ class ExportPage(QWidget):
             self._set_status("Run a download before exporting.")
             return None
         target = Path(path)
+        writer = write_nodeset2 if target.suffix.lower() == ".xml" else write_address_space
         return self._runner.submit_call(
-            write_address_space,
+            writer,
             target,
             self._space,
             on_done=functools.partial(self._on_exported, target),
@@ -245,7 +249,7 @@ class ExportPage(QWidget):
     def _export_dialog(self, suffix: str) -> None:
         if self._space is None:
             return
-        label = "JSON" if suffix == ".json" else "CSV"
+        label = {".json": "JSON", ".xml": "NodeSet2 XML"}.get(suffix, "CSV")
         path, _selected = QFileDialog.getSaveFileName(
             self, f"Export the address space as {label}", f"address-space{suffix}", f"{label} (*{suffix})"
         )

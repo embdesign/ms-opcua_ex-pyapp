@@ -56,6 +56,16 @@ Environment: `Python 3.11.2 · asyncua 2.1.0 · PySide6 6.11.3 · uv`.
 | Unreadable attribute | Returns the attribute's own StatusCode (for example `BadAttributeIdInvalid` on Value of an Object); the inspector marks it instead of showing an empty value. |
 | `ValueRank` | `-1` is a scalar, `0` means "one or more dimensions", `1` is one dimension. `Add_variable` in the demo server leaves `0` on an array variable. |
 
+## Batched attribute reads (Phase 2)
+
+| API | Verified behaviour |
+|---|---|
+| `session.read(ua.ReadParameters)` with many `ReadValueId` | Results come back in request order, one `ua.DataValue` per requested attribute; the reply length is checked against `len(nodes) × len(attributes)` and a short reply raises instead of producing an incomplete snapshot. |
+| Chunking | A request of 100 nodes × 7–9 attributes is answered in full by the demo server. 100 nodes per chunk is the configured bound (`defaults.DEFAULT_READ_ATTRIBUTE_CHUNK_NODES`). |
+| Per-attribute status | An Object answers `BadAttributeIdInvalid` for Value/AccessLevel/UserAccessLevel; each refused attribute is recorded on the node (`unavailable`) instead of aborting the node. |
+| `TimestampsToReturn.Both` | Needed for the Value timestamps; structural attributes simply carry no timestamps. |
+| ValueRank `0` | The demo `Samples` array reports `0`; the inspector and the export both render that as "one or more dimensions". |
+
 ## Demo server (tests only)
 
 | API | Verified behaviour |
@@ -87,3 +97,5 @@ Environment: `Python 3.11.2 · asyncua 2.1.0 · PySide6 6.11.3 · uv`.
 4. The browser is a `QAbstractItemModel` with lazy loading, and expansion triggers the fetch
    explicitly.
 5. The demo server awaits `register_namespace` and keeps its log level quiet by default.
+6. A download uses the same bounded browse and a chunked Read, and records every cut; the exporter
+   serialises the resulting snapshot without touching a server.

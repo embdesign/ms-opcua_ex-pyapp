@@ -4,9 +4,10 @@ A desktop OPC UA client for engineering work, built with Python, PySide6 and `as
 It opens a dockable workbench, browses an address space lazily, and shows every attribute with its
 own status instead of pretending an unreadable fact is empty.
 
-**Status: Phase 1** — the vertical slice (connect → browse → inspect → disconnect) works against the
-bundled demo server. Nothing in this build writes to a device; the activity bar already carries the
-later activities, and each one says exactly what is not built yet.
+**Status: Phase 2 in progress** — Phase 1's vertical slice (connect → browse → inspect → disconnect)
+works against the bundled demo server, and a bounded address-space download can be written as
+versioned JSON or CSV. Nothing in this build writes to a device; activities whose phase has not
+landed say exactly what is missing.
 
 ## Requirements
 
@@ -47,12 +48,24 @@ QT_QPA_PLATFORM=offscreen uv run opcua-workbench --self-check     # starts and e
    not a scalar.
 6. Press **Disconnect**. The tree is cleared; nothing is sent afterwards.
 
+### Download and export
+
+1. With a session connected, press **Download & export…** on the Address space page.
+2. Set the node budget and depth limit, and tick **Read values** / **Read descriptions** if you want
+   them (they cost extra reads and are off by default).
+3. Press **Download**. The status line names the budget before it starts and the outcome after; a
+   node limit, a depth cut, a refused node or a cancellation is stated, never hidden.
+4. **Export JSON…** or **Export CSV…** writes the snapshot. The JSON summary carries `complete`,
+   `limits_hit`, `cancelled`, `nodes_inaccessible` and `references_not_included`, so a partial
+   observation cannot be mistaken for an inventory.
+
 ## What this build deliberately does not do
 
 - No write, method call, node management or file transfer. There is no write path in the code.
 - No secure connection yet: endpoint discovery and selection exist and a secure request is refused
   rather than downgraded, but the certificate-approval dialog arrives with the security work.
-- No recording, sequences or comparison — their activities say so in the window.
+- No comparison, monitoring, events, history, trends or reports yet — those are the next Phase 2
+  increments; Recordings and Sequences state that they are not built.
 
 ## Layout and settings
 

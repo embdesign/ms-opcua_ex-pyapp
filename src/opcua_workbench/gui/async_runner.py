@@ -78,6 +78,7 @@ class AsyncRunner(QObject):
 
         self.done.connect(self._dispatch_done)
         self.failed.connect(self._dispatch_failed)
+        self.cancelled.connect(self._dispatch_cancelled)
         self.progress.connect(self._dispatch_progress)
 
     # -- lifecycle --------------------------------------------------------
@@ -272,6 +273,11 @@ class AsyncRunner(QObject):
         _on_done, on_error, _on_progress = self._claim(key)
         if on_error is not None:
             on_error(message)
+
+    def _dispatch_cancelled(self, key: str) -> None:
+        # Dropping the callbacks keeps a cancelled task from leaking them; a page
+        # that needs to react observes the ``cancelled`` signal itself.
+        self._claim(key)
 
     def _dispatch_progress(self, key: str, payload: Any) -> None:
         with self._lock:

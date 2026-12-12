@@ -35,3 +35,7 @@ class InvalidNodeIdError(WorkbenchError):
 
 class BrowseError(WorkbenchError):
     """A browse request failed or returned an unusable result."""
+
+
+class ExportError(WorkbenchError):
+    """A document could not be built or written, or has an unsupported format."""

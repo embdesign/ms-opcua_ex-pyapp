@@ -96,6 +96,7 @@ class NodeDetails:
     data_type: str = ""
     value_rank: str = ""
     value_text: str = ""
+    description: str = ""
     source_timestamp: datetime | None = None
     server_timestamp: datetime | None = None
     status: str = "Good"

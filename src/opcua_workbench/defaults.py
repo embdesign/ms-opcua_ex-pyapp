@@ -38,6 +38,21 @@ DEFAULT_LOG_KEEP_ROWS = 5_000
 #: Recent endpoints offered by the connection form.
 MAX_RECENT_ENDPOINTS = 10
 
+#: Bounded address-space download (Phase 2). A download is a deliberate, budgeted
+#: request: unlimited depth is the default because the node budget bounds it.
+DEFAULT_DOWNLOAD_MAX_NODES = 20_000
+MAX_DOWNLOAD_MAX_NODES = 200_000
+DEFAULT_DOWNLOAD_MAX_DEPTH = 0  # 0 = no depth limit
+MAX_DOWNLOAD_MAX_DEPTH = 64
+DEFAULT_DOWNLOAD_BATCH_SIZE = 50
+MAX_DOWNLOAD_BATCH_SIZE = 200
+DEFAULT_DOWNLOAD_CONCURRENCY = 4
+MAX_DOWNLOAD_CONCURRENCY = 16
+
+#: Nodes per batched attribute Read. One request may carry MaxNodesPerRead
+#: services, so the chunk stays well below the typical 1000-value limit.
+DEFAULT_READ_ATTRIBUTE_CHUNK_NODES = 100
+
 #: Named layouts: a name is a short label, not a path.
 MAX_LAYOUT_NAME_LENGTH = 60
 DEFAULT_LAYOUT_NAME = "default"

@@ -15,6 +15,7 @@ from ..config import ConnectionSettings, TrustStore
 from ..defaults import DEFAULT_APPLICATION_URI
 from ..errors import ConnectionFailedError, SecurityError
 from ..models import (
+    AddressSpace,
     BrowseOptions,
     ChildEntry,
     ConnectionInfo,
@@ -22,8 +23,9 @@ from ..models import (
     NamespaceEntry,
     NodeDetails,
     SessionState,
+    TraversalConfig,
 )
-from . import node_reader
+from . import node_reader, traversal
 from .client_factory import discover as discover_impl
 from .client_factory import fingerprint_of, normalise_url, open_session, safe_disconnect, select_endpoint
 
@@ -176,6 +178,27 @@ class WorkbenchService:
         if session is None:
             raise ConnectionFailedError("The session is not open on the client.")
         return await node_reader.read_node_details(session, node_id)
+
+    async def download(
+        self,
+        config: TraversalConfig,
+        *,
+        progress: traversal.ProgressCallback | None = None,
+        should_stop: traversal.StopCheck | None = None,
+    ) -> AddressSpace:
+        """Walk the hierarchy within the configured budget (bounded, cancellable)."""
+        client = self._require_client()
+        session = getattr(client.uaclient, "session", None)
+        if session is None:
+            raise ConnectionFailedError("The session is not open on the client.")
+        return await traversal.download(
+            session,
+            config,
+            namespaces=self._namespaces,
+            endpoint_url=self.endpoint_url,
+            progress=progress,
+            should_stop=should_stop,
+        )
 
 
 __all__ = ["WorkbenchService"]

@@ -49,6 +49,7 @@ class AddressSpacePage(QWidget):
     """Tree, browse filter and inspector hand-off."""
 
     details_requested = Signal(str)
+    export_requested = Signal(str)
     status_changed = Signal(str)
 
     def __init__(
@@ -93,6 +94,9 @@ class AddressSpacePage(QWidget):
         target_row.addWidget(QLabel("Start node", self))
         target_row.addWidget(self.start_edit, 1)
         target_row.addWidget(self.browse_button)
+        self.export_button = QPushButton("Download & export…", self)
+        self.export_button.clicked.connect(self._on_export_clicked)
+        target_row.addWidget(self.export_button)
 
         self.model = NodeTreeModel(self)
         self.model.browse_requested.connect(self._request_browse)
@@ -194,6 +198,10 @@ class AddressSpacePage(QWidget):
         self._set_status(f"Browsing {node_id} failed: {message}")
 
     # -- selection --------------------------------------------------------
+    def _on_export_clicked(self) -> None:
+        node_id = self.start_edit.text().strip() or "i=85"
+        self.export_requested.emit(node_id)
+
     def _on_expanded(self, index: QModelIndex) -> None:
         """QTreeView does not reliably call fetchMore itself; ask the model once."""
         if self.model.canFetchMore(index):

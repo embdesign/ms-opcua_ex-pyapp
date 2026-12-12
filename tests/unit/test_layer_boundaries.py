@@ -19,6 +19,7 @@ PURE_MODULES = (
     "opcua_workbench.errors",
     "opcua_workbench.logging_setup",
     "opcua_workbench.operator_text",
+    "opcua_workbench.exporters",
 )
 
 

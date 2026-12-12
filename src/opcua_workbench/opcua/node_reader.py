@@ -14,6 +14,7 @@ from typing import Any
 
 from asyncua import ua
 
+from ..defaults import DEFAULT_READ_ATTRIBUTE_CHUNK_NODES
 from ..errors import BrowseError, InvalidNodeIdError
 from ..models import BrowseOptions, ChildEntry, NodeAttribute, NodeDetails
 from .ua_names import localized_text, node_class_name, qualified_name, status_name, value_rank_label
@@ -24,17 +25,34 @@ _logger = logging.getLogger(__name__)
 MAX_VALUE_TEXT = 4_000
 MAX_ARRAY_ITEMS = 100
 
-_ATTRIBUTE_SPECS: tuple[tuple[ua.AttributeIds, str], ...] = (
+#: Attributes every snapshot needs to be useful, cheapest first.
+_STRUCTURAL_SPECS: tuple[tuple[ua.AttributeIds, str], ...] = (
     (ua.AttributeIds.NodeClass, "NodeClass"),
     (ua.AttributeIds.BrowseName, "BrowseName"),
     (ua.AttributeIds.DisplayName, "DisplayName"),
-    (ua.AttributeIds.Description, "Description"),
     (ua.AttributeIds.DataType, "DataType"),
     (ua.AttributeIds.ValueRank, "ValueRank"),
     (ua.AttributeIds.AccessLevel, "AccessLevel"),
     (ua.AttributeIds.UserAccessLevel, "UserAccessLevel"),
-    (ua.AttributeIds.Value, "Value"),
 )
+_DESCRIPTION_SPEC = (ua.AttributeIds.Description, "Description")
+_VALUE_SPEC = (ua.AttributeIds.Value, "Value")
+
+
+def _attribute_specs(
+    *, include_values: bool, include_description: bool
+) -> list[tuple[ua.AttributeIds, str]]:
+    specs = list(_STRUCTURAL_SPECS)
+    if include_description:
+        specs.append(_DESCRIPTION_SPEC)
+    if include_values:
+        specs.append(_VALUE_SPEC)
+    return specs
+
+
+def _chunks(items: list[str], size: int) -> list[list[str]]:
+    step = max(1, int(size))
+    return [items[start : start + step] for start in range(0, len(items), step)]
 
 
 def parse_node_id(value: Any) -> ua.NodeId:
@@ -133,36 +151,64 @@ def _dedupe(entries: list[ChildEntry]) -> list[ChildEntry]:
     return list(seen.values())
 
 
+async def read_snapshots(
+    session: Any,
+    node_ids: list[str],
+    *,
+    include_values: bool = True,
+    include_description: bool = True,
+    chunk_size: int = DEFAULT_READ_ATTRIBUTE_CHUNK_NODES,
+) -> dict[str, NodeDetails]:
+    """Read the inspector attributes of many nodes in batched Read requests.
+
+    The reply is checked against the requested size: a short reply is an error,
+    never a silently incomplete snapshot. Keys are the normalised NodeId text.
+    """
+    specs = _attribute_specs(include_values=include_values, include_description=include_description)
+    names = [name for _attribute, name in specs]
+    normalised = [parse_node_id(item).to_string() for item in node_ids]
+    snapshots: dict[str, NodeDetails] = {}
+    for chunk in _chunks(normalised, chunk_size):
+        params = ua.ReadParameters()
+        params.MaxAge = 0
+        params.TimestampsToReturn = ua.TimestampsToReturn.Both
+        for node_text in chunk:
+            target = ua.NodeId.from_string(node_text)
+            for attribute_id, _name in specs:
+                value_id = ua.ReadValueId()
+                value_id.NodeId = target
+                value_id.AttributeId = attribute_id
+                params.NodesToRead.append(value_id)
+        try:
+            results = await session.read(params)
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:
+            raise BrowseError(f"Reading the attributes of {len(chunk)} node(s) failed: {exc}.") from exc
+        expected = len(chunk) * len(specs)
+        if len(results) != expected:
+            raise BrowseError(
+                f"The server returned {len(results)} attribute result(s) for {expected} requested; "
+                "the reply is incomplete."
+            )
+        for position, node_text in enumerate(chunk):
+            block = results[position * len(specs) : (position + 1) * len(specs)]
+            by_name: dict[str, ua.DataValue] = dict(zip(names, block, strict=True))
+            snapshots[node_text] = _snapshot_from_values(node_text, by_name)
+    return snapshots
+
+
 async def read_node_details(session: Any, node_id: Any) -> NodeDetails:
     """Read the attributes the inspector shows, with per-attribute status."""
-    target = parse_node_id(node_id)
-    node_text = target.to_string()
+    target = parse_node_id(node_id).to_string()
+    snapshots = await read_snapshots(session, [target], include_values=True, include_description=True)
+    details = snapshots.get(target)
+    if details is None:  # pragma: no cover - read_snapshots raises instead
+        raise BrowseError(f"The server returned no attributes for {target}.")
+    return details
 
-    params = ua.ReadParameters()
-    params.MaxAge = 0
-    params.TimestampsToReturn = ua.TimestampsToReturn.Both
-    for attribute_id, _name in _ATTRIBUTE_SPECS:
-        value_id = ua.ReadValueId()
-        value_id.NodeId = target
-        value_id.AttributeId = attribute_id
-        params.NodesToRead.append(value_id)
 
-    try:
-        results = await session.read(params)
-    except asyncio.CancelledError:
-        raise
-    except Exception as exc:
-        raise BrowseError(f"Reading the attributes of {node_text} failed: {exc}.") from exc
-    if len(results) != len(_ATTRIBUTE_SPECS):
-        raise BrowseError(
-            f"The server returned {len(results)} attribute result(s) for {len(_ATTRIBUTE_SPECS)} requested; "
-            "the reply is incomplete."
-        )
-
-    by_name: dict[str, ua.DataValue] = {
-        name: value for (_attribute, name), value in zip(_ATTRIBUTE_SPECS, results, strict=True)
-    }
-
+def _snapshot_from_values(node_text: str, by_name: dict[str, ua.DataValue]) -> NodeDetails:
     def good(name: str) -> bool:
         value = by_name.get(name)
         return value is not None and value.StatusCode.is_good()
@@ -172,14 +218,18 @@ async def read_node_details(session: Any, node_id: Any) -> NodeDetails:
             return ""
         return format_value(_variant_value(by_name[name]))
 
+    node_class_value = by_name.get("NodeClass")
     details = NodeDetails(
         node_id=node_text,
         browse_name=text_of("BrowseName"),
         display_name=text_of("DisplayName"),
-        node_class=node_class_name(_variant_value(by_name["NodeClass"])) if good("NodeClass") else "Unspecified",
+        node_class=node_class_name(_variant_value(node_class_value)) if good("NodeClass") else "Unspecified",
         data_type=text_of("DataType"),
         value_rank=value_rank_label(text_of("ValueRank")) if good("ValueRank") else "",
-        status=status_name(by_name["NodeClass"].StatusCode),
+        description=text_of("Description"),
+        status=(
+            status_name(node_class_value.StatusCode) if node_class_value is not None else "BadNoResult"
+        ),
     )
 
     value = by_name.get("Value")
@@ -189,9 +239,7 @@ async def read_node_details(session: Any, node_id: Any) -> NodeDetails:
             details.source_timestamp = value.SourceTimestamp or None
             details.server_timestamp = value.ServerTimestamp or None
         else:
-            details.attributes.append(
-                NodeAttribute("Value", "", status_name(value.StatusCode))
-            )
+            details.attributes.append(NodeAttribute("Value", "", status_name(value.StatusCode)))
 
     for name in ("Description", "AccessLevel", "UserAccessLevel"):
         attribute = by_name.get(name)
@@ -207,7 +255,7 @@ async def read_node_details(session: Any, node_id: Any) -> NodeDetails:
         details.notes.append("The value is an array; the inspector shows a bounded excerpt.")
     if not good("NodeClass"):
         details.notes.append(
-            f"NodeClass could not be read ({status_name(by_name['NodeClass'].StatusCode)}); "
+            f"NodeClass could not be read ({status_name(node_class_value.StatusCode)}); "
             "the attributes shown are those the server answered."
         )
     return details

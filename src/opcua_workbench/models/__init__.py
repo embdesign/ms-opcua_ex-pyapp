@@ -11,19 +11,25 @@ from .discovery import DiscoveryResult, EndpointInfo, ServerApplication
 from .graph import BrowseOptions, ChildEntry, NodeAttribute, NodeDetails, clean_node_id
 from .layout import LayoutDocument
 from .sessions import ConnectionInfo, SessionState
+from .space import AddressSpace, DownloadProgress, Edge, NodeRecord, TraversalConfig
 
 __all__ = [
+    "AddressSpace",
     "BrowseOptions",
     "ChildEntry",
     "ConnectionInfo",
     "DiscoveryResult",
+    "DownloadProgress",
+    "Edge",
     "EndpointInfo",
     "LayoutDocument",
     "NamespaceEntry",
     "NodeAttribute",
     "NodeDetails",
+    "NodeRecord",
     "ServerApplication",
     "SessionState",
+    "TraversalConfig",
     "clean_node_id",
     "isoformat",
     "utc_now",

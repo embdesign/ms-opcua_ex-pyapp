@@ -34,6 +34,7 @@ from .editor_grid import EditorGrid
 from .inspector import InspectorPanel
 from .log_dock import LogDock
 from .pages.address_space_page import AddressSpacePage
+from .pages.export_page import ExportPage
 from .pages.not_built_page import NotBuiltPage
 from .pages.sessions_page import SessionsPage
 from .pages.settings_page import SettingsPage
@@ -66,6 +67,7 @@ class WorkbenchWindow(QMainWindow):
         self._log_bus = log_bus
         self._pages: dict[str, object] = {}
         self._activity_actions: dict[str, QAction] = {}
+        self._export_page: ExportPage | None = None
         self._shut_down = False
 
         self.setWindowTitle(f"OPC UA Workbench {__version__}")
@@ -196,6 +198,7 @@ class WorkbenchWindow(QMainWindow):
             address_space = AddressSpacePage(self._runner, self._manager, self)
             address_space.status_changed.connect(self._set_status)
             address_space.details_requested.connect(self._on_details_requested)
+            address_space.export_requested.connect(self._on_export_requested)
             page = address_space
         elif spec.id == "settings":
             page = SettingsPage(self._settings, self._manager, self._layouts, self)
@@ -230,6 +233,19 @@ class WorkbenchWindow(QMainWindow):
         self.session_label.setText(context.label() if context is not None else "No session")
 
     # -- inspector --------------------------------------------------------
+    @property
+    def export_page(self) -> ExportPage | None:
+        return self._export_page
+
+    def _on_export_requested(self, node_id: str) -> None:
+        if self._export_page is None:
+            self._export_page = ExportPage(self._runner, self._manager, self)
+            self._export_page.status_changed.connect(self._set_status)
+        self.editor_grid.open_editor("tool:export", "Download & export", self._export_page)
+        self._export_page.set_context(self._manager.active)
+        self._export_page.set_start_node(node_id)
+        self._set_status(f"Download & export opened for {node_id}.")
+
     def _on_details_requested(self, node_id: str) -> None:
         context = self._manager.active
         if context is None or not context.is_connected:
@@ -320,6 +336,8 @@ class WorkbenchWindow(QMainWindow):
         if self._shut_down:
             return
         self._shut_down = True
+        if self._export_page is not None:
+            self._export_page.shutdown()
         for page in self._pages.values():
             close = getattr(page, "shutdown", None)
             if callable(close):

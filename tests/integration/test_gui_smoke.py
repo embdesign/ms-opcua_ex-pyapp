@@ -8,6 +8,7 @@ from opcua_workbench.config import AppSettings, TrustStore
 from opcua_workbench.gui.activity import ACTIVITIES
 from opcua_workbench.gui.async_runner import AsyncRunner
 from opcua_workbench.gui.dock_registry import DOCK_IDS
+from opcua_workbench.gui.pages.export_page import ExportPage
 from opcua_workbench.gui.pages.not_built_page import NotBuiltPage
 from opcua_workbench.gui.pages.settings_page import SettingsPage
 from opcua_workbench.gui.session_manager import SessionManager
@@ -48,6 +49,15 @@ def test_window_navigation_docks_and_clean_shutdown(qapp, tmp_path) -> None:
 
         recordings_page = window._open_activity("recordings")
         assert isinstance(recordings_page, NotBuiltPage)
+
+        window._on_export_requested("i=85")
+        export_page = window.export_page
+        assert isinstance(export_page, ExportPage)
+        assert window.editor_grid.has_editor("tool:export")
+        export_page.values_check.setChecked(True)
+        assert "values" in export_page.options.active_summary()
+        export_page.values_check.setChecked(False)
+        assert "values" not in export_page.options.active_summary()
 
         sessions_page = window._open_activity("sessions")
         assert sessions_page is not None

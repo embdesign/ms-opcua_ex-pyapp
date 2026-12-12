@@ -7,6 +7,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Phase 2 (first increment): bounded address-space download (`opcua/traversal.py`) with a clamped
+  node/depth/reference budget, cancellation, and recorded cuts (`limits_hit`,
+  `references_not_included`, inaccessible nodes).
+- Versioned `opcua-workbench-address-space` JSON export and a CSV writer (`exporters/`), plus the
+  shared batched attribute reader (`node_reader.read_snapshots`).
+- **Download & export…** editor on the Address space page: budget and depth controls, opt-in value
+  and description reads, progress, cancel, and JSON/CSV export.
 - Phase 0: `AGENTS.md`, four scoped instruction files, seven role agents, four skills, the agent
   workflow document and a stdlib-only customization validator with a negative self-test.
 - Phase 1: uv project with pinned `asyncua==2.1.0`, `PySide6==6.11.3` and `cryptography==50.0.2`.
@@ -21,8 +28,7 @@ All notable changes to this project are documented here. The format follows
 - Demo server with `opcua-wb-demo-server`, plus `--version` and `--self-check` flags on the GUI.
 - CI workflow (ruff, mypy, validator, unit matrix 3.11–3.13, offscreen Linux suite, Windows unit)
   and the Qt runtime composite action.
-- 68 unit and 11 integration tests, including the end-to-end GUI slice and the Qt stability guard.
-
+- 80 unit and 20 integration tests, including the end-to-end GUI slice and the Qt stability guard.
 ### Security
 
 - Passwords and private-key passwords are memory-only, redacted in logs, and refused by every

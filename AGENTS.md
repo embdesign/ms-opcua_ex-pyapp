@@ -21,10 +21,12 @@ it, never import it, never edit it. The DCP project is likewise untouched. The s
   their phases; `tests/unit/test_cli_registration.py` keeps modules, entry points and docs in step.
   The version is read from installed distribution metadata, so `pyproject.toml` + `uv sync` is the
   only place to bump it.
-- Status: **Phase 1 complete (verified 2026-12-11)** — the vertical slice connect → browse →
-  inspect → disconnect works against the demo server; 68 unit and 11 integration tests pass, ruff and
-  mypy are clean and the customization validator exits 0. Phase 2 (read-only engineering workflows)
-  is next. Do not advertise a later phase as done before its gates are green.
+- Status: **Phase 2 in progress (verified 2026-12-12)** — Phase 1 is complete (connect → browse →
+  inspect → disconnect) and the first Phase 2 increment has landed: a bounded address-space
+  download with honest coverage reporting and versioned JSON/CSV export. 80 unit and 20 integration
+  tests pass, ruff and mypy are clean and the customization validator exits 0. Comparison,
+  diagnostics, monitoring, events, condition state, history, trends and reports are next. Do not
+  advertise a later phase as done before its gates are green.
 
 ## Commands (verified)
 
@@ -55,9 +57,12 @@ uv run opcua-wb-demo-server                   # local demo server on a free port
 ## Architecture constraints — do not break
 
 - **Layering.** `models/`, `config.py`, `defaults.py`, `project.py`, `layouts.py`, `errors.py`,
-  `logging_setup.py`, `operator_text.py` import neither `asyncua` nor Qt.
+  `logging_setup.py`, `operator_text.py`, `exporters/` import neither `asyncua` nor Qt.
   `tests/unit/test_layer_boundaries.py` enforces this in subprocesses; extend its module list when
   adding a pure module.
+- **One download path.** `opcua/traversal.py` is the only bounded address-space walk: it records the
+  node/depth/reference budget, every cut (`limits_hit`, `references_not_included`), refused nodes and
+  cancellation. `exporters/` only serialises the snapshot it is given; it never reads a server.
 - **One client factory.** Only `opcua/client_factory.py` constructs an `asyncua.Client`; one
   instance per session. Session-less lookups use a short-lived client inside that module and close
   it again.

@@ -540,9 +540,13 @@ def layout_recovery_text(problems: list[str]) -> str:
 #: Shown when a saved layout is applied: the arrangement is restored, no
 #: session is touched. Panels the layout does not name keep their current
 #: state, which the line says out loud.
-def layout_applied_text(name: str, restored_panels: int, unknown_panels: list[str]) -> str:
+def layout_applied_text(
+    name: str, restored_panels: int, unknown_panels: list[str], panes_note: str = ""
+) -> str:
     """One status line describing the application of a named layout."""
     text = f"Layout '{name}' applied: {restored_panels} panel(s) restored. No session was touched."
+    if panes_note:
+        text += f" {panes_note}"
     if unknown_panels:
         text += (
             " The layout names panel(s) this build does not have ("
@@ -550,6 +554,21 @@ def layout_applied_text(name: str, restored_panels: int, unknown_panels: list[st
             + "); they were skipped."
         )
     return text
+
+
+def layout_panes_text(applied: bool, saved_panes: int, current_panes: int) -> str:
+    """One sentence about the editor-pane part of a layout.
+
+    The pane sizes only fit when the saved and current pane counts agree; when
+    they do not, the orientation is still applied and the mismatch is said out
+    loud instead of the sizes being stretched over the wrong number of panes.
+    """
+    if applied:
+        return "The pane arrangement was restored."
+    return (
+        f"The layout saved {saved_panes} pane(s) but the window has {current_panes}; "
+        "the orientation was applied and the pane sizes were skipped."
+    )
 
 
 def download_status_text(snapshot: AddressSpace) -> str:

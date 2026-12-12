@@ -20,13 +20,16 @@ monitoring, events, condition-state reads, history reads, trends, functional che
 and JSON/HTML reports. Phase 3 is underway: the window is a
 **multi-session shell** — `gui/session_workspace.py` owns one session's eight pages
 (Connection, Server, Address space, Live monitor, Events, History, Tests, Export)
-and its own service, and the shell hosts any number of them plus the window-level
-pages **All monitors**, **Compare** and **Logs & reports** behind an 11-button
+and its own service, and the shell hosts any number of them in the **editor grid**
+(`gui/editor_grid.py`: splitter panes of tabbed session editors — split an editor
+right, toggle the orientation, focus the next pane, and two sessions sit side by
+side, each with its own subscription) plus the window-level pages **All monitors**,
+**Compare** and **Logs & reports** behind an 11-button
 activity bar. The Inspector dock follows the active session. Panels register in a
 **dock registry** and the arrangement is saved as **named layouts** (View →
 Layouts): a versioned, machine-local document that survives a second window,
-recovers honestly from a corrupt or newer file, and never touches a session when
-applied. The Qt-free headless CLIs over the same services:
+recovers honestly from a corrupt or newer file, carries the pane arrangement,
+and never touches a session when applied. The Qt-free headless CLIs over the same services:
 
 ```bash
 uv sync

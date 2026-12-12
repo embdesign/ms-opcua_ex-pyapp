@@ -41,7 +41,10 @@ from .defaults import (
 _logger = logging.getLogger(__name__)
 
 LAYOUTS_FORMAT = "opcua-workbench-layouts"
-LAYOUTS_VERSION = 1
+LAYOUTS_VERSION = 2
+#: Version 1 (docks and geometry only) stays loadable: its layouts simply carry
+#: no pane state, which the window reads as "keep the current arrangement".
+LAYOUTS_FIRST_VERSION = 1
 LAYOUTS_FILE_NAME = "layouts.json"
 
 #: The layout the window falls back to when nothing else is available. It is a
@@ -87,6 +90,40 @@ class PanelState:
 
 
 @dataclass(slots=True)
+class PaneState:
+    """The editor-grid arrangement: how the central panes are split.
+
+    Only the *shape* is stored — the orientation and each pane's relative size.
+    Which session sits in which pane is never persisted: sessions are opened per
+    run, and a layout must not pretend to restore a device connection.
+    """
+
+    orientation: str = "horizontal"  # horizontal | vertical
+    sizes: list[int] = field(default_factory=list)
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> PaneState:
+        data = data if isinstance(data, dict) else {}
+        orientation = str(data.get("orientation", "horizontal")).strip().lower()
+        if orientation not in ("horizontal", "vertical"):
+            orientation = "horizontal"
+        raw_sizes = data.get("sizes", [])
+        sizes: list[int] = []
+        if isinstance(raw_sizes, list):
+            for item in raw_sizes:
+                try:
+                    size = int(item)
+                except (TypeError, ValueError):
+                    continue
+                if size > 0:
+                    sizes.append(size)
+        return cls(orientation=orientation, sizes=sizes)
+
+
+@dataclass(slots=True)
 class NamedLayout:
     """One saved arrangement.
 
@@ -99,11 +136,13 @@ class NamedLayout:
     state: str = ""
     window_geometry: str = ""
     panels: list[PanelState] = field(default_factory=list)
+    panes: PaneState | None = None
     updated_at: str = ""
 
     def to_dict(self) -> dict[str, Any]:
         data = asdict(self)
         data["panels"] = [panel.to_dict() for panel in self.panels]
+        data["panes"] = self.panes.to_dict() if self.panes is not None else None
         return data
 
     @classmethod
@@ -120,16 +159,21 @@ class NamedLayout:
         name = str(data.get("name", "")).strip()
         state = _as_base64_text(data.get("state", ""))
         geometry = _as_base64_text(data.get("window_geometry", ""))
+        raw_panes = data.get("panes")
+        panes = PaneState.from_dict(raw_panes) if isinstance(raw_panes, dict) else None
         if problems is not None:
             if data.get("state") and not state:
                 problems.append(f"Layout '{name}': its dock state was not usable and was dropped.")
             if data.get("window_geometry") and not geometry:
                 problems.append(f"Layout '{name}': its window geometry was not usable and was dropped.")
+            if raw_panes is not None and panes is None:
+                problems.append(f"Layout '{name}': its pane arrangement was not usable and was dropped.")
         return cls(
             name=name,
             state=state,
             window_geometry=geometry,
             panels=panels,
+            panes=panes,
             updated_at=str(data.get("updated_at", "")),
         )
 
@@ -214,6 +258,11 @@ def parse_document(data: Any) -> LayoutDocument:
             f"the layouts file is format version {version} ({_NEWER_BUILD}); "
             f"this build understands version {LAYOUTS_VERSION}"
         )
+    if version < LAYOUTS_FIRST_VERSION:
+        raise LayoutError(
+            f"the layouts file is format version {version}, which this build no longer reads "
+            f"(it understands {LAYOUTS_FIRST_VERSION} to {LAYOUTS_VERSION})"
+        )
     if data.get("format", LAYOUTS_FORMAT) != LAYOUTS_FORMAT:
         raise LayoutError("the layouts file is not an OPC UA Workbench layouts document")
     raw_layouts = data.get("layouts", [])
@@ -226,7 +275,7 @@ def parse_document(data: Any) -> LayoutDocument:
             problems.append("A layout entry was not an object and was dropped.")
             continue
         layout = NamedLayout.from_dict(
-            _known(item, {"name", "state", "window_geometry", "panels", "updated_at"}), problems
+            _known(item, {"name", "state", "window_geometry", "panels", "panes", "updated_at"}), problems
         )
         if layout.name:
             layouts.append(layout)

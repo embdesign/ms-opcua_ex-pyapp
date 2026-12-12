@@ -3,8 +3,9 @@
 Layout model (the docking workbench):
 
 * a VS Code-like **activity bar** on the left switches the visible page;
-* the central area hosts any number of :class:`SessionWorkspace` pages (one
-  independent OPC UA session each) plus the window-level pages
+* the central area is the :class:`EditorGridController`: splitter panes of
+  tabbed :class:`SessionWorkspace` editors (one independent OPC UA session
+  each), so two sessions can sit side by side, plus the window-level pages
   (**All monitors**, **Compare**, **Logs & reports**);
 * the **Inspector** and **Log** are real ``QDockWidget``s, floatable and
   closable, so the operator can rearrange them. The Inspector follows the
@@ -37,11 +38,12 @@ from PySide6.QtWidgets import (
 
 from .. import __version__
 from ..config import AppSettings
-from ..layouts import LayoutStore, sanitize_name
-from ..operator_text import layout_applied_text, layout_recovery_text
+from ..layouts import LayoutStore, NamedLayout, sanitize_name
+from ..operator_text import layout_applied_text, layout_panes_text, layout_recovery_text
 from ..session import open_session_context
 from .async_runner import AsyncRunner
 from .dock_registry import DockRegistry
+from .editor_grid import EditorGridController
 from .session_workspace import SESSION_PAGES, SessionWorkspace
 from .tab_notice import apply_notices
 from .tabs.compare_tab import CompareTab
@@ -78,7 +80,7 @@ _GLYPHS = {
 
 
 class MainWindow(QMainWindow):
-    """The workbench window: activity bar + session/window stack + docks."""
+    """The workbench window: activity bar + editor grid + docks."""
 
     def __init__(
         self,
@@ -171,10 +173,12 @@ class MainWindow(QMainWindow):
         bar_layout.addStretch(1)
         root.addWidget(bar)
 
-        # Central stack: the session container plus the window-level pages.
-        self.session_stack = QStackedWidget(central)
+        # Central area: the editor grid (splitter panes of tabbed session
+        # editors) plus the window-level pages. The grid owns arrangement only;
+        # closing a tab is routed back to close_session by the window.
+        self.editor_grid = EditorGridController(central)
         self.stack = QStackedWidget(central)
-        self.stack.addWidget(self.session_stack)  # index 0: the active session
+        self.stack.addWidget(self.editor_grid)  # index 0: the session editors
         self._window_pages: dict[str, QWidget] = {
             "monitors": self.unified_monitor_page,
             "compare": self.compare_page,
@@ -233,6 +237,23 @@ class MainWindow(QMainWindow):
         self.previous_session_action.setShortcut(QKeySequence("Ctrl+Shift+Tab"))
         self.previous_session_action.triggered.connect(lambda _checked=False: self.step_session(-1))
         view_menu.addAction(self.previous_session_action)
+        view_menu.addSeparator()
+        self.split_editor_action = QAction("Split editor right", self)
+        self.split_editor_action.setShortcut(QKeySequence("Ctrl+\\"))
+        self.split_editor_action.triggered.connect(lambda _checked=False: self._split_active_editor())
+        view_menu.addAction(self.split_editor_action)
+        self.toggle_orientation_action = QAction("Toggle split orientation", self)
+        self.toggle_orientation_action.setShortcut(QKeySequence("Ctrl+|"))
+        self.toggle_orientation_action.triggered.connect(lambda _checked=False: self._toggle_split_orientation())
+        view_menu.addAction(self.toggle_orientation_action)
+        self.focus_next_pane_action = QAction("Focus next pane", self)
+        self.focus_next_pane_action.setShortcut(QKeySequence("Ctrl+6"))
+        self.focus_next_pane_action.triggered.connect(lambda _checked=False: self._focus_next_pane())
+        view_menu.addAction(self.focus_next_pane_action)
+        self.close_editor_action = QAction("Close editor", self)
+        self.close_editor_action.setShortcut(QKeySequence("Ctrl+W"))
+        self.close_editor_action.triggered.connect(lambda _checked=False: self._close_active_session())
+        view_menu.addAction(self.close_editor_action)
         view_menu.addSeparator()
         self.show_descriptions_action = QAction("Show page descriptions", self)
         self.show_descriptions_action.setCheckable(True)
@@ -320,7 +341,7 @@ class MainWindow(QMainWindow):
         if self.layout_store.get("Default") is None:
             # Capture the factory arrangement once so "Reset" has something to
             # return to and the Default entry is a real layout, not a special case.
-            self.layout_store.put(self.dock_registry.capture("Default"))
+            self.layout_store.put(self._capture_layout("Default"))
             self.layout_store.save()
         # Drop panel entries this build no longer has, so applying a layout can
         # never resurrect a panel that no longer exists.
@@ -332,15 +353,32 @@ class MainWindow(QMainWindow):
             active = "Default"
         self._apply_layout(active, startup=True)
 
+    def _capture_layout(self, name: str) -> NamedLayout:
+        """One layout record: the docks (through the registry) plus the pane shape.
+
+        The grid's own capture is merged here so a layout is still saved and
+        restored through exactly one door; the grid never calls Qt's state API.
+        Which session sits in which pane is deliberately not recorded.
+        """
+        layout = self.dock_registry.capture(name)
+        layout.panes = self.editor_grid.capture_panes()
+        return layout
+
     def _apply_layout(self, name: str, startup: bool = False) -> None:
         layout = self.layout_store.get(name)
         if layout is None:
             self._on_message(f"No saved layout named '{name}'.", 4000)
             return
         restored, unknown = self.dock_registry.apply(layout)
+        panes_note = ""
+        if layout.panes is not None:
+            applied = self.editor_grid.apply_panes(layout.panes)
+            panes_note = layout_panes_text(
+                applied, len(layout.panes.sizes), self.editor_grid.group_count()
+            )
         self._settings.active_layout = name
         self._settings.save()
-        self._on_message(layout_applied_text(name, restored, unknown), 5000)
+        self._on_message(layout_applied_text(name, restored, unknown, panes_note), 5000)
         if not startup:
             _logger.info("Applied layout '%s' (%d panel(s), %d unknown).", name, restored, len(unknown))
 
@@ -356,7 +394,7 @@ class MainWindow(QMainWindow):
         if not name:
             self._on_message("A layout needs a name.", 4000)
             return
-        evicted = self.layout_store.put(self.dock_registry.capture(name))
+        evicted = self.layout_store.put(self._capture_layout(name))
         self.layout_store.save()
         self._settings.active_layout = name
         self._settings.save()
@@ -380,6 +418,44 @@ class MainWindow(QMainWindow):
     def _wire_window(self) -> None:
         self.compare_page.message.connect(self._on_compare_message)
         self.compare_page.report.connect(self._on_compare_report)
+        # The grid owns arrangement only: closing a tab is a request, and the
+        # window decides what closing a session means. A pane/tab change moves
+        # the Inspector, status bar and page buttons with it.
+        self.editor_grid.editor_close_requested.connect(self._on_editor_close_requested)
+        self.editor_grid.current_editor_changed.connect(self._on_current_editor_changed)
+
+    # -- editor grid commands ------------------------------------------------
+    def _on_editor_close_requested(self, editor: QWidget) -> None:
+        if isinstance(editor, SessionWorkspace):
+            self.close_session(editor)
+
+    def _on_current_editor_changed(self, editor: object) -> None:
+        if self.stack.currentWidget() is not self.editor_grid:
+            return  # a window-level page is visible; it follows nothing
+        if isinstance(editor, SessionWorkspace):
+            self.inspector_dock.set_service(editor.service)
+            self.inspector_dock.panel.set_connected(editor.chip_state == "connected", editor.connection)
+            self.inspector_dock.panel.set_target(editor.browser_page.current_node_id())
+            self._refresh_status(editor)
+            self._sync_page_button(editor.current_page_id())
+
+    def _split_active_editor(self) -> None:
+        if self.stack.currentWidget() is not self.editor_grid:
+            self.stack.setCurrentWidget(self.editor_grid)
+        if self.editor_grid.split_right():
+            self._on_message("Editor split into a second pane.", 3000)
+        else:
+            self._on_message("Nothing to split: the pane holds one editor.", 4000)
+
+    def _toggle_split_orientation(self) -> None:
+        horizontal = self.editor_grid.toggle_orientation()
+        self._on_message(f"Panes arranged {'side by side' if horizontal else 'above each other'}.", 3000)
+
+    def _focus_next_pane(self) -> None:
+        if self.stack.currentWidget() is not self.editor_grid:
+            self.stack.setCurrentWidget(self.editor_grid)
+        if not self.editor_grid.focus_next_group():
+            self._on_message("There is only one pane to focus.", 3000)
 
     # -- sessions ----------------------------------------------------------
     def add_session(self, service=None) -> SessionWorkspace:
@@ -406,7 +482,7 @@ class MainWindow(QMainWindow):
         )
         workspace.set_verbose_notices(self._settings.show_tab_descriptions)
         self.workspaces.append(workspace)
-        self.session_stack.addWidget(workspace)
+        self.editor_grid.add_editor(workspace, workspace.title)
         self.unified_monitor_page.register(workspace, workspace.title, workspace.monitor_page)
         self._refresh_compare_sessions()
         self._activate_workspace(workspace)
@@ -442,14 +518,14 @@ class MainWindow(QMainWindow):
             )
         workspace.shutdown()
         self.unified_monitor_page.unregister(workspace)
-        self.session_stack.removeWidget(workspace)
+        self.editor_grid.remove_editor(workspace)
         self.workspaces.remove(workspace)
         self._refresh_compare_sessions()
         workspace.deleteLater()
 
     @property
     def active_workspace(self) -> SessionWorkspace | None:
-        current = self.session_stack.currentWidget()
+        current = self.editor_grid.current_editor()
         return current if isinstance(current, SessionWorkspace) else None
 
     @property
@@ -475,8 +551,8 @@ class MainWindow(QMainWindow):
     def _activate_workspace(self, workspace: SessionWorkspace) -> None:
         if workspace not in self.workspaces:
             return
-        self.session_stack.setCurrentWidget(workspace)
-        self.stack.setCurrentWidget(self.session_stack)
+        self.editor_grid.show_editor(workspace)
+        self.stack.setCurrentWidget(self.editor_grid)
         self.inspector_dock.set_service(workspace.service)
         self.inspector_dock.panel.set_connected(workspace.chip_state == "connected", workspace.connection)
         self._refresh_status(workspace)
@@ -532,7 +608,7 @@ class MainWindow(QMainWindow):
         if workspace is None:  # pragma: no cover - defensive
             return
         if workspace.show_page(page_id):
-            self.stack.setCurrentWidget(self.session_stack)
+            self.stack.setCurrentWidget(self.editor_grid)
             self._sync_page_button(page_id)
 
     def current_page_id(self) -> str:
@@ -540,7 +616,7 @@ class MainWindow(QMainWindow):
         for page_id, page in self._window_pages.items():
             if page is current:
                 return page_id
-        if current is self.session_stack:
+        if current is self.editor_grid:
             return self.workspace.current_page_id()
         return ""
 
@@ -561,8 +637,8 @@ class MainWindow(QMainWindow):
 
     def step_page(self, step: int) -> None:
         """Next/previous page of the active session (wraps)."""
-        if self.stack.currentWidget() is not self.session_stack:
-            self.stack.setCurrentWidget(self.session_stack)
+        if self.stack.currentWidget() is not self.editor_grid:
+            self.stack.setCurrentWidget(self.editor_grid)
         self.workspace.step_page(step)
 
     def step_session(self, step: int) -> None:
@@ -573,7 +649,7 @@ class MainWindow(QMainWindow):
         """
         if len(self.workspaces) < 2 or step == 0:
             return
-        if self.stack.currentWidget() is self.session_stack:
+        if self.stack.currentWidget() is self.editor_grid:
             current = self.active_workspace
             position = self.workspaces.index(current) + (1 if step > 0 else -1)
         else:  # a window-level page is visible: continue from the nearest session
@@ -593,10 +669,11 @@ class MainWindow(QMainWindow):
                 workspace.chip_state == "connected", workspace.connection
             )
         self.unified_monitor_page.set_session_title(workspace, workspace.title)
+        self.editor_grid.set_editor_label(workspace, workspace.title)
         self._refresh_compare_sessions()
 
     def _on_workspace_page_changed(self, page_id: str) -> None:
-        if self.stack.currentWidget() is self.session_stack:
+        if self.stack.currentWidget() is self.editor_grid:
             self._sync_page_button(page_id)
 
     def _on_workspace_selection(self, workspace: SessionWorkspace, node_id: str) -> None:

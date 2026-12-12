@@ -22,7 +22,7 @@ patterns from it, never import it, never edit it. The DCP project is likewise un
   guards that every `cli*.py` module, entry point and doc mention stay in step.
   The version is read from the installed distribution metadata; `pyproject.toml` +
   `uv sync` is the only place to bump it.
-- Status: **Phase 3 in progress (Increments 1–2 landed)** — Phase 2 is complete:
+- Status: **Phase 3 in progress (Increments 1–3 landed)** — Phase 2 is complete:
   the pure domain, protocol layer, composition root, demo server and the
   read-only engineering services are implemented and tested (bounded downloads,
   JSON/CSV/NodeSet2 export/import, comparison, server diagnostics, live
@@ -31,7 +31,11 @@ patterns from it, never import it, never edit it. The DCP project is likewise un
   `gui/session_workspace.py` (`SessionWorkspace`) owns one session's eight pages
   (Connection, Server, Address space, Live monitor, Events, History, Tests,
   Export) and its own service, and `gui/main_window.py` hosts any number of them
-  plus the window-level pages **All monitors** (`gui/tabs/unified_monitor_tab.py`),
+  in the **editor grid** (`gui/editor_grid.py`: `EditorGridController` — a
+  `QSplitter` of `EditorGroup` panes, each a closable tab bar over a stack of
+  session editors; the central `QStackedWidget` shows
+  `grid | All monitors | Compare | Logs & reports`) plus the window-level pages
+  **All monitors** (`gui/tabs/unified_monitor_tab.py`),
   **Compare** and **Logs & reports** (`gui/tabs/logs_tab.py`) behind an
   11-button activity bar; the Inspector dock follows the active session via
   `set_service`. The graph-aware browser (`gui/tabs/browser_tab.py`) is the
@@ -96,10 +100,20 @@ uv run python scripts/generate_example_nodeset.py  # regenerate examples/demo-no
   `window.services` (see `gui/app.py` and `tests/integration/gui_support.py`).
 - **One session mediator.** `gui/session_workspace.py` (`SessionWorkspace`) owns exactly
   one session's pages, connection state and Qt wiring; `gui/main_window.py` is a shell
-  (activity bar, session/window stacks, docks, menus) and reaches a session only through
+  (activity bar, editor grid, window pages, docks, menus) and reaches a session only through
   `window.workspace` / `window.workspaces`. The single-session compatibility properties on
   the shell delegate to `workspaces[0]` — do not add new state to the shell; extend the
   workspace. Building a workspace or a session performs **no device activity**.
+- **One grid path.** `gui/editor_grid.py` (`EditorGridController`) is the only
+  arrangement of session editors: the window adds/removes/shows editors through it
+  and never reparents a workspace itself. The grid owns **arrangement only** — it
+  never connects, disconnects, subscribes or shuts anything down; closing a tab
+  emits `editor_close_requested` and the window routes it to `close_session`.
+  `current_editor_changed` is how the shell follows the active editor (Inspector,
+  status bar, page buttons). Pane state in a named layout is captured/applied
+  through `capture_panes`/`apply_panes` only (the grid never calls Qt's state
+  API; the docks keep their own single path in `DockRegistry`). Which session
+  sits in which pane is never persisted.
 - **One client factory.** Only `opcua/session_setup.py` constructs an `asyncua.Client`;
   one instance per session. Session-less lookups (GetEndpoints, FindServers) use a
   short-lived channel inside that module and close it again.

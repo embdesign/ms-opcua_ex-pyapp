@@ -16,6 +16,7 @@ import pytest
 from opcua_workbench import layouts
 from opcua_workbench.defaults import MAX_LAYOUT_NAME_LENGTH, MAX_NAMED_LAYOUTS
 from opcua_workbench.layouts import (
+    LAYOUTS_FIRST_VERSION,
     LAYOUTS_FORMAT,
     LAYOUTS_VERSION,
     LayoutDocument,
@@ -23,6 +24,7 @@ from opcua_workbench.layouts import (
     LayoutStore,
     NamedLayout,
     PanelState,
+    PaneState,
     parse_document,
     sanitize_name,
     save_document,
@@ -39,6 +41,7 @@ def _layout(name: str, **kwargs) -> NamedLayout:
         state=kwargs.get("state", _b64(f"state:{name}".encode())),
         window_geometry=kwargs.get("window_geometry", _b64(b"geometry")),
         panels=kwargs.get("panels", [PanelState("inspector", True, False), PanelState("log", True, False)]),
+        panes=kwargs.get("panes"),
     )
 
 
@@ -107,6 +110,65 @@ def test_a_newer_version_never_loads_even_with_valid_entries(tmp_path: Path) -> 
     assert document.layouts == []
     assert document.problems
     assert any("newer build" in problem for problem in document.problems)
+
+
+def test_a_version_1_document_still_loads_without_panes() -> None:
+    """Migration: the pane state arrived in version 2; a v1 file is not corrupt."""
+    document = parse_document(
+        {
+            "format": LAYOUTS_FORMAT,
+            "version": 1,
+            "layouts": [{"name": "Old", "state": _b64(), "panels": [{"panel_id": "inspector"}]}],
+        }
+    )
+    layout = document.get("Old")
+    assert layout is not None
+    assert layout.panes is None  # a v1 layout simply carries no pane state
+    assert document.problems == []
+
+
+def test_a_version_below_the_supported_floor_is_refused() -> None:
+    with pytest.raises(LayoutError) as excinfo:
+        parse_document({"format": LAYOUTS_FORMAT, "version": LAYOUTS_FIRST_VERSION - 1, "layouts": []})
+    assert "no longer reads" in str(excinfo.value)
+
+
+# ---------------------------------------------------------------------------
+# Pane state (the editor-grid arrangement)
+# ---------------------------------------------------------------------------
+
+
+def test_pane_state_round_trips() -> None:
+    layout = _layout("Split", panes=PaneState(orientation="vertical", sizes=[640, 480]))
+    restored = parse_document({"layouts": [layout.to_dict()]}).get("Split")
+    assert restored is not None
+    assert restored.panes is not None
+    assert restored.panes.orientation == "vertical"
+    assert restored.panes.sizes == [640, 480]
+
+
+def test_pane_state_repairs_usable_nonsense() -> None:
+    layout = NamedLayout.from_dict(
+        {"name": "Repaired", "panes": {"orientation": "DIAGONAL", "sizes": [300, -5, "x", 200, 0]}}
+    )
+    assert layout.panes is not None
+    assert layout.panes.orientation == "horizontal"  # unknown falls back, never invented
+    assert layout.panes.sizes == [300, 200]  # only positive integers survive
+
+
+def test_an_unusable_pane_entry_is_reported_not_silently_dropped() -> None:
+    problems: list[str] = []
+    layout = NamedLayout.from_dict({"name": "Broken", "panes": "not-an-object"}, problems)
+    assert layout.panes is None
+    assert any("pane arrangement" in problem for problem in problems)
+
+
+def test_a_layout_without_panes_saves_as_null_and_loads_as_none(tmp_path: Path) -> None:
+    target = tmp_path / "layouts.json"
+    save_document(LayoutDocument(layouts=[_layout("NoPanes")]), target)
+    data = json.loads(target.read_text(encoding="utf-8"))
+    assert data["layouts"][0]["panes"] is None
+    assert parse_document(data).get("NoPanes").panes is None
 
 
 def test_a_foreign_format_is_refused() -> None:

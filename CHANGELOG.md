@@ -109,3 +109,33 @@ the installed distribution metadata (`pyproject.toml` is the only place to bump 
   pruning, and the honesty contract: applying a layout or hiding a panel never
   touches a connected session). `layouts` joined the pure-module boundary list
   and the mypy gate.
+
+### Added — Phase 3, Increment 3 (editor grid)
+- `gui/editor_grid.py`: `EditorGroup` (a closable, movable tab bar over a stack
+  of session editors) and `EditorGridController` (a `QSplitter` of such panes).
+  The grid owns **arrangement only**: closing a tab emits a request and the
+  window routes it to `close_session`; moving an editor between panes reparents
+  the widget and never touches its service. Commands: **Split editor right**
+  (`Ctrl+\`, refused when the pane holds one editor), **Toggle split
+  orientation** (`Ctrl+|`), **Focus next pane** (`Ctrl+6`) and **Close editor**
+  (`Ctrl+W`). Clicking a tab or focusing a pane makes that editor the active
+  session, and the Inspector, status bar and page buttons follow.
+- The window's central area is now `QStackedWidget[editor grid | All monitors |
+  Compare | Logs & reports]`; the old session stack is gone. Sessions are tabs
+  of the active pane until split, so two sessions can sit side by side, each
+  with its own pages, subscription and Inspector target.
+- Named layouts now carry the pane arrangement: the layouts document is
+  **version 2** (`PaneState`: orientation + relative pane sizes). Version-1
+  files still load — a v1 layout simply has no pane state — and a layout saved
+  with a different pane count restores the orientation and says the sizes were
+  skipped (`operator_text.layout_panes_text`) instead of stretching them. Which
+  session sits in which pane is deliberately never persisted.
+- Tests: `tests/integration/test_gui_editor_grid.py` (one pane/one editor at
+  start, tabs, split/refusal, orientation toggle, pane focus and the Inspector
+  hand-off, tab-click activation, closing a tab closes only that session,
+  closing the last editor reopens one, layout pane round-trip and honest
+  mismatch reporting, and the acceptance test: two sessions side by side, each
+  monitoring its own demo server, merged in **All monitors** with per-session
+  labels — closing one drops only its rows). `tests/unit/test_layouts.py`
+  gained the version-2 pane round-trip, v1 migration, floor refusal and repair
+  cases.

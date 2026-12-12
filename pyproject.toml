@@ -1,0 +1,118 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "opcua-workbench"
+version = "0.1.0"
+description = "Desktop OPC UA workbench: dockable multi-session engineering client with browsing, monitoring, guarded operations and durable recordings"
+readme = "README.md"
+requires-python = ">=3.11,<3.14"
+license = { text = "MIT" }
+authors = [{ name = "OPC UA Workbench contributors" }]
+keywords = ["opcua", "industrial", "asyncua", "pyside6", "workbench", "recording"]
+classifiers = [
+    "Environment :: X11 Applications :: Qt",
+    "Intended Audience :: Manufacturing",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Scientific/Engineering",
+    "Topic :: System :: Networking",
+]
+
+# Runtime dependencies are pinned to the exact versions this project is verified
+# against; see docs/api-verification.md.
+dependencies = [
+    "asyncua==2.1.0",
+    # PySide6 6.12.0 aborts the process ("none_dealloc: deallocating None") after a few
+    # thousand QTreeWidgetItem rows (Shiboken refcount regression, reproduced in the
+    # sibling Explorer project). 6.11.3 is the verified pin; the model/view browser in
+    # this project still keeps tests/integration/test_pyside_stability.py green.
+    "PySide6==6.11.3",
+    # Client certificate / signing-request creation. A runtime dependency on purpose:
+    # without it a first-time user cannot connect securely.
+    "cryptography==50.0.2",
+]
+
+[project.optional-dependencies]
+# Optional XSD validation of exported NodeSet2 files (Phase 2). Without it the exporter
+# still parses its own output and reports that schema validation was skipped.
+validation = ["lxml>=5.0"]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.2",
+    "pytest-asyncio>=1.0",
+    # Optional parallel runs: `uv run pytest -n auto --dist loadscope`.
+    # Module-scoped `qapp` and free-port demo servers make loadscope safe.
+    "pytest-xdist>=3.6",
+    "lxml>=5.0",
+    # Typing gate over the Qt/asyncua-free modules (`uv run mypy`), see [tool.mypy].
+    "mypy==2.4.1",
+    # Lint gate (`uv run ruff check src tests scripts`), see [tool.ruff].
+    "ruff>=0.17",
+]
+
+[project.scripts]
+opcua-workbench = "opcua_workbench.app:main"
+opcua-wb-demo-server = "opcua_workbench.demo.demo_server:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/opcua_workbench"]
+
+# ---------------------------------------------------------------------------
+# Lint
+# ---------------------------------------------------------------------------
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+src = ["src", "tests", "scripts"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+ignore = ["E501"]
+
+[tool.ruff.lint.per-file-ignores]
+# Qt's model API requires a default-constructed QModelIndex in these signatures;
+# B008 would force a non-Qt signature just to satisfy the linter.
+"src/opcua_workbench/gui/browser_model.py" = ["B008"]
+"src/opcua_workbench/gui/log_dock.py" = ["B008"]
+
+# ---------------------------------------------------------------------------
+# Types: only modules that import neither asyncua nor Qt are checked.
+# Widening this list is a deliberate change, not a cleanup.
+# ---------------------------------------------------------------------------
+
+[tool.mypy]
+python_version = "3.11"
+files = [
+    "src/opcua_workbench/models",
+    "src/opcua_workbench/defaults.py",
+    "src/opcua_workbench/errors.py",
+    "src/opcua_workbench/config.py",
+    "src/opcua_workbench/project.py",
+    "src/opcua_workbench/layouts.py",
+    "src/opcua_workbench/logging_setup.py",
+    "src/opcua_workbench/operator_text.py",
+]
+check_untyped_defs = true
+ignore_missing_imports = true
+warn_unused_ignores = true
+
+# ---------------------------------------------------------------------------
+# Tests
+# ---------------------------------------------------------------------------
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+# Domain dataclasses are named Test* (TestConfig, TestRun, ...); without this pytest
+# would collect them as empty test classes.
+python_classes = ["*Suite"]
+markers = [
+    "integration: starts a demo server and/or a Qt application (slow, needs a display or offscreen)",
+]
+filterwarnings = ["error::DeprecationWarning:opcua_workbench.*"]

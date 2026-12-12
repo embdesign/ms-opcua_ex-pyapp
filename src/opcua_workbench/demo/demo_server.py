@@ -1,0 +1,219 @@
+"""Demo server used by the tests and by the operator's five-minute walkthrough.
+
+It is a normal ``asyncua`` server with a small deterministic model: a Line1 object
+with a few variables, a writable-looking configuration object and an optional
+value updater. It is not a product feature and is never bundled.
+"""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+import contextlib
+import logging
+import math
+from dataclasses import dataclass
+from typing import Any
+
+from asyncua import Server, ua
+from asyncua.server.user_managers import User, UserManager, UserRole
+
+_logger = logging.getLogger(__name__)
+
+DEMO_NAMESPACE = "urn:opcua-workbench:demo"
+DEMO_USERNAME = "demo"
+DEMO_PASSWORD = "demo-pass"
+
+DEMO_FILE_CONTENT = b"device=demo\nline=Line1\nspeed=1500\n"
+
+
+class DemoUserManager(UserManager):
+    """Anonymous plus one username; no write role beyond what the server grants."""
+
+    def __init__(self, allow_username: bool = True) -> None:
+        super().__init__()
+        self.allow_username = allow_username
+
+    def get_user(self, iserver, username=None, password=None, certificate=None):  # noqa: ANN001, ARG002
+        if username == DEMO_USERNAME and self.allow_username:
+            if password == DEMO_PASSWORD:
+                return User(role=UserRole.User)
+            return None
+        if not username:
+            return User(role=UserRole.User)
+        return None
+
+
+@dataclass(slots=True)
+class DemoModel:
+    """The objects a test needs to address the demo server."""
+
+    server: Server
+    endpoint: str
+    objects: Any
+    line1: Any
+    temperature: Any
+    speed: Any
+    pressure: Any
+    samples: Any
+    device_config: Any
+    update_task: asyncio.Task[Any] | None = None
+
+
+def find_free_port(host: str = "127.0.0.1") -> int:
+    import socket
+
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+        sock.bind((host, 0))
+        return int(sock.getsockname()[1])
+
+
+async def build_demo_server(
+    endpoint: str,
+    *,
+    allow_username: bool = True,
+    certificate: str | None = None,
+    private_key: str | None = None,
+) -> DemoModel:
+    server = Server(user_manager=DemoUserManager(allow_username))
+    await server.init()
+    server.set_endpoint(endpoint)
+    server.set_server_name("OPC UA Workbench demo server")
+    if certificate and private_key:
+        await server.load_certificate(certificate)
+        await server.load_private_key(private_key)
+    index = await server.register_namespace(DEMO_NAMESPACE)
+
+    objects = server.nodes.objects
+    line1 = await objects.add_object(ua.NodeId("Line1", index), "Line1")
+    temperature = await line1.add_variable(ua.NodeId("Temperature", index), "Temperature", 21.5)
+    speed = await line1.add_variable(ua.NodeId("Speed", index), "Speed", 1500.0)
+    pressure = await line1.add_variable(ua.NodeId("Pressure", index), "Pressure", 1.2)
+    samples = await line1.add_variable(
+        ua.NodeId("Samples", index), "Samples", [1.0, 2.0, 3.0], varianttype=ua.VariantType.Double
+    )
+    # ValueRank 0 is what asyncua's add_variable leaves on an array; it means
+    # "one or more dimensions", NOT scalar. Recorded in docs/api-verification.md.
+    device_config = await objects.add_object(ua.NodeId("DeviceConfig", index), "DeviceConfig")
+    await device_config.add_property(
+        ua.NodeId("Size", index), "Size", 21, varianttype=ua.VariantType.UInt64
+    )
+    await device_config.add_property(
+        ua.NodeId("OpenCount", index), "OpenCount", 0, varianttype=ua.VariantType.UInt16
+    )
+    await device_config.add_property(ua.NodeId("Name", index), "Name", "demo-device")
+
+    return DemoModel(
+        server=server,
+        endpoint=endpoint,
+        objects=objects,
+        line1=line1,
+        temperature=temperature,
+        speed=speed,
+        pressure=pressure,
+        samples=samples,
+        device_config=device_config,
+    )
+
+
+async def _update_values(model: DemoModel, interval: float = 1.0) -> None:
+    """A slow, deterministic ramp so a monitor test sees changes without noise."""
+    step = 0
+    while True:
+        await asyncio.sleep(interval)
+        step += 1
+        try:
+            await model.temperature.write_value(21.5 + 0.5 * math.sin(step / 4))
+            await model.speed.write_value(1500.0 + 10.0 * (step % 10))
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:  # pragma: no cover - a deleted node must not kill the task
+            _logger.debug("Demo value update failed: %s", exc)
+
+
+async def start_demo_server(
+    *,
+    host: str = "127.0.0.1",
+    port: int | None = None,
+    allow_username: bool = True,
+    certificate: str | None = None,
+    private_key: str | None = None,
+    update_values: bool = True,
+) -> DemoModel:
+    chosen = find_free_port(host) if port in (None, 0) else int(port)
+    endpoint = f"opc.tcp://{host}:{chosen}"
+    model = await build_demo_server(
+        endpoint,
+        allow_username=allow_username,
+        certificate=certificate,
+        private_key=private_key,
+    )
+    await model.server.start()
+    if update_values:
+        model.update_task = asyncio.create_task(_update_values(model))
+    _logger.info("Demo server listening on %s", endpoint)
+    return model
+
+
+async def stop_demo_server(model: DemoModel) -> None:
+    task = model.update_task
+    if task is not None:
+        task.cancel()
+        with contextlib.suppress(asyncio.CancelledError, Exception):
+            await task
+    await model.server.stop()
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(description="OPC UA Workbench demo server")
+    parser.add_argument("--host", default="127.0.0.1", help="bind address (default: 127.0.0.1)")
+    parser.add_argument("--port", type=int, default=4840, help="TCP port (0 = pick a free port)")
+    parser.add_argument(
+        "--no-username",
+        action="store_true",
+        help="disable the demo username/password identity (anonymous only)",
+    )
+    parser.add_argument(
+        "--no-updates",
+        action="store_true",
+        help="do not change the demo values over time (deterministic runs)",
+    )
+    parser.add_argument(
+        "--verbose",
+        action="store_true",
+        help="log at INFO (very noisy: asyncua logs every standard node it loads)",
+    )
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    # WARNING by default: asyncua's standard address-space load logs thousands of
+    # INFO lines, which is noise here and fills a caller's pipe.
+    logging.basicConfig(
+        level=logging.INFO if args.verbose else logging.WARNING,
+        format="%(asctime)s %(levelname)-8s %(name)s: %(message)s",
+    )
+
+    async def run() -> None:
+        model = await start_demo_server(
+            host=args.host,
+            port=args.port,
+            allow_username=not args.no_username,
+            update_values=not args.no_updates,
+        )
+        print(f"Demo server listening on {model.endpoint}", flush=True)
+        try:
+            await asyncio.Event().wait()
+        finally:
+            await stop_demo_server(model)
+
+    try:
+        asyncio.run(run())
+    except KeyboardInterrupt:
+        print("Demo server stopped.")
+    return 0
+
+
+if __name__ == "__main__":  # pragma: no cover
+    raise SystemExit(main())

@@ -1,0 +1,50 @@
+"""Operator-facing safety and honesty text.
+
+This text is safety-relevant. It is written once here so a dialog, a status line
+and a CLI cannot state different consequences for the same action, and so review
+can find every claim in one file.
+"""
+
+from __future__ import annotations
+
+EQUIPMENT_WARNING = (
+    "This client can change a running device. A write or method call takes effect immediately on "
+    "the equipment it addresses and cannot be undone by this tool. Confirm the node, the value and "
+    "the target device before you authorise an operation."
+)
+
+NO_WRITE_PATHS_YET = (
+    "This build exposes no write, method-call, node-management or file-transfer path. Every page "
+    "that acts on a device is read-only."
+)
+
+NOT_BUILT_PREFIX = "Not built in this version"
+
+
+def not_built_notice(activity_title: str, phase: str) -> str:
+    """Honest placeholder text for an activity whose phase has not landed."""
+    return (
+        f"{NOT_BUILT_PREFIX}: {activity_title} arrives with {phase}. "
+        "The activity is shown so the navigation is complete, but it has no working controls yet."
+    )
+
+
+def connection_failure_text(endpoint_url: str, detail: str) -> str:
+    return (
+        f"Could not connect to {endpoint_url}: {detail}. "
+        "Check the URL and port (usually 4840), that the server is running, and that no firewall blocks it."
+    )
+
+
+def discovery_empty_text(endpoint_url: str) -> str:
+    return (
+        f"{endpoint_url} returned an empty endpoint list. "
+        "The server is reachable but advertises no endpoint this client can select."
+    )
+
+
+def outcome_unknown_text(action: str) -> str:
+    return (
+        f"The outcome of {action} is unknown: the request was sent but no answer arrived. "
+        "Do not repeat it blindly; read the node again to establish the current state."
+    )

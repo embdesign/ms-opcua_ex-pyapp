@@ -1,0 +1,31 @@
+# Changelog
+
+All notable changes to this project are documented here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses semantic versioning.
+
+## [Unreleased]
+
+### Added
+
+- Phase 0: `AGENTS.md`, four scoped instruction files, seven role agents, four skills, the agent
+  workflow document and a stdlib-only customization validator with a negative self-test.
+- Phase 1: uv project with pinned `asyncua==2.1.0`, `PySide6==6.11.3` and `cryptography==50.0.2`.
+- Pure domain: models, defaults, errors, settings, trust store, project documents, machine-local
+  named layouts, secret-redacting logging bus and operator safety text.
+- Protocol layer: single client factory, channel-level discovery with approved-certificate
+  enforcement, bounded browse with continuation-point release, per-attribute inspector reads and a
+  per-session composition root.
+- GUI: activity bar, split editor grid, Inspector and Log docks with stable ids, layout
+  save/restore/reset, light/dark themes, lazy model/view address-space browser and honest
+  placeholders for later activities.
+- Demo server with `opcua-wb-demo-server`, plus `--version` and `--self-check` flags on the GUI.
+- CI workflow (ruff, mypy, validator, unit matrix 3.11–3.13, offscreen Linux suite, Windows unit)
+  and the Qt runtime composite action.
+- 68 unit and 11 integration tests, including the end-to-end GUI slice and the Qt stability guard.
+
+### Security
+
+- Passwords and private-key passwords are memory-only, redacted in logs, and refused by every
+  persisted document.
+- A secure endpoint is never connected without explicitly approved certificate bytes, and never
+  silently downgraded.

@@ -1,0 +1,81 @@
+"""Architecture boundaries, proven in subprocesses and by source scanning."""
+
+from __future__ import annotations
+
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+SRC = REPO_ROOT / "src" / "opcua_workbench"
+
+PURE_MODULES = (
+    "opcua_workbench.models",
+    "opcua_workbench.config",
+    "opcua_workbench.defaults",
+    "opcua_workbench.project",
+    "opcua_workbench.layouts",
+    "opcua_workbench.errors",
+    "opcua_workbench.logging_setup",
+    "opcua_workbench.operator_text",
+)
+
+
+def _run(code: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        [sys.executable, "-c", code],
+        cwd=REPO_ROOT,
+        capture_output=True,
+        text=True,
+        timeout=120,
+        check=False,
+    )
+
+
+def test_pure_modules_import_neither_asyncua_nor_qt() -> None:
+    for module in PURE_MODULES:
+        code = (
+            "import sys\n"
+            f"import {module}\n"
+            "bad = [name for name in ('asyncua', 'PySide6') if name in sys.modules]\n"
+            "assert not bad, bad\n"
+        )
+        result = _run(code)
+        assert result.returncode == 0, f"{module} pulled in {result.stderr or result.stdout}"
+
+
+def test_only_the_client_factory_constructs_a_client() -> None:
+    pattern = re.compile(r"\bClient\(")
+    offenders = []
+    for path in sorted((SRC / "opcua").glob("*.py")):
+        if path.name == "client_factory.py":
+            continue
+        if pattern.search(path.read_text(encoding="utf-8")):
+            offenders.append(path.name)
+    assert offenders == []
+
+
+def test_the_gui_does_not_import_asyncua() -> None:
+    offenders = []
+    for path in sorted((SRC / "gui").rglob("*.py")):
+        text = path.read_text(encoding="utf-8")
+        if re.search(r"^\s*(from|import)\s+asyncua", text, re.MULTILINE):
+            offenders.append(str(path.relative_to(SRC)))
+    assert offenders == []
+
+
+def test_only_the_async_runner_imports_asyncio_in_the_gui() -> None:
+    offenders = []
+    for path in sorted((SRC / "gui").rglob("*.py")):
+        if path.name == "async_runner.py":
+            continue
+        text = path.read_text(encoding="utf-8")
+        if re.search(r"^\s*(from|import)\s+asyncio", text, re.MULTILINE):
+            offenders.append(str(path.relative_to(SRC)))
+    assert offenders == []
+
+
+def test_the_write_path_does_not_exist_before_phase_five() -> None:
+    """Phase 1 must not quietly grow a write path."""
+    assert not (SRC / "writes").exists()

@@ -1,0 +1,119 @@
+# AGENTS.md — working rules for this repository
+
+Scope: `/home/user/wdr/py/ms-opcua_exds-pyapp` (distribution `opcua-workbench`, package
+`opcua_workbench`). Read this before changing code. Record only facts verified in this tree.
+
+The product contract and delivery phases live in `PROMPT.md`. The agent workflow (roles, skills,
+validation) lives in `docs/agent-workflow.md`. The reference project
+`/home/user/wdr/py/ms-opcua-pyapp` (OPC UA Explorer) is **read-only**: copy proven patterns from
+it, never import it, never edit it. The DCP project is likewise untouched. The sibling clone
+`ms-opcua_exqn-pyapp` is a separate, independent run and is **not read at all**.
+
+## Project facts
+
+- Python `>=3.11,<3.14`; managed with **uv** + `pyproject.toml` (hatchling, `src/` layout).
+- Runtime pins: `asyncua==2.1.0`, `PySide6==6.11.3` (6.12.0 aborts the process after a few
+  thousand `QTreeWidgetItem` rows — do not upgrade without the stability test), and
+  `cryptography==50.0.2`. Recording uses the stdlib `sqlite3` module (WAL mode, Phase 4).
+- Platforms: Windows 10/11 x64 and mainstream Linux x64. No macOS support promised.
+- Entry points: GUI `opcua-workbench` (`app.py:main` → `gui/app.py:main`), demo server
+  `opcua-wb-demo-server` (`demo/demo_server.py:main`). The Qt-free `opcua-wb-*` CLIs arrive with
+  their phases; `tests/unit/test_cli_registration.py` keeps modules, entry points and docs in step.
+  The version is read from installed distribution metadata, so `pyproject.toml` + `uv sync` is the
+  only place to bump it.
+- Status: **Phase 1 complete (verified 2026-12-11)** — the vertical slice connect → browse →
+  inspect → disconnect works against the demo server; 68 unit and 11 integration tests pass, ruff and
+  mypy are clean and the customization validator exits 0. Phase 2 (read-only engineering workflows)
+  is next. Do not advertise a later phase as done before its gates are green.
+
+## Commands (verified)
+
+```bash
+python3 scripts/validate_customizations.py    # customization validation (stdlib only)
+uv sync                                       # create .venv + dev group
+uv lock                                       # refresh uv.lock
+uv run pytest                                 # full suite (offscreen Qt, demo servers)
+uv run pytest tests/unit -q                   # fast network-free/Qt-free subset
+uv run ruff check src tests scripts           # lint gate
+uv run mypy                                   # typing gate for the pure modules
+uv run opcua-workbench                        # launch the GUI
+uv run opcua-workbench --version              # print the version without opening a window
+QT_QPA_PLATFORM=offscreen uv run opcua-workbench --self-check   # start and exit through shutdown
+uv run opcua-wb-demo-server                   # local demo server on a free port
+```
+
+- `tests/conftest.py` redirects `XDG_CONFIG_HOME`/`APPDATA` to a temp directory and
+  `tests/integration/conftest.py` sets `QT_QPA_PLATFORM=offscreen` before PySide6 is imported.
+  Never write to the real user profile from a test.
+- GUI integration tests start the demo server as a **subprocess** (`tests/integration/gui_support.py`)
+  because the async runner owns its own event loop; the in-process `demo_model` fixture belongs to
+  service-level tests.
+- CI mirrors the Explorer: ruff + mypy + customization validation in one job, the unit suite on a
+  Python 3.11–3.13 matrix, the full Linux suite with the Qt runtime libraries installed, and the
+  unit suite on Windows.
+
+## Architecture constraints — do not break
+
+- **Layering.** `models/`, `config.py`, `defaults.py`, `project.py`, `layouts.py`, `errors.py`,
+  `logging_setup.py`, `operator_text.py` import neither `asyncua` nor Qt.
+  `tests/unit/test_layer_boundaries.py` enforces this in subprocesses; extend its module list when
+  adding a pure module.
+- **One client factory.** Only `opcua/client_factory.py` constructs an `asyncua.Client`; one
+  instance per session. Session-less lookups use a short-lived client inside that module and close
+  it again.
+- **One composition root.** `opcua/service.py` (`WorkbenchService`) is the only place that wires a
+  session's client, readers and caches together. GUI pages and, later, the CLIs must not rebuild
+  that wiring.
+- **One async bridge.** Only `gui/async_runner.py` bridges asyncio and Qt. Widgets never `await`;
+  all OPC UA work runs on the single worker loop and results arrive as plain dataclasses through
+  queued signals. Blocking file work goes through `submit_call()`.
+- **Geometry: layout is machine-local, projects are portable.** Dock/editor layout state and
+  settings persist per machine (`layouts.py`, `AppSettings`) and are never written into a project
+  file. Loading a project or a recording causes **no device activity** — no connect, no subscribe,
+  no send. Hiding a panel never connects, disconnects, subscribes or stops recording.
+- **One write path** (Phase 5). Only `writes/` parses and sends values, method calls and metadata
+  writes; every sender requires a keyword-only authority object (no default). No alternate path.
+- **One recording writer** (Phase 4). `recording/` owns the SQLite WAL database: one writer thread,
+  transactional batches, bounded drop-newest backpressure with persisted gap evidence. Replay and
+  offline analysis never construct a client and never contact a server.
+- **Honesty rules.** A timeout is `outcome_unknown`, never "failed" or "absent". An
+  acknowledgement is never proof of persistence. Partial, inaccessible or differently scoped data
+  is warned about explicitly. Safety-relevant operator text lives in `operator_text.py`, not in
+  widgets. A page that acts on a selection shows the selection drift explicitly, and any hidden
+  non-default option names itself (`gui/tab_notice.py::OptionsRow`).
+- **Credentials are memory-only.** Passwords and private-key passwords are never persisted, never
+  logged (the redaction filter is eager), and refused by `config.assert_no_secrets`.
+- Verified protocol facts live only in `docs/api-verification.md` and the constants/defaults
+  modules. Never invent an asyncua API or wire value — verify it against the installed package and
+  record it there first.
+
+## Conventions
+
+- Tests are plain functions. `python_classes = ["*Suite"]` exists so domain dataclasses named
+  `Test*` are not collected. `tests/unit` stays network-free and fast; anything starting a demo
+  server or a Qt application belongs in `tests/integration`.
+- Test IDs, when a namespace is introduced, are functional (`env.*`, `parser.*`, `protocol.*`,
+  `write.*`); never delivery-phase numbering.
+- Operator-visible text (window title, badges, report headers) carries the version and capability,
+  not a phase number.
+- Public behaviour changes update, in the same change: `README.md`, `PLAN.md`, `CHANGELOG.md`, the
+  relevant `docs/`, and the tests.
+- New versioned documents carry `format` + `version`; unknown newer versions are refused with a
+  "written by a newer build" error; loaders filter unknown keys.
+- After touching any customization file, run `python3 scripts/validate_customizations.py` and keep
+  it at exit 0. Never loosen the validator to silence a finding; fix the file or add a deliberate
+  allowlist entry with a reason.
+
+## Pitfalls
+
+- Do not commit, tag, push or release without explicit operator authorization; check `git status`
+  first and make backups before bulk edits.
+- `uv run <script>` can fail with "Failed to spawn … No such file or directory" when `.venv/bin/`
+  scripts keep a foreign shebang after the folder was moved; fix with `uv sync --reinstall`.
+- Windows-only paths (certificate stores, Qt platform integration) cannot be executed on this
+  Linux host; only monkeypatched unit tests cover them.
+- PySide6 is pinned: an upgrade must keep `tests/integration/test_pyside_stability.py` green and
+  must not reintroduce `QTreeWidgetItem` churn (the browser uses a `QAbstractItemModel` on purpose).
+- Qt compresses some layouts below their minimum when a page does not fit; put a page in a
+  `QScrollArea` rather than shrinking rows, and remember that `QScrollArea.sizeHint()` is tiny.
+- Do not log passwords, private-key passwords, certificate bytes or trust decisions.

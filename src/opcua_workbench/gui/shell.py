@@ -1,0 +1,335 @@
+"""The workbench window shell.
+
+It owns navigation, the editor grid, the docks, the status bar and shutdown.
+Session state lives in ``SessionManager``; page behaviour lives in ``pages/``.
+"""
+
+from __future__ import annotations
+
+import functools
+import logging
+
+from PySide6.QtCore import QByteArray, Qt
+from PySide6.QtGui import QAction, QActionGroup, QKeySequence
+from PySide6.QtWidgets import (
+    QDockWidget,
+    QLabel,
+    QMainWindow,
+    QMessageBox,
+    QToolBar,
+)
+
+from .. import __version__
+from ..config import AppSettings
+from ..defaults import DEFAULT_LAYOUT_NAME
+from ..layouts import LayoutStore
+from ..logging_setup import LogBus
+from ..models import ConnectionInfo, LayoutDocument, NodeDetails
+from ..opcua import WorkbenchService
+from ..operator_text import NO_WRITE_PATHS_YET
+from .activity import ACTIVITIES, DEFAULT_ACTIVITY, ActivitySpec, activity_spec
+from .async_runner import AsyncRunner
+from .dock_registry import DOCK_IDS, INSPECTOR_DOCK_ID, LOG_DOCK_ID
+from .editor_grid import EditorGrid
+from .inspector import InspectorPanel
+from .log_dock import LogDock
+from .pages.address_space_page import AddressSpacePage
+from .pages.not_built_page import NotBuiltPage
+from .pages.sessions_page import SessionsPage
+from .pages.settings_page import SettingsPage
+from .session_context import SessionContext
+from .session_manager import SessionManager
+
+_logger = logging.getLogger(__name__)
+
+EDITOR_KEY_PREFIX = "activity:"
+
+
+class WorkbenchWindow(QMainWindow):
+    """Activity bar, editor grid, Inspector and Log docks."""
+
+    def __init__(
+        self,
+        *,
+        runner: AsyncRunner,
+        manager: SessionManager,
+        settings: AppSettings,
+        layouts: LayoutStore,
+        log_bus: LogBus,
+        parent=None,
+    ) -> None:
+        super().__init__(parent)
+        self._runner = runner
+        self._manager = manager
+        self._settings = settings
+        self._layouts = layouts
+        self._log_bus = log_bus
+        self._pages: dict[str, object] = {}
+        self._activity_actions: dict[str, QAction] = {}
+        self._shut_down = False
+
+        self.setWindowTitle(f"OPC UA Workbench {__version__}")
+        self.setMinimumSize(900, 600)
+        self.resize(1280, 820)
+
+        self.editor_grid = EditorGrid(self)
+        self.setCentralWidget(self.editor_grid)
+
+        self.status_label = QLabel("Ready.", self)
+        self.statusBar().addWidget(self.status_label, 1)
+        self.session_label = QLabel("No session", self)
+        self.statusBar().addPermanentWidget(self.session_label)
+
+        self._build_activity_bar()
+        self._build_docks()
+        self._build_menus()
+
+        self.inspector.show_placeholder("Connect a session and select a node in the address space.")
+        self._manager.active_changed.connect(self._on_active_session)
+        self._on_active_session(self._manager.active)
+        self._apply_default_layout()
+        fallback = self._settings.active_activity or DEFAULT_ACTIVITY
+        self._open_activity(fallback, persist=False)
+
+    # -- construction -----------------------------------------------------
+    def _build_activity_bar(self) -> None:
+        bar = QToolBar("Activities", self)
+        bar.setObjectName("activityBar")
+        bar.setOrientation(Qt.Orientation.Vertical)
+        bar.setMovable(False)
+        bar.setFloatable(False)
+        bar.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextOnly)
+        self.addToolBar(Qt.ToolBarArea.LeftToolBarArea, bar)
+        self.activity_bar = bar
+
+        group = QActionGroup(self)
+        group.setExclusive(True)
+        for spec in ACTIVITIES:
+            action = QAction(spec.short, self)
+            action.setObjectName(f"activity_{spec.id}")
+            action.setToolTip(f"{spec.title} ({spec.phase})")
+            action.setData(spec.id)
+            action.setCheckable(True)
+            action.triggered.connect(functools.partial(self._on_activity_action, spec.id))
+            group.addAction(action)
+            bar.addAction(action)
+            self._activity_actions[spec.id] = action
+
+    def _build_docks(self) -> None:
+        self.inspector = InspectorPanel(self)
+        inspector_dock = QDockWidget("Inspector", self)
+        inspector_dock.setObjectName("inspectorDock")
+        inspector_dock.setWidget(self.inspector)
+        inspector_dock.setAllowedAreas(
+            Qt.DockWidgetArea.LeftDockWidgetArea | Qt.DockWidgetArea.RightDockWidgetArea
+        )
+        self.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, inspector_dock)
+
+        self.log_panel = LogDock(self._log_bus, self._runner, self)
+        log_dock = QDockWidget("Log", self)
+        log_dock.setObjectName("logDock")
+        log_dock.setWidget(self.log_panel)
+        log_dock.setAllowedAreas(
+            Qt.DockWidgetArea.BottomDockWidgetArea | Qt.DockWidgetArea.TopDockWidgetArea
+        )
+        self.addDockWidget(Qt.DockWidgetArea.BottomDockWidgetArea, log_dock)
+
+        self._docks: dict[str, QDockWidget] = {
+            INSPECTOR_DOCK_ID: inspector_dock,
+            LOG_DOCK_ID: log_dock,
+        }
+
+    def _build_menus(self) -> None:
+        file_menu = self.menuBar().addMenu("&File")
+        quit_action = QAction("Quit", self)
+        quit_action.setShortcut(QKeySequence.StandardKey.Quit)
+        quit_action.triggered.connect(self.close)
+        file_menu.addAction(quit_action)
+
+        view_menu = self.menuBar().addMenu("&View")
+        save_layout = QAction("Save layout", self)
+        save_layout.triggered.connect(self.save_layout)
+        view_menu.addAction(save_layout)
+        reset_layout = QAction("Reset layout", self)
+        reset_layout.triggered.connect(self.reset_layout)
+        view_menu.addAction(reset_layout)
+        view_menu.addSeparator()
+        view_menu.addAction(self._docks[INSPECTOR_DOCK_ID].toggleViewAction())
+        view_menu.addAction(self._docks[LOG_DOCK_ID].toggleViewAction())
+
+        help_menu = self.menuBar().addMenu("&Help")
+        about = QAction("About", self)
+        about.triggered.connect(self._on_about)
+        help_menu.addAction(about)
+
+    # -- navigation -------------------------------------------------------
+    def activity_action(self, activity_id: str) -> QAction | None:
+        return self._activity_actions.get(activity_id)
+
+    def _on_activity_action(self, activity_id: str, _checked: bool = False) -> None:
+        self._open_activity(activity_id)
+
+    def _open_activity(self, activity_id: str, *, persist: bool = True) -> object:
+        spec = activity_spec(activity_id)
+        page = self._page_for(spec)
+        key = f"{EDITOR_KEY_PREFIX}{spec.id}"
+        self.editor_grid.open_editor(key, spec.title, page)
+        action = self._activity_actions.get(spec.id)
+        if action is not None:
+            action.setChecked(True)
+        if persist:
+            self._settings.active_activity = spec.id
+        return page
+
+    def _page_for(self, spec: ActivitySpec):
+        existing = self._pages.get(spec.id)
+        if existing is not None:
+            return existing
+
+        page: object
+        if spec.id == "sessions":
+            sessions = SessionsPage(self._runner, self._manager, self._settings, self)
+            sessions.status_changed.connect(self._set_status)
+            sessions.session_ready.connect(self._on_session_ready)
+            page = sessions
+        elif spec.id == "address_space":
+            address_space = AddressSpacePage(self._runner, self._manager, self)
+            address_space.status_changed.connect(self._set_status)
+            address_space.details_requested.connect(self._on_details_requested)
+            page = address_space
+        elif spec.id == "settings":
+            page = SettingsPage(self._settings, self._manager, self._layouts, self)
+        else:
+            page = NotBuiltPage(spec, self)
+        self._pages[spec.id] = page
+        return page
+
+    def page(self, activity_id: str):
+        return self._pages.get(activity_id)
+
+    # -- session ----------------------------------------------------------
+    def _on_session_ready(self, context: SessionContext) -> None:
+        self._on_active_session(context)
+        self._open_activity("address_space")
+
+    def _on_active_session(self, context: SessionContext | None) -> None:
+        if context is not None:
+            context.connection_changed.connect(self._on_connection_changed)
+        self._refresh_session_label()
+        settings_page = self._pages.get("settings")
+        if isinstance(settings_page, SettingsPage):
+            settings_page.refresh()
+
+    def _on_connection_changed(self, connection: ConnectionInfo | None) -> None:
+        self._refresh_session_label()
+        if connection is None:
+            self.inspector.show_placeholder("Select a node in the address space.")
+
+    def _refresh_session_label(self) -> None:
+        context = self._manager.active
+        self.session_label.setText(context.label() if context is not None else "No session")
+
+    # -- inspector --------------------------------------------------------
+    def _on_details_requested(self, node_id: str) -> None:
+        context = self._manager.active
+        if context is None or not context.is_connected:
+            self.inspector.show_error(node_id, "Connect a session before inspecting a node.")
+            return
+        service: WorkbenchService = context.service
+        self.inspector.show_loading(node_id)
+        self._runner.submit(
+            lambda: service.read_node_details(node_id),
+            key=f"details:{node_id}",
+            on_done=functools.partial(self._on_details, node_id),
+            on_error=functools.partial(self._on_details_error, node_id),
+        )
+
+    def _on_details(self, node_id: str, details: NodeDetails) -> None:
+        if details.node_id != node_id:
+            self._set_status(f"A stale detail result for {node_id} was dropped.")
+            return
+        self.inspector.show_details(details)
+        self._set_status(f"{details.node_id} inspected: {len(details.attribute_rows())} attribute row(s).")
+
+    def _on_details_error(self, node_id: str, message: str) -> None:
+        self.inspector.show_error(node_id, message)
+        self._set_status(f"Reading {node_id} failed: {message}")
+
+    # -- layout -----------------------------------------------------------
+    def capture_layout(self, name: str = DEFAULT_LAYOUT_NAME) -> LayoutDocument:
+        state = bytes(self.saveState().toBase64()).decode("ascii")
+        return LayoutDocument(
+            name=name,
+            dock_state={"window_state": state},
+            editor_state={"active_activity": self._settings.active_activity},
+            active_activity=self._settings.active_activity,
+        )
+
+    def apply_layout(self, document: LayoutDocument) -> list[str]:
+        state = document.dock_state.get("window_state")
+        ignored = [key for key in document.dock_state if key != "window_state"]
+        if isinstance(state, str) and state:
+            restored = self.restoreState(QByteArray.fromBase64(state.encode("ascii")))
+            if not restored:
+                self._set_status("The saved dock layout could not be restored; the default layout is used.")
+        activity = str(
+            document.editor_state.get("active_activity") or document.active_activity or DEFAULT_ACTIVITY
+        )
+        if activity in {spec.id for spec in ACTIVITIES}:
+            self._open_activity(activity, persist=False)
+        return sorted(ignored)
+
+    def save_layout(self) -> None:
+        dropped = self._layouts.save(self.capture_layout(), valid_dock_ids=DOCK_IDS)
+        if dropped:
+            self._set_status(f"Layout saved. Unknown dock id(s) were dropped: {', '.join(dropped)}.")
+        else:
+            self._set_status("Layout saved (machine-local; never written into a project).")
+
+    def reset_layout(self) -> None:
+        self._layouts.reset()
+        self.editor_grid.close_all()
+        self.inspector.show_placeholder("Connect a session and select a node in the address space.")
+        self._open_activity(DEFAULT_ACTIVITY, persist=False)
+        self.save_layout()
+        self._set_status("Layout reset to the default.")
+
+    def _apply_default_layout(self) -> None:
+        name = self._settings.last_layout or DEFAULT_LAYOUT_NAME
+        document = self._layouts.get(name) or self._layouts.get(DEFAULT_LAYOUT_NAME)
+        if document is not None:
+            self.apply_layout(document)
+
+    # -- misc -------------------------------------------------------------
+    def dock_for(self, dock_id: str) -> QDockWidget | None:
+        return self._docks.get(dock_id)
+
+    def _set_status(self, text: str) -> None:
+        self.status_label.setText(text)
+
+    def _on_about(self) -> None:
+        QMessageBox.information(
+            self,
+            "About OPC UA Workbench",
+            f"OPC UA Workbench {__version__}\n\n"
+            "Browse and inspect an OPC UA address space with an honest, read-only client.\n\n"
+            f"{NO_WRITE_PATHS_YET}",
+        )
+
+    def shutdown(self) -> None:
+        if self._shut_down:
+            return
+        self._shut_down = True
+        for page in self._pages.values():
+            close = getattr(page, "shutdown", None)
+            if callable(close):
+                close()
+        self.log_panel.shutdown()
+        document = self.capture_layout()
+        try:
+            # Exit path: one small atomic write after the window is closing. A
+            # failure here must never prevent the application from exiting.
+            self._layouts.save(document, valid_dock_ids=DOCK_IDS)
+            self._settings.save()
+        except Exception as exc:  # pragma: no cover - exit path
+            _logger.warning("Saving the window state on exit failed: %s", exc)

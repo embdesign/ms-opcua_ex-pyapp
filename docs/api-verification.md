@@ -1,0 +1,89 @@
+# Verified library facts
+
+Everything below was read from the installed packages (`asyncua 2.1.0`,
+`PySide6 6.11.3`, `cryptography 50.0.2`, Python 3.11) and is exercised by the test
+suite. A fact that is not here is not a fact this project may rely on.
+
+Environment: `Python 3.11.2 · asyncua 2.1.0 · PySide6 6.11.3 · uv`.
+
+## Client construction and lifecycle (Phase 1)
+
+| API | Verified behaviour |
+|---|---|
+| `Client(url, timeout=…, auto_reconnect=…, reconnect_max_delay=…, reconnect_request_timeout=…)` | Constructs without connecting; `auto_reconnect` needs the other two to bound retries. |
+| `client.session` | **Does not exist.** The session is `client.uaclient.session`. |
+| `client.set_user(name)` / `client.set_password(value)` | Username identity; the password is sent as configured. |
+| `client.load_client_certificate(path)` / `client.load_private_key(path, password)` | Coroutines; used only for certificate identity. |
+| `await client.set_security(policy, cert, key, key_password, server_certificate, mode)` | Coroutine. Passing `server_certificate=None` silently fetches the server certificate, so the approved DER bytes are always passed explicitly. |
+| `await client.connect()` / `await client.disconnect()` | Connect is bounded by the caller with `asyncio.wait_for`; disconnect is called from `safe_disconnect()`. |
+| `client.get_namespace_array()` | Returns the namespace array; a failure is reported as an empty table, never a crash. |
+
+## Discovery without a session (Phase 1)
+
+| API | Verified behaviour |
+|---|---|
+| `client.connect_socket()` → `send_hello()` → `open_secure_channel()` → `get_endpoints()` | Channel-level GetEndpoints; no identity and no session. |
+| `close_secure_channel()` / `disconnect_socket()` | Must be called in `finally`; `_fetch_endpoints` does. |
+| `ua.EndpointDescription.ServerCertificate` | Bytes of the certificate that endpoint presented; SHA-256 of them is the fingerprint shown for approval. |
+| `ua.EndpointDescription.SecurityMode` | `ua.MessageSecurityMode` enum; `None_` renders as `None`. |
+
+## Security policies
+
+| API | Verified behaviour |
+|---|---|
+| `asyncua.crypto.security_policies` classes | The real names are `SecurityPolicyNone`, `SecurityPolicyBasic128Rsa15`, `SecurityPolicyBasic256`, `SecurityPolicyBasic256Sha256`, `SecurityPolicyAes128Sha256RsaOaep`, `SecurityPolicyAes256Sha256RsaPss`. The `SecurityPolicy` prefix is part of the name. |
+| `.URI` | Class attribute; each class has a stable URI. |
+| ECC | No `SecurityPolicyEcc*` class exists; `PART6_ECC_POLICIES` is reporting only and every ECC request is refused with a reason. |
+
+## Browse (Phase 1)
+
+| API | Verified behaviour |
+|---|---|
+| `session.browse(ua.BrowseParameters)` | Returns one `ua.BrowseResult` per `BrowseDescription`. |
+| `BrowseParameters.View.Timestamp` | Must be set (the epoch value is used) or the server may refuse the view. |
+| `BrowseParameters.RequestedMaxReferencesPerNode` | Bounds one response; the remainder comes back as `ContinuationPoint`. |
+| `session.browse_next(ua.BrowseNextParameters)` | `ReleaseContinuationPoints=True` releases; it is called in `finally`, including after cancellation. |
+| `ua.ReferenceDescription` | `NodeId`, `BrowseName` (`QualifiedName`), `DisplayName` (`LocalizedText`), `NodeClass`, `ReferenceTypeId`. |
+| Duplicate children | A server may return the same NodeId through two reference types; the model keeps one row and merges the reference type names. |
+
+## Attribute reads (Phase 1)
+
+| API | Verified behaviour |
+|---|---|
+| `session.read(ua.ReadParameters)` | Returns `ua.DataValue` per `ReadValueId`; it does **not** raise on a bad StatusCode, so every status is inspected. |
+| `DataValue.Value` | A `ua.Variant`; the payload is `.Value`. |
+| `DataValue.SourceTimestamp` / `ServerTimestamp` | Present when the read asked for timestamps (`TimestampsToReturn.Both`). |
+| Unreadable attribute | Returns the attribute's own StatusCode (for example `BadAttributeIdInvalid` on Value of an Object); the inspector marks it instead of showing an empty value. |
+| `ValueRank` | `-1` is a scalar, `0` means "one or more dimensions", `1` is one dimension. `Add_variable` in the demo server leaves `0` on an array variable. |
+
+## Demo server (tests only)
+
+| API | Verified behaviour |
+|---|---|
+| `Server(user_manager=…)` | The user manager is a **constructor** argument; there is no `set_user_manager()` method. |
+| `await server.register_namespace(uri)` | **A coroutine.** Awaiting is required; without it the returned namespace index is a coroutine and every NodeId creation fails. |
+| `Node.add_variable(nodeid, bname, val, varianttype=None, datatype=None)` | `val` is the third positional argument. |
+| `Node.add_property(nodeid, bname, val, varianttype=None, datatype=None)` | Same shape; pass the plain value plus `varianttype`. |
+| `UserManager.get_user(iserver, username=None, password=None, certificate=None)` | Returns `User(role=UserRole.User)` or `None`. |
+| `User` / `UserRole` | Import from `asyncua.server.user_managers`, not from `asyncua.server.users`. |
+| INFO logging | Loading the standard address space logs thousands of INFO lines; the demo CLI defaults to WARNING so a caller's pipe cannot fill and block startup. |
+
+## Qt stability
+
+| API | Verified behaviour |
+|---|---|
+| PySide6 6.11.3 | The verified pin. 6.12.0 aborts the process (`none_dealloc: deallocating None`) after a few thousand `QTreeWidgetItem` operations (reproduced in the sibling Explorer project). |
+| `QAbstractItemModel` churn | 300 rounds × 50 child rows survive in a subprocess; `tests/integration/test_pyside_stability.py` fails instead of aborting pytest. |
+| `QTreeView.expand()` | Does **not** reliably call `fetchMore()`; the page asks the model itself from the `expanded` signal. |
+| Shutdown | `window.close()`, `deleteLater()` and `processEvents()` before interpreter exit; without it PySide6 can abort during finalisation. |
+
+## Consequences for the design
+
+1. Discovery gets its own short-lived client inside `client_factory.py`, closed in `finally`.
+2. Browse and attribute reads live in `node_reader.py` and never use `get_children_descriptions`
+   (it neither bounds the request nor releases continuation points).
+3. A secure endpoint is only ever connected with explicitly approved DER bytes; there is no
+   trust-on-first-use fetch.
+4. The browser is a `QAbstractItemModel` with lazy loading, and expansion triggers the fetch
+   explicitly.
+5. The demo server awaits `register_namespace` and keeps its log level quiet by default.

@@ -1,0 +1,28 @@
+{
+  "reason": "Temporary allowances for paths that a later PROMPT.md phase will create. Every entry is reviewed when the phase lands; remove an entry as soon as the path exists.",
+  "path_globs": [
+    {
+      "glob": "src/opcua_workbench/writes/**",
+      "reason": "Phase 5 guarded operations; referenced by the safety instructions before it exists."
+    },
+    {
+      "glob": "src/opcua_workbench/sequences/**",
+      "reason": "Phase 5 sequences; referenced by the safety instructions before it exists."
+    },
+    {
+      "glob": "src/opcua_workbench/recording/**",
+      "reason": "Phase 4 recording; the layering instruction names it before it exists."
+    },
+    {
+      "glob": "packaging/**",
+      "reason": "Phase 6 bundles; named by the release skill before they exist."
+    }
+  ],
+  "command_prefixes": [
+    "uv ",
+    "python3 scripts/",
+    "git ",
+    "pytest",
+    "QT_QPA_PLATFORM="
+  ]
+}

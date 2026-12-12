@@ -112,6 +112,8 @@ files = [
     "src/opcua_workbench/reporting.py",
     "src/opcua_workbench/trend.py",
     "src/opcua_workbench/layouts.py",
+    "src/opcua_workbench/settings_registry.py",
+    "src/opcua_workbench/shortcuts.py",
 ]
 check_untyped_defs = true
 ignore_missing_imports = true

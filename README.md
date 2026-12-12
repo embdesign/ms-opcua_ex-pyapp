@@ -29,7 +29,11 @@ activity bar. The Inspector dock follows the active session. Panels register in 
 **dock registry** and the arrangement is saved as **named layouts** (View →
 Layouts): a versioned, machine-local document that survives a second window,
 recovers honestly from a corrupt or newer file, carries the pane arrangement,
-and never touches a session when applied. The Qt-free headless CLIs over the same services:
+and never touches a session when applied. Menus, the **command palette**
+(`Ctrl+Shift+P`) and the shortcut-conflict report all read one
+**command registry** (`shortcuts.py`), and the searchable **settings editor**
+(View → Settings…) renders the **settings registry** — every persisted setting
+described once, validated on apply, with managed keys shown read-only. The Qt-free headless CLIs over the same services:
 
 ```bash
 uv sync

@@ -41,10 +41,13 @@ from ..config import AppSettings
 from ..layouts import LayoutStore, NamedLayout, sanitize_name
 from ..operator_text import layout_applied_text, layout_panes_text, layout_recovery_text
 from ..session import open_session_context
+from ..shortcuts import CommandRegistry, standard_registry
 from .async_runner import AsyncRunner
+from .command_palette import CommandPalette
 from .dock_registry import DockRegistry
 from .editor_grid import EditorGridController
 from .session_workspace import SESSION_PAGES, SessionWorkspace
+from .settings_dialog import SettingsDialog
 from .tab_notice import apply_notices
 from .tabs.compare_tab import CompareTab
 from .tabs.inspector_tab import InspectorDock
@@ -121,11 +124,19 @@ class MainWindow(QMainWindow):
 
         self.workspaces: list[SessionWorkspace] = []
 
+        #: The command registry the menus, the palette and the conflict report
+        #: all consume. Each id is bound to a window handler as the menus build.
+        self.commands: CommandRegistry = standard_registry()
+        self._actions: dict[str, QAction] = {}
+        self._command_palette: CommandPalette | None = None
+        self._settings_dialog: SettingsDialog | None = None
+
         self._build_ui()
         self.dock_registry = DockRegistry(self)
         self.dock_registry.register("inspector", "Inspector", self.inspector_dock)
         self.dock_registry.register("log", "Log", self.log_dock)
         self._build_menus()
+        self._report_shortcut_conflicts()
         self._wire_window()
 
         self.add_session(service)
@@ -204,62 +215,150 @@ class MainWindow(QMainWindow):
     def _all_page_ids(self) -> tuple[tuple[str, str], ...]:
         return tuple(SESSION_PAGES) + _WINDOW_PAGES
 
+    # -- commands ------------------------------------------------------------
+    def _command_action(self, command_id: str, menu, text: str | None = None) -> QAction:
+        """Build one menu action from the command registry and bind its handler.
+
+        The action's text, shortcut and checkability come from the registry
+        spec; the handler is the window's own method. The palette and the
+        conflict report see exactly what the menu offers because they all read
+        the same registry.
+        """
+        command = self.commands.get(command_id)
+        if command is None:  # pragma: no cover - a registry entry was removed
+            raise KeyError(f"unknown command '{command_id}'")
+        spec = command.spec
+        action = QAction(text or spec.title, self)
+        if spec.shortcut:
+            action.setShortcut(QKeySequence(spec.shortcut))
+        if spec.description:
+            action.setToolTip(spec.description)
+        if spec.checkable:
+            action.setCheckable(True)
+        if spec.toggle:
+            # The checked state *is* the setting: the toggled signal applies it.
+            action.toggled.connect(
+                lambda checked, cid=command_id: self._on_toggle_command(cid, checked)
+            )
+        else:
+            action.triggered.connect(
+                lambda _checked=False, cid=command_id: self.commands.trigger(cid)
+            )
+        self._actions[command_id] = action
+        menu.addAction(action)
+        return action
+
+    def _on_toggle_command(self, command_id: str, checked: bool) -> None:
+        command = self.commands.get(command_id)
+        if command is None:  # pragma: no cover - a registry entry was removed
+            return
+        self.commands.set_checked(command_id, bool(checked))
+        if command.handler is not None:
+            command.handler(bool(checked))
+
+    def _bind_commands(self) -> None:
+        """Bind every registry id to its window handler."""
+        bindings: dict[str, object] = {
+            "session.new": lambda: self.add_session(),
+            "session.close": self._close_active_session,
+            "session.next": lambda: self.step_session(1),
+            "session.previous": lambda: self.step_session(-1),
+            "view.page.next": lambda: self.step_page(1),
+            "view.page.previous": lambda: self.step_page(-1),
+            "view.descriptions": self._on_show_descriptions_toggled,
+            "editor.split": self._split_active_editor,
+            "editor.orientation": self._toggle_split_orientation,
+            "editor.focus.next": self._focus_next_pane,
+            "editor.close": self._close_active_session,
+            "layout.save": self._save_layout_as,
+            "layout.reset": lambda: self._apply_layout("Default"),
+            "window.theme.light": lambda: self._apply_theme_mode("light"),
+            "window.theme.dark": lambda: self._apply_theme_mode("dark"),
+            "window.theme.system": lambda: self._apply_theme_mode("system"),
+            "window.settings": self._show_settings,
+            "window.palette": self._show_command_palette,
+            "window.about": self._show_about,
+            "window.exit": self.close,
+        }
+        for command_id, handler in bindings.items():
+            self.commands.bind(command_id, handler)  # type: ignore[arg-type]
+
+    def _report_shortcut_conflicts(self) -> None:
+        """Say out loud when two commands share a chord; never rebind silently."""
+        conflicts = self.commands.conflicts()
+        if not conflicts:
+            return
+        lines = [
+            f"{chord}: {', '.join(ids)}" for chord, ids in conflicts
+        ]
+        message = "Shortcut conflicts (reported, not fixed): " + "; ".join(lines)
+        _logger.warning("%s", message)
+        self._on_message(message, 8000)
+
+    def _show_command_palette(self) -> None:
+        if self._command_palette is None:
+            self._command_palette = CommandPalette(self.commands, self)
+            self._command_palette.command_requested.connect(self._on_palette_command)
+        self._command_palette.show_filtered()
+
+    def _on_palette_command(self, command_id: str) -> None:
+        command = self.commands.get(command_id)
+        if command is not None and command.spec.toggle:
+            # A switch command: toggling the menu action applies the setting.
+            action = self._actions.get(command_id)
+            if action is not None:
+                action.toggle()
+                return
+        if not self.commands.trigger(command_id):
+            self._on_message(f"Command '{command_id}' is not available right now.", 4000)
+
+    def _show_settings(self) -> None:
+        """Open the settings editor. Opening it performs no device activity."""
+        if self._settings_dialog is not None and self._settings_dialog.isVisible():
+            self._settings_dialog.raise_()
+            self._settings_dialog.activateWindow()
+            return
+        self._settings_dialog = SettingsDialog(self._settings, self)
+        self._settings_dialog.settings_applied.connect(self._on_settings_applied)
+        self._settings_dialog.show()
+
+    def _on_settings_applied(self, changed: list) -> None:
+        """Re-apply the settings whose effect lives in the window, not on disk."""
+        if "theme" in changed:
+            self._apply_theme_mode(self._settings.theme, persist=False)
+        if "show_tab_descriptions" in changed:
+            self._apply_show_descriptions()
+        if "log_level" in changed:
+            self._on_message(
+                f"Log level '{self._settings.log_level}' takes effect on the next start.", 6000
+            )
+
     def _build_menus(self) -> None:
+        self._bind_commands()
+
         file_menu = self.menuBar().addMenu("&File")
-        exit_action = QAction("E&xit", self)
-        exit_action.setShortcut(QKeySequence("Ctrl+Q"))
-        exit_action.triggered.connect(self.close)
-        file_menu.addAction(exit_action)
+        self._command_action("window.exit", file_menu, text="E&xit")
 
         session_menu = self.menuBar().addMenu("&Session")
-        new_session_action = QAction("&New session", self)
-        new_session_action.setShortcut(QKeySequence("Ctrl+T"))
-        new_session_action.triggered.connect(lambda _checked=False: self.add_session())
-        session_menu.addAction(new_session_action)
-        close_session_action = QAction("&Close session", self)
-        close_session_action.triggered.connect(lambda _checked=False: self._close_active_session())
-        session_menu.addAction(close_session_action)
+        self._command_action("session.new", session_menu, text="&New session")
+        self._command_action("session.close", session_menu, text="&Close session")
 
         view_menu = self.menuBar().addMenu("&View")
-        self.next_page_action = QAction("Next page", self)
-        self.next_page_action.setShortcut(QKeySequence("Ctrl+PgDown"))
-        self.next_page_action.triggered.connect(lambda _checked=False: self.step_page(1))
-        view_menu.addAction(self.next_page_action)
-        self.previous_page_action = QAction("Previous page", self)
-        self.previous_page_action.setShortcut(QKeySequence("Ctrl+PgUp"))
-        self.previous_page_action.triggered.connect(lambda _checked=False: self.step_page(-1))
-        view_menu.addAction(self.previous_page_action)
-        self.next_session_action = QAction("Next session", self)
-        self.next_session_action.setShortcut(QKeySequence("Ctrl+Tab"))
-        self.next_session_action.triggered.connect(lambda _checked=False: self.step_session(1))
-        view_menu.addAction(self.next_session_action)
-        self.previous_session_action = QAction("Previous session", self)
-        self.previous_session_action.setShortcut(QKeySequence("Ctrl+Shift+Tab"))
-        self.previous_session_action.triggered.connect(lambda _checked=False: self.step_session(-1))
-        view_menu.addAction(self.previous_session_action)
+        self.next_page_action = self._command_action("view.page.next", view_menu)
+        self.previous_page_action = self._command_action("view.page.previous", view_menu)
+        self.next_session_action = self._command_action("session.next", view_menu)
+        self.previous_session_action = self._command_action("session.previous", view_menu)
         view_menu.addSeparator()
-        self.split_editor_action = QAction("Split editor right", self)
-        self.split_editor_action.setShortcut(QKeySequence("Ctrl+\\"))
-        self.split_editor_action.triggered.connect(lambda _checked=False: self._split_active_editor())
-        view_menu.addAction(self.split_editor_action)
-        self.toggle_orientation_action = QAction("Toggle split orientation", self)
-        self.toggle_orientation_action.setShortcut(QKeySequence("Ctrl+|"))
-        self.toggle_orientation_action.triggered.connect(lambda _checked=False: self._toggle_split_orientation())
-        view_menu.addAction(self.toggle_orientation_action)
-        self.focus_next_pane_action = QAction("Focus next pane", self)
-        self.focus_next_pane_action.setShortcut(QKeySequence("Ctrl+6"))
-        self.focus_next_pane_action.triggered.connect(lambda _checked=False: self._focus_next_pane())
-        view_menu.addAction(self.focus_next_pane_action)
-        self.close_editor_action = QAction("Close editor", self)
-        self.close_editor_action.setShortcut(QKeySequence("Ctrl+W"))
-        self.close_editor_action.triggered.connect(lambda _checked=False: self._close_active_session())
-        view_menu.addAction(self.close_editor_action)
+        self.split_editor_action = self._command_action("editor.split", view_menu)
+        self.toggle_orientation_action = self._command_action("editor.orientation", view_menu)
+        self.focus_next_pane_action = self._command_action("editor.focus.next", view_menu)
+        self.close_editor_action = self._command_action("editor.close", view_menu)
         view_menu.addSeparator()
-        self.show_descriptions_action = QAction("Show page descriptions", self)
-        self.show_descriptions_action.setCheckable(True)
+        self.show_descriptions_action = self._command_action("view.descriptions", view_menu)
+        self.show_descriptions_action.blockSignals(True)
         self.show_descriptions_action.setChecked(self._settings.show_tab_descriptions)
-        self.show_descriptions_action.toggled.connect(self._on_show_descriptions_toggled)
-        view_menu.addAction(self.show_descriptions_action)
+        self.show_descriptions_action.blockSignals(False)
+        self.commands.set_checked("view.descriptions", self._settings.show_tab_descriptions)
         view_menu.addSeparator()
         for page_id, name in self._all_page_ids():
             action = QAction(name, self)
@@ -276,18 +375,15 @@ class MainWindow(QMainWindow):
         self._build_layout_menu(view_menu)
         view_menu.addSeparator()
         theme_menu = view_menu.addMenu("Appearance")
-        for mode in THEME_MODES:
-            action = QAction(mode.capitalize(), self)
-            action.setCheckable(True)
-            action.setChecked(self._settings.theme == mode)
-            action.triggered.connect(lambda _checked=False, m=mode: self._apply_theme_mode(m))
-            theme_menu.addAction(action)
         self._theme_actions = theme_menu
+        for mode in THEME_MODES:
+            self._command_action(f"window.theme.{mode}", theme_menu, text=mode.capitalize())
+        view_menu.addSeparator()
+        self._command_action("window.palette", view_menu, text="Command palette\u2026")
+        self._command_action("window.settings", view_menu, text="Settings\u2026")
 
         help_menu = self.menuBar().addMenu("&Help")
-        about_action = QAction("&About", self)
-        about_action.triggered.connect(self._show_about)
-        help_menu.addAction(about_action)
+        self._command_action("window.about", help_menu, text="&About")
 
     def _build_layout_menu(self, view_menu) -> None:
         """The named-layout menu: apply, save, remove and reset the arrangement.
@@ -718,7 +814,7 @@ class MainWindow(QMainWindow):
         self.logs_page.append_report(f"[compare] {text}")
 
     # -- appearance --------------------------------------------------------
-    def _apply_theme_mode(self, mode: str) -> None:
+    def _apply_theme_mode(self, mode: str, persist: bool = True) -> None:
         from PySide6.QtWidgets import QApplication
 
         self._settings.theme = mode
@@ -727,7 +823,10 @@ class MainWindow(QMainWindow):
             apply_theme(app, mode)
         for action in self._theme_actions.actions():
             action.setChecked(action.text().lower() == mode)
-        self._settings.save()
+        for action_mode in THEME_MODES:
+            self.commands.set_checked(f"window.theme.{action_mode}", action_mode == mode)
+        if persist:
+            self._settings.save()
 
     def _show_about(self) -> None:
         from PySide6.QtWidgets import QMessageBox

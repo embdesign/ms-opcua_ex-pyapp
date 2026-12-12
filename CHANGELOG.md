@@ -139,3 +139,48 @@ the installed distribution metadata (`pyproject.toml` is the only place to bump 
   labels — closing one drops only its rows). `tests/unit/test_layouts.py`
   gained the version-2 pane round-trip, v1 migration, floor refusal and repair
   cases.
+
+### Added — Phase 3, Increment 4 (command registry, palette, settings editor)
+- `shortcuts.py` (pure, Qt-free): the command registry. `CommandSpec`/`Command`/
+  `CommandRegistry` with stable ids, categories, normalized chords
+  (`normalize_key` makes `Ctrl+Shift+Tab` and `shift+CTRL+tab` compare equal),
+  enable/checked state, `find()` (every word must match id/title/category/
+  description/shortcut) and `conflicts()` — which **reports** two commands
+  sharing a chord and never rebinds or drops one. `STANDARD_COMMANDS` is the
+  shipped keymap (20 commands: sessions, pages, editor panes, layouts,
+  appearance, palette, settings, about, exit); `standard_registry()` returns it
+  unbound and the window binds each id to its handler as the menus build.
+- `gui/command_palette.py`: the searchable palette (`Ctrl+Shift+P`). A thin view
+  over the registry — it filters with `find()`, shows each command's category
+  and native shortcut, and triggers through the registry; it never calls a
+  window method directly and never defines a binding of its own. Enter runs the
+  highlighted command, Up/Down move the selection while the caret stays in the
+  search box, Esc closes. Opening it performs no device activity.
+- `settings_registry.py` (pure): every persisted `AppSettings` field described
+  once — key, title, description, kind, default, Basic/Advanced category,
+  choices/bounds, restart-required and an optional validator
+  (`validate_endpoint` for the endpoint URL). `recent_endpoints` and `profiles`
+  are **managed**: read-only rows that name their owner, never an editable
+  field. `validate()`/`coerce_text()` are the one rule set the editor uses.
+- `gui/settings_dialog.py`: the searchable settings editor. One row per
+  registry entry, grouped Basic/Advanced, each with its validated editor and
+  description; a rejected value names itself in the row and the status line and
+  **nothing is written** (no partial apply). Apply diffs against the settings,
+  saves only when something changed, and emits the changed keys so the window
+  re-applies the theme and page descriptions; `log_level` says it takes effect
+  on the next start.
+- The window now builds every menu action from the registry (`_command_action`
+  keeps the pinned action attributes and shortcuts), reports any shortcut
+  conflict at startup through the log and status bar without fixing it, and
+  gained **Command palette…** and **Settings…** in the View menu.
+- Tests: `tests/unit/test_shortcuts.py` (normalization, the shipped keymap is
+  conflict-free, bind/trigger gating, conflict reporting without rewriting,
+  `find()` word rules, toggle semantics), `tests/unit/test_settings_registry.py`
+  (the drift tests: registry keys == `AppSettings` fields, declared defaults ==
+  dataclass defaults; per-kind validation and coercion), and
+  `tests/integration/test_gui_palette_settings.py` (every command bound after
+  the menus build, palette filtering/triggering through the registry, enabled
+  gating, switch commands, a conflict reported not rewritten, the dialog
+  rendering every key, managed rows read-only, theme apply persists and
+  re-appears in the Appearance menu, an invalid endpoint refuses and writes
+  nothing, no-change says so, filtering, and both windows touch no device).

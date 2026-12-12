@@ -22,7 +22,7 @@ patterns from it, never import it, never edit it. The DCP project is likewise un
   guards that every `cli*.py` module, entry point and doc mention stay in step.
   The version is read from the installed distribution metadata; `pyproject.toml` +
   `uv sync` is the only place to bump it.
-- Status: **Phase 3 in progress (Increments 1–3 landed)** — Phase 2 is complete:
+- Status: **Phase 3 in progress (Increments 1–4 landed)** — Phase 2 is complete:
   the pure domain, protocol layer, composition root, demo server and the
   read-only engineering services are implemented and tested (bounded downloads,
   JSON/CSV/NodeSet2 export/import, comparison, server diagnostics, live
@@ -38,7 +38,11 @@ patterns from it, never import it, never edit it. The DCP project is likewise un
   **All monitors** (`gui/tabs/unified_monitor_tab.py`),
   **Compare** and **Logs & reports** (`gui/tabs/logs_tab.py`) behind an
   11-button activity bar; the Inspector dock follows the active session via
-  `set_service`. The graph-aware browser (`gui/tabs/browser_tab.py`) is the
+  `set_service`. Menus, the **command palette** (`Ctrl+Shift+P`) and the
+  shortcut-conflict report all consume one `CommandRegistry`
+  (`shortcuts.py`/`gui/command_palette.py`), and the searchable **settings
+  editor** (`gui/settings_dialog.py`) renders `settings_registry.py`.
+  The graph-aware browser (`gui/tabs/browser_tab.py`) is the
   full inspection tree. The Qt-free CLIs `opcua-wb-export`, `opcua-wb-compare`,
   `opcua-wb-read`, `opcua-wb-monitor`, `opcua-wb-events`, `opcua-wb-conditions`,
   `opcua-wb-history`, `opcua-wb-status` and `opcua-wb-check` are thin front ends
@@ -89,7 +93,8 @@ uv run python scripts/generate_example_nodeset.py  # regenerate examples/demo-no
 
 - **Layering.** `models/`, `config.py`, `defaults.py`, `project.py`, `formatting.py`,
   `operator_text.py`, `errors.py`, `logging_setup.py`, `exporters/`, `compare.py`,
-  `reporting.py`, `trend.py`, `layouts.py`, `sequence_document.py` and `recording/`
+  `reporting.py`, `trend.py`, `layouts.py`, `settings_registry.py`, `shortcuts.py`,
+  `sequence_document.py` and `recording/`
   (storage core) import neither `asyncua` nor Qt. `tests/unit/test_layer_boundaries.py`
   enforces this in subprocesses; extend its module list when adding a pure module.
 - **One composition root.** `session.py` is the only place that constructs transports,
@@ -144,6 +149,18 @@ uv run python scripts/generate_example_nodeset.py  # regenerate examples/demo-no
   reports the panels it restored and the panels it skipped
   (`operator_text.layout_applied_text`); a recovered layouts file says so
   (`operator_text.layout_recovery_text`).
+- **One command path.** `shortcuts.py` (pure) owns the command registry: every menu
+  action, the command palette (`gui/command_palette.py`, `Ctrl+Shift+P`) and the
+  shortcut-conflict report read the same `CommandRegistry` (`standard_registry()`);
+  the window binds each id to its handler as the menus build, and a widget never
+  invents a key binding or calls a window method the palette cannot reach.
+  `conflicts()` **reports** two commands sharing a chord and never rebinds or drops
+  one. **One settings contract.** `settings_registry.py` (pure) describes every
+  persisted `AppSettings` field once (key/type/default/Basic-Advanced); the
+  searchable editor (`gui/settings_dialog.py`) renders that registry and never
+  invents a key — `tests/unit/test_settings_registry.py` fails on drift. Managed
+  keys (`recent_endpoints`, `profiles`) stay read-only rows there; a rejected value
+  names itself and nothing is written.
 - **Honesty rules.** A timeout is `outcome_unknown`, never "failed" or "absent". An
   acknowledgement is never proof of persistence. Partial, inaccessible or differently
   scoped data is warned about explicitly. Safety-relevant operator text lives in

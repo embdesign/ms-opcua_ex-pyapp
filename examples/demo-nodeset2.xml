@@ -1,0 +1,715 @@
+<?xml version='1.0' encoding='utf-8'?>
+<UANodeSet xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:uax="http://opcfoundation.org/UA/2008/02/Types.xsd" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns="http://opcfoundation.org/UA/2011/03/UANodeSet.xsd">
+  <NamespaceUris>
+    <Uri>urn:opcua-workbench:demo</Uri>
+    <Uri>urn:opcua-workbench:demo:extra</Uri>
+  </NamespaceUris>
+  <Aliases>
+    <Alias Alias="Boolean">i=1</Alias>
+    <Alias Alias="UInt16">i=5</Alias>
+    <Alias Alias="UInt32">i=7</Alias>
+    <Alias Alias="Int64">i=8</Alias>
+    <Alias Alias="UInt64">i=9</Alias>
+    <Alias Alias="Double">i=11</Alias>
+    <Alias Alias="String">i=12</Alias>
+    <Alias Alias="DateTime">i=13</Alias>
+    <Alias Alias="ByteString">i=15</Alias>
+    <Alias Alias="Organizes">i=35</Alias>
+    <Alias Alias="HasModellingRule">i=37</Alias>
+    <Alias Alias="HasTypeDefinition">i=40</Alias>
+    <Alias Alias="HasProperty">i=46</Alias>
+    <Alias Alias="HasComponent">i=47</Alias>
+    <Alias Alias="Argument">i=296</Alias>
+    <Alias Alias="Range">i=884</Alias>
+    <Alias Alias="EUInformation">i=887</Alias>
+  </Aliases>
+  <UAVariable NodeId="ns=1;i=1" BrowseName="0:InputArguments" ParentNodeId="ns=1;s=Start" ValueRank="0" DataType="Argument">
+    <DisplayName>InputArguments</DisplayName>
+    <Description>InputArguments</Description>
+    <References>
+      <Reference ReferenceType="HasProperty" IsForward="false">ns=1;s=Start</Reference>
+      <Reference ReferenceType="HasTypeDefinition">i=68</Reference>
+      <Reference ReferenceType="HasModellingRule">i=78</Reference>
+    </References>
+    <Value>
+      <uax:ListOfExtensionObject>
+        <uax:ExtensionObject>
+          <uax:TypeId>
+            <uax:Identifier>i=296</uax:Identifier>
+          </uax:TypeId>
+          <uax:Body>
+            <uax:Argument>
+              <uax:Name />
+              <uax:DataType>
+                <uax:Identifier>i=11</uax:Identifier>
+              </uax:DataType>
+              <uax:ValueRank>-1</uax:ValueRank>
+              <uax:ArrayDimensions />
+              <uax:Description>
+                <uax:Locale />
+                <uax:Text />
+              </uax:Description>
+            </uax:Argument>
+          </uax:Body>
+        </uax:ExtensionObject>
+      </uax:ListOfExtensionObject>
+    </Value>
+  </UAVariable>
+  <UAVariable NodeId="ns=1;i=2" BrowseName="0:OutputArguments" ParentNodeId="ns=1;s=Start" ValueRank="0" DataType="Argument">
+    <DisplayName>OutputArguments</DisplayName>
+    <Description>OutputArguments</Description>
+    <References>
+      <Reference ReferenceType="HasProperty" IsForward="false">ns=1;s=Start</Reference>
+      <Reference ReferenceType="HasTypeDefinition">i=68</Reference>
+      <Reference ReferenceType="HasModellingRule">i=78</Reference>
+    </References>
+    <Value>
+      <uax:ListOfExtensionObject>
+        <uax:ExtensionObject>
+          <uax:TypeId>
+            <uax:Identifier>i=296</uax:Identifier>
+          </uax:TypeId>
+          <uax:Body>
+            <uax:Argument>
+              <uax:Name />
+              <uax:DataType>
+                <uax:Identifier>i=12</uax:Identifier>
+              </uax:DataType>
+              <uax:ValueRank>-1</uax:ValueRank>
+              <uax:ArrayDimensions />
+              <uax:Description>
+                <uax:Locale />
+                <uax:Text />
+              </uax:Description>
+            </uax:Argument>
+          </uax:Body>
+        </uax:ExtensionObject>
+      </uax:ListOfExtensionObject>
+    </Value>
+  </UAVariable>
+  <UAVariable NodeId="ns=1;s=Blob" BrowseName="1:Blob" ParentNodeId="ns=1;s=Line1" DataType="ByteString" AccessLevel="3" UserAccessLevel="3">
+    <DisplayName>Blob</DisplayName>
+    <Description>Blob</Description>
+    <References>
+      <Reference ReferenceType="HasComponent" IsForward="false">ns=1;s=Line1</Reference>
+      <Reference ReferenceType="HasTypeDefinition">i=63</Reference>
+    </References>
+  </UAVariable>
+  <UAObject NodeId="ns=1;s=DeviceConfig" BrowseName="1:DeviceConfig" ParentNodeId="i=85">
+    <DisplayName>DeviceConfig</DisplayName>
+    <References>
+      <Reference ReferenceType="Organizes" IsForward="false">i=85</Reference>
+      <Reference ReferenceType="HasTypeDefinition">i=11575</Reference>
+      <Reference ReferenceType="HasProperty">ns=1;s=DeviceConfig.Size</Reference>
+      <Reference ReferenceType="HasProperty">ns=1;s=DeviceConfig.Writable</Reference>
+      <Reference ReferenceType="HasProperty">ns=1;s=DeviceConfig.UserWritable</Reference>
+      <Reference ReferenceType="HasProperty">ns=1;s=DeviceConfig.OpenCount</Reference>
+      <Reference ReferenceType="HasProperty">ns=1;s=DeviceConfig.MimeType</Reference>
+      <Reference ReferenceType="HasProperty">ns=1;s=DeviceConfig.MaxByteStringLength</Reference>
+      <Reference ReferenceType="HasProperty">ns=1;s=DeviceConfig.LastModifiedTime</Reference>
+      <Reference ReferenceType="HasComponent">ns=1;s=DeviceConfig.Open</Reference>
+      <Reference ReferenceType="HasComponent">ns=1;s=DeviceConfig.Close</Reference>
+      <Reference ReferenceType="HasComponent">ns=1;s=DeviceConfig.Read</Reference>
+      <Reference ReferenceType="HasComponent">ns=1;s=DeviceConfig.Write</Reference>
+      <Reference ReferenceType="HasComponent">ns=1;s=DeviceConfig.GetPosition</Reference>
+      <Reference ReferenceType="HasComponent">ns=1;s=DeviceConfig.SetPosition</Reference>
+    </References>
+  </UAObject>
+  <UAMethod NodeId="ns=1;s=DeviceConfig.Close" BrowseName="0:Close" ParentNodeId="ns=1;s=DeviceConfig">
+    <DisplayName>Close</DisplayName>
+    <References>
+      <Reference ReferenceType="HasComponent" IsForward="false">ns=1;s=DeviceConfig</Reference>
+      <Reference ReferenceType="HasProperty">ns=1;s=DeviceConfig.Close.InputArguments</Reference>
+    </References>
+  </UAMethod>
+  <UAVariable NodeId="ns=1;s=DeviceConfig.Close.InputArguments" BrowseName="0:InputArguments" ParentNodeId="ns=1;s=DeviceConfig.Close" ValueRank="1" ArrayDimensions="1" DataType="Argument">
+    <DisplayName>InputArguments</DisplayName>
+    <References>
+      <Reference ReferenceType="HasProperty" IsForward="false">ns=1;s=DeviceConfig.Close</Reference>
+      <Reference ReferenceType="HasTypeDefinition">i=68</Reference>
+    </References>
+    <Value>
+      <uax:ListOfExtensionObject>
+        <uax:ExtensionObject>
+          <uax:TypeId>
+            <uax:Identifier>i=296</uax:Identifier>
+          </uax:TypeId>
+          <uax:Body>
+            <uax:Argument>
+              <uax:Name>FileHandle</uax:Name>
+              <uax:DataType>
+                <uax:Identifier>i=7</uax:Identifier>
+              </uax:DataType>
+              <uax:ValueRank>-1</uax:ValueRank>
+              <uax:ArrayDimensions />
+              <uax:Description>
+                <uax:Locale />
+                <uax:Text />
+              </uax:Description>
+            </uax:Argument>
+          </uax:Body>
+        </uax:ExtensionObject>
+      </uax:ListOfExtensionObject>
+    </Value>
+  </UAVariable>
+  <UAMethod NodeId="ns=1;s=DeviceConfig.GetPosition" BrowseName="0:GetPosition" ParentNodeId="ns=1;s=DeviceConfig">
+    <DisplayName>GetPosition</DisplayName>
+    <References>
+      <Reference ReferenceType="HasComponent" IsForward="false">ns=1;s=DeviceConfig</Reference>
+      <Reference ReferenceType="HasProperty">ns=1;s=DeviceConfig.GetPosition.InputArguments</Reference>
+      <Reference ReferenceType="HasProperty">ns=1;s=DeviceConfig.GetPosition.OutputArguments</Reference>
+    </References>
+  </UAMethod>
+  <UAVariable NodeId="ns=1;s=DeviceConfig.GetPosition.InputArguments" BrowseName="0:InputArguments" ParentNodeId="ns=1;s=DeviceConfig.GetPosition" ValueRank="1" ArrayDimensions="1" DataType="Argument">
+    <DisplayName>InputArguments</DisplayName>
+    <References>
+      <Reference ReferenceType="HasProperty" IsForward="false">ns=1;s=DeviceConfig.GetPosition</Reference>
+      <Reference ReferenceType="HasTypeDefinition">i=68</Reference>
+    </References>
+    <Value>
+      <uax:ListOfExtensionObject>
+        <uax:ExtensionObject>
+          <uax:TypeId>
+            <uax:Identifier>i=296</uax:Identifier>
+          </uax:TypeId>
+          <uax:Body>
+            <uax:Argument>
+              <uax:Name>FileHandle</uax:Name>
+              <uax:DataType>
+                <uax:Identifier>i=7</uax:Identifier>
+              </uax:DataType>
+              <uax:ValueRank>-1</uax:ValueRank>
+              <uax:ArrayDimensions />
+              <uax:Description>
+                <uax:Locale />
+                <uax:Text />
+              </uax:Description>
+            </uax:Argument>
+          </uax:Body>
+        </uax:ExtensionObject>
+      </uax:ListOfExtensionObject>
+    </Value>
+  </UAVariable>
+  <UAVariable NodeId="ns=1;s=DeviceConfig.GetPosition.OutputArguments" BrowseName="0:OutputArguments" ParentNodeId="ns=1;s=DeviceConfig.GetPosition" ValueRank="1" ArrayDimensions="1" DataType="Argument">
+    <DisplayName>OutputArguments</DisplayName>
+    <References>
+      <Reference ReferenceType="HasProperty" IsForward="false">ns=1;s=DeviceConfig.GetPosition</Reference>
+      <Reference ReferenceType="HasTypeDefinition">i=68</Reference>
+    </References>
+    <Value>
+      <uax:ListOfExtensionObject>
+        <uax:ExtensionObject>
+          <uax:TypeId>
+            <uax:Identifier>i=296</uax:Identifier>
+          </uax:TypeId>
+          <uax:Body>
+            <uax:Argument>
+              <uax:Name>Position</uax:Name>
+              <uax:DataType>
+                <uax:Identifier>i=9</uax:Identifier>
+              </uax:DataType>
+              <uax:ValueRank>-1</uax:ValueRank>
+              <uax:ArrayDimensions />
+              <uax:Description>
+                <uax:Locale />
+                <uax:Text />
+              </uax:Description>
+            </uax:Argument>
+          </uax:Body>
+        </uax:ExtensionObject>
+      </uax:ListOfExtensionObject>
+    </Value>
+  </UAVariable>
+  <UAVariable NodeId="ns=1;s=DeviceConfig.LastModifiedTime" BrowseName="0:LastModifiedTime" ParentNodeId="ns=1;s=DeviceConfig" DataType="DateTime">
+    <DisplayName>LastModifiedTime</DisplayName>
+    <References>
+      <Reference ReferenceType="HasProperty" IsForward="false">ns=1;s=DeviceConfig</Reference>
+      <Reference ReferenceType="HasTypeDefinition">i=68</Reference>
+    </References>
+  </UAVariable>
+  <UAVariable NodeId="ns=1;s=DeviceConfig.MaxByteStringLength" BrowseName="0:MaxByteStringLength" ParentNodeId="ns=1;s=DeviceConfig" DataType="UInt32">
+    <DisplayName>MaxByteStringLength</DisplayName>
+    <References>
+      <Reference ReferenceType="HasProperty" IsForward="false">ns=1;s=DeviceConfig</Reference>
+      <Reference ReferenceType="HasTypeDefinition">i=68</Reference>
+    </References>
+  </UAVariable>
+  <UAVariable NodeId="ns=1;s=DeviceConfig.MimeType" BrowseName="0:MimeType" ParentNodeId="ns=1;s=DeviceConfig" DataType="String">
+    <DisplayName>MimeType</DisplayName>
+    <References>
+      <Reference ReferenceType="HasProperty" IsForward="false">ns=1;s=DeviceConfig</Reference>
+      <Reference ReferenceType="HasTypeDefinition">i=68</Reference>
+    </References>
+  </UAVariable>
+  <UAMethod NodeId="ns=1;s=DeviceConfig.Open" BrowseName="0:Open" ParentNodeId="ns=1;s=DeviceConfig">
+    <DisplayName>Open</DisplayName>
+    <References>
+      <Reference ReferenceType="HasComponent" IsForward="false">ns=1;s=DeviceConfig</Reference>
+      <Reference ReferenceType="HasProperty">ns=1;s=DeviceConfig.Open.InputArguments</Reference>
+      <Reference ReferenceType="HasProperty">ns=1;s=DeviceConfig.Open.OutputArguments</Reference>
+    </References>
+  </UAMethod>
+  <UAVariable NodeId="ns=1;s=DeviceConfig.Open.InputArguments" BrowseName="0:InputArguments" ParentNodeId="ns=1;s=DeviceConfig.Open" ValueRank="1" ArrayDimensions="1" DataType="Argument">
+    <DisplayName>InputArguments</DisplayName>
+    <References>
+      <Reference ReferenceType="HasProperty" IsForward="false">ns=1;s=DeviceConfig.Open</Reference>
+      <Reference ReferenceType="HasTypeDefinition">i=68</Reference>
+    </References>
+    <Value>
+      <uax:ListOfExtensionObject>
+        <uax:ExtensionObject>
+          <uax:TypeId>
+            <uax:Identifier>i=296</uax:Identifier>
+          </uax:TypeId>
+          <uax:Body>
+            <uax:Argument>
+              <uax:Name>Mode</uax:Name>
+              <uax:DataType>
+                <uax:Identifier>i=3</uax:Identifier>
+              </uax:DataType>
+              <uax:ValueRank>-1</uax:ValueRank>
+              <uax:ArrayDimensions />
+              <uax:Description>
+                <uax:Locale />
+                <uax:Text />
+              </uax:Description>
+            </uax:Argument>
+          </uax:Body>
+        </uax:ExtensionObject>
+      </uax:ListOfExtensionObject>
+    </Value>
+  </UAVariable>
+  <UAVariable NodeId="ns=1;s=DeviceConfig.Open.OutputArguments" BrowseName="0:OutputArguments" ParentNodeId="ns=1;s=DeviceConfig.Open" ValueRank="1" ArrayDimensions="1" DataType="Argument">
+    <DisplayName>OutputArguments</DisplayName>
+    <References>
+      <Reference ReferenceType="HasProperty" IsForward="false">ns=1;s=DeviceConfig.Open</Reference>
+      <Reference ReferenceType="HasTypeDefinition">i=68</Reference>
+    </References>
+    <Value>
+      <uax:ListOfExtensionObject>
+        <uax:ExtensionObject>
+          <uax:TypeId>
+            <uax:Identifier>i=296</uax:Identifier>
+          </uax:TypeId>
+          <uax:Body>
+            <uax:Argument>
+              <uax:Name>FileHandle</uax:Name>
+              <uax:DataType>
+                <uax:Identifier>i=7</uax:Identifier>
+              </uax:DataType>
+              <uax:ValueRank>-1</uax:ValueRank>
+              <uax:ArrayDimensions />
+              <uax:Description>
+                <uax:Locale />
+                <uax:Text />
+              </uax:Description>
+            </uax:Argument>
+          </uax:Body>
+        </uax:ExtensionObject>
+      </uax:ListOfExtensionObject>
+    </Value>
+  </UAVariable>
+  <UAVariable NodeId="ns=1;s=DeviceConfig.OpenCount" BrowseName="0:OpenCount" ParentNodeId="ns=1;s=DeviceConfig" DataType="UInt16">
+    <DisplayName>OpenCount</DisplayName>
+    <References>
+      <Reference ReferenceType="HasProperty" IsForward="false">ns=1;s=DeviceConfig</Reference>
+      <Reference ReferenceType="HasTypeDefinition">i=68</Reference>
+    </References>
+  </UAVariable>
+  <UAMethod NodeId="ns=1;s=DeviceConfig.Read" BrowseName="0:Read" ParentNodeId="ns=1;s=DeviceConfig">
+    <DisplayName>Read</DisplayName>
+    <References>
+      <Reference ReferenceType="HasComponent" IsForward="false">ns=1;s=DeviceConfig</Reference>
+      <Reference ReferenceType="HasProperty">ns=1;s=DeviceConfig.Read.InputArguments</Reference>
+      <Reference ReferenceType="HasProperty">ns=1;s=DeviceConfig.Read.OutputArguments</Reference>
+    </References>
+  </UAMethod>
+  <UAVariable NodeId="ns=1;s=DeviceConfig.Read.InputArguments" BrowseName="0:InputArguments" ParentNodeId="ns=1;s=DeviceConfig.Read" ValueRank="1" ArrayDimensions="2" DataType="Argument">
+    <DisplayName>InputArguments</DisplayName>
+    <References>
+      <Reference ReferenceType="HasProperty" IsForward="false">ns=1;s=DeviceConfig.Read</Reference>
+      <Reference ReferenceType="HasTypeDefinition">i=68</Reference>
+    </References>
+    <Value>
+      <uax:ListOfExtensionObject>
+        <uax:ExtensionObject>
+          <uax:TypeId>
+            <uax:Identifier>i=296</uax:Identifier>
+          </uax:TypeId>
+          <uax:Body>
+            <uax:Argument>
+              <uax:Name>FileHandle</uax:Name>
+              <uax:DataType>
+                <uax:Identifier>i=7</uax:Identifier>
+              </uax:DataType>
+              <uax:ValueRank>-1</uax:ValueRank>
+              <uax:ArrayDimensions />
+              <uax:Description>
+                <uax:Locale />
+                <uax:Text />
+              </uax:Description>
+            </uax:Argument>
+          </uax:Body>
+        </uax:ExtensionObject>
+        <uax:ExtensionObject>
+          <uax:TypeId>
+            <uax:Identifier>i=296</uax:Identifier>
+          </uax:TypeId>
+          <uax:Body>
+            <uax:Argument>
+              <uax:Name>Length</uax:Name>
+              <uax:DataType>
+                <uax:Identifier>i=6</uax:Identifier>
+              </uax:DataType>
+              <uax:ValueRank>-1</uax:ValueRank>
+              <uax:ArrayDimensions />
+              <uax:Description>
+                <uax:Locale />
+                <uax:Text />
+              </uax:Description>
+            </uax:Argument>
+          </uax:Body>
+        </uax:ExtensionObject>
+      </uax:ListOfExtensionObject>
+    </Value>
+  </UAVariable>
+  <UAVariable NodeId="ns=1;s=DeviceConfig.Read.OutputArguments" BrowseName="0:OutputArguments" ParentNodeId="ns=1;s=DeviceConfig.Read" ValueRank="1" ArrayDimensions="1" DataType="Argument">
+    <DisplayName>OutputArguments</DisplayName>
+    <References>
+      <Reference ReferenceType="HasProperty" IsForward="false">ns=1;s=DeviceConfig.Read</Reference>
+      <Reference ReferenceType="HasTypeDefinition">i=68</Reference>
+    </References>
+    <Value>
+      <uax:ListOfExtensionObject>
+        <uax:ExtensionObject>
+          <uax:TypeId>
+            <uax:Identifier>i=296</uax:Identifier>
+          </uax:TypeId>
+          <uax:Body>
+            <uax:Argument>
+              <uax:Name>Data</uax:Name>
+              <uax:DataType>
+                <uax:Identifier>i=15</uax:Identifier>
+              </uax:DataType>
+              <uax:ValueRank>-1</uax:ValueRank>
+              <uax:ArrayDimensions />
+              <uax:Description>
+                <uax:Locale />
+                <uax:Text />
+              </uax:Description>
+            </uax:Argument>
+          </uax:Body>
+        </uax:ExtensionObject>
+      </uax:ListOfExtensionObject>
+    </Value>
+  </UAVariable>
+  <UAMethod NodeId="ns=1;s=DeviceConfig.SetPosition" BrowseName="0:SetPosition" ParentNodeId="ns=1;s=DeviceConfig">
+    <DisplayName>SetPosition</DisplayName>
+    <References>
+      <Reference ReferenceType="HasComponent" IsForward="false">ns=1;s=DeviceConfig</Reference>
+      <Reference ReferenceType="HasProperty">ns=1;s=DeviceConfig.SetPosition.InputArguments</Reference>
+    </References>
+  </UAMethod>
+  <UAVariable NodeId="ns=1;s=DeviceConfig.SetPosition.InputArguments" BrowseName="0:InputArguments" ParentNodeId="ns=1;s=DeviceConfig.SetPosition" ValueRank="1" ArrayDimensions="2" DataType="Argument">
+    <DisplayName>InputArguments</DisplayName>
+    <References>
+      <Reference ReferenceType="HasProperty" IsForward="false">ns=1;s=DeviceConfig.SetPosition</Reference>
+      <Reference ReferenceType="HasTypeDefinition">i=68</Reference>
+    </References>
+    <Value>
+      <uax:ListOfExtensionObject>
+        <uax:ExtensionObject>
+          <uax:TypeId>
+            <uax:Identifier>i=296</uax:Identifier>
+          </uax:TypeId>
+          <uax:Body>
+            <uax:Argument>
+              <uax:Name>FileHandle</uax:Name>
+              <uax:DataType>
+                <uax:Identifier>i=7</uax:Identifier>
+              </uax:DataType>
+              <uax:ValueRank>-1</uax:ValueRank>
+              <uax:ArrayDimensions />
+              <uax:Description>
+                <uax:Locale />
+                <uax:Text />
+              </uax:Description>
+            </uax:Argument>
+          </uax:Body>
+        </uax:ExtensionObject>
+        <uax:ExtensionObject>
+          <uax:TypeId>
+            <uax:Identifier>i=296</uax:Identifier>
+          </uax:TypeId>
+          <uax:Body>
+            <uax:Argument>
+              <uax:Name>Position</uax:Name>
+              <uax:DataType>
+                <uax:Identifier>i=9</uax:Identifier>
+              </uax:DataType>
+              <uax:ValueRank>-1</uax:ValueRank>
+              <uax:ArrayDimensions />
+              <uax:Description>
+                <uax:Locale />
+                <uax:Text />
+              </uax:Description>
+            </uax:Argument>
+          </uax:Body>
+        </uax:ExtensionObject>
+      </uax:ListOfExtensionObject>
+    </Value>
+  </UAVariable>
+  <UAVariable NodeId="ns=1;s=DeviceConfig.Size" BrowseName="0:Size" ParentNodeId="ns=1;s=DeviceConfig" DataType="UInt64">
+    <DisplayName>Size</DisplayName>
+    <References>
+      <Reference ReferenceType="HasProperty" IsForward="false">ns=1;s=DeviceConfig</Reference>
+      <Reference ReferenceType="HasTypeDefinition">i=68</Reference>
+    </References>
+  </UAVariable>
+  <UAVariable NodeId="ns=1;s=DeviceConfig.UserWritable" BrowseName="0:UserWritable" ParentNodeId="ns=1;s=DeviceConfig" DataType="Boolean">
+    <DisplayName>UserWritable</DisplayName>
+    <References>
+      <Reference ReferenceType="HasProperty" IsForward="false">ns=1;s=DeviceConfig</Reference>
+      <Reference ReferenceType="HasTypeDefinition">i=68</Reference>
+    </References>
+  </UAVariable>
+  <UAVariable NodeId="ns=1;s=DeviceConfig.Writable" BrowseName="0:Writable" ParentNodeId="ns=1;s=DeviceConfig" DataType="Boolean">
+    <DisplayName>Writable</DisplayName>
+    <References>
+      <Reference ReferenceType="HasProperty" IsForward="false">ns=1;s=DeviceConfig</Reference>
+      <Reference ReferenceType="HasTypeDefinition">i=68</Reference>
+    </References>
+  </UAVariable>
+  <UAMethod NodeId="ns=1;s=DeviceConfig.Write" BrowseName="0:Write" ParentNodeId="ns=1;s=DeviceConfig">
+    <DisplayName>Write</DisplayName>
+    <References>
+      <Reference ReferenceType="HasComponent" IsForward="false">ns=1;s=DeviceConfig</Reference>
+      <Reference ReferenceType="HasProperty">ns=1;s=DeviceConfig.Write.InputArguments</Reference>
+    </References>
+  </UAMethod>
+  <UAVariable NodeId="ns=1;s=DeviceConfig.Write.InputArguments" BrowseName="0:InputArguments" ParentNodeId="ns=1;s=DeviceConfig.Write" ValueRank="1" ArrayDimensions="2" DataType="Argument">
+    <DisplayName>InputArguments</DisplayName>
+    <References>
+      <Reference ReferenceType="HasProperty" IsForward="false">ns=1;s=DeviceConfig.Write</Reference>
+      <Reference ReferenceType="HasTypeDefinition">i=68</Reference>
+    </References>
+    <Value>
+      <uax:ListOfExtensionObject>
+        <uax:ExtensionObject>
+          <uax:TypeId>
+            <uax:Identifier>i=296</uax:Identifier>
+          </uax:TypeId>
+          <uax:Body>
+            <uax:Argument>
+              <uax:Name>FileHandle</uax:Name>
+              <uax:DataType>
+                <uax:Identifier>i=7</uax:Identifier>
+              </uax:DataType>
+              <uax:ValueRank>-1</uax:ValueRank>
+              <uax:ArrayDimensions />
+              <uax:Description>
+                <uax:Locale />
+                <uax:Text />
+              </uax:Description>
+            </uax:Argument>
+          </uax:Body>
+        </uax:ExtensionObject>
+        <uax:ExtensionObject>
+          <uax:TypeId>
+            <uax:Identifier>i=296</uax:Identifier>
+          </uax:TypeId>
+          <uax:Body>
+            <uax:Argument>
+              <uax:Name>Data</uax:Name>
+              <uax:DataType>
+                <uax:Identifier>i=15</uax:Identifier>
+              </uax:DataType>
+              <uax:ValueRank>-1</uax:ValueRank>
+              <uax:ArrayDimensions />
+              <uax:Description>
+                <uax:Locale />
+                <uax:Text />
+              </uax:Description>
+            </uax:Argument>
+          </uax:Body>
+        </uax:ExtensionObject>
+      </uax:ListOfExtensionObject>
+    </Value>
+  </UAVariable>
+  <UAObject NodeId="ns=1;s=Line1" BrowseName="1:Line1" ParentNodeId="ns=1;s=Plant">
+    <DisplayName>Line1</DisplayName>
+    <Description>Line1</Description>
+    <References>
+      <Reference ReferenceType="HasComponent" IsForward="false">ns=1;s=Plant</Reference>
+      <Reference ReferenceType="HasTypeDefinition">i=58</Reference>
+      <Reference ReferenceType="HasComponent">ns=1;s=Motor</Reference>
+      <Reference ReferenceType="HasComponent">ns=1;s=Temperature</Reference>
+      <Reference ReferenceType="HasComponent">ns=1;s=Pressure</Reference>
+      <Reference ReferenceType="HasComponent">ns=1;s=Recipe</Reference>
+      <Reference ReferenceType="HasComponent">ns=1;s=Samples</Reference>
+      <Reference ReferenceType="HasComponent">ns=1;s=Timestamp</Reference>
+      <Reference ReferenceType="HasComponent">ns=1;s=Blob</Reference>
+      <Reference ReferenceType="HasComponent">ns=1;s=OperatingRange</Reference>
+      <Reference ReferenceType="Organizes">ns=1;s=SharedConfig</Reference>
+    </References>
+  </UAObject>
+  <UAObject NodeId="ns=1;s=Motor" BrowseName="1:Motor" ParentNodeId="ns=1;s=Line1">
+    <DisplayName>Motor</DisplayName>
+    <Description>Motor</Description>
+    <References>
+      <Reference ReferenceType="HasComponent" IsForward="false">ns=1;s=Line1</Reference>
+      <Reference ReferenceType="HasTypeDefinition">i=58</Reference>
+      <Reference ReferenceType="HasComponent">ns=1;s=Speed</Reference>
+      <Reference ReferenceType="HasComponent">ns=1;s=Running</Reference>
+      <Reference ReferenceType="HasProperty">ns=1;s=SerialNumber</Reference>
+      <Reference ReferenceType="HasComponent">ns=1;s=Start</Reference>
+      <Reference ReferenceType="Organizes">ns=1;s=Plant</Reference>
+    </References>
+  </UAObject>
+  <UAVariable NodeId="ns=1;s=OperatingRange" BrowseName="1:OperatingRange" ParentNodeId="ns=1;s=Line1" DataType="Range">
+    <DisplayName>OperatingRange</DisplayName>
+    <Description>OperatingRange</Description>
+    <References>
+      <Reference ReferenceType="HasComponent" IsForward="false">ns=1;s=Line1</Reference>
+      <Reference ReferenceType="HasTypeDefinition">i=63</Reference>
+    </References>
+  </UAVariable>
+  <UAObject NodeId="ns=1;s=Plant" BrowseName="1:Plant" ParentNodeId="i=85">
+    <DisplayName>Plant</DisplayName>
+    <Description>Plant</Description>
+    <References>
+      <Reference ReferenceType="Organizes" IsForward="false">i=85</Reference>
+      <Reference ReferenceType="HasTypeDefinition">i=58</Reference>
+      <Reference ReferenceType="HasComponent">ns=1;s=Line1</Reference>
+      <Reference ReferenceType="Organizes">ns=1;s=SharedConfig</Reference>
+      <Reference ReferenceType="Organizes" IsForward="false">ns=1;s=Motor</Reference>
+    </References>
+  </UAObject>
+  <UAVariable NodeId="ns=1;s=Pressure" BrowseName="1:Pressure" ParentNodeId="ns=1;s=Line1" DataType="Double" AccessLevel="3" UserAccessLevel="3">
+    <DisplayName>Pressure</DisplayName>
+    <Description>Pressure</Description>
+    <References>
+      <Reference ReferenceType="HasComponent" IsForward="false">ns=1;s=Line1</Reference>
+      <Reference ReferenceType="HasTypeDefinition">i=63</Reference>
+    </References>
+  </UAVariable>
+  <UAVariable NodeId="ns=1;s=Recipe" BrowseName="1:Recipe" ParentNodeId="ns=1;s=Line1" DataType="String" AccessLevel="3" UserAccessLevel="3">
+    <DisplayName>Recipe</DisplayName>
+    <Description>Recipe</Description>
+    <References>
+      <Reference ReferenceType="HasComponent" IsForward="false">ns=1;s=Line1</Reference>
+      <Reference ReferenceType="HasTypeDefinition">i=63</Reference>
+    </References>
+  </UAVariable>
+  <UAVariable NodeId="ns=1;s=Running" BrowseName="1:Running" ParentNodeId="ns=1;s=Motor" DataType="Boolean" AccessLevel="3" UserAccessLevel="3">
+    <DisplayName>Running</DisplayName>
+    <Description>Running</Description>
+    <References>
+      <Reference ReferenceType="HasComponent" IsForward="false">ns=1;s=Motor</Reference>
+      <Reference ReferenceType="HasTypeDefinition">i=63</Reference>
+    </References>
+  </UAVariable>
+  <UAVariable NodeId="ns=1;s=Samples" BrowseName="1:Samples" ParentNodeId="ns=1;s=Line1" ValueRank="0" DataType="Double" AccessLevel="3" UserAccessLevel="3">
+    <DisplayName>Samples</DisplayName>
+    <Description>Samples</Description>
+    <References>
+      <Reference ReferenceType="HasComponent" IsForward="false">ns=1;s=Line1</Reference>
+      <Reference ReferenceType="HasTypeDefinition">i=63</Reference>
+    </References>
+  </UAVariable>
+  <UAVariable NodeId="ns=1;s=SerialNumber" BrowseName="1:SerialNumber" ParentNodeId="ns=1;s=Motor" DataType="String">
+    <DisplayName>SerialNumber</DisplayName>
+    <Description>SerialNumber</Description>
+    <References>
+      <Reference ReferenceType="HasProperty" IsForward="false">ns=1;s=Motor</Reference>
+      <Reference ReferenceType="HasTypeDefinition">i=68</Reference>
+    </References>
+  </UAVariable>
+  <UAObject NodeId="ns=1;s=SharedConfig" BrowseName="1:SharedConfig" ParentNodeId="i=85">
+    <DisplayName>SharedConfig</DisplayName>
+    <Description>SharedConfig</Description>
+    <References>
+      <Reference ReferenceType="Organizes" IsForward="false">i=85</Reference>
+      <Reference ReferenceType="HasTypeDefinition">i=58</Reference>
+      <Reference ReferenceType="HasComponent">ns=1;s=SharedThreshold</Reference>
+      <Reference ReferenceType="Organizes" IsForward="false">ns=1;s=Plant</Reference>
+      <Reference ReferenceType="Organizes" IsForward="false">ns=1;s=Line1</Reference>
+    </References>
+  </UAObject>
+  <UAVariable NodeId="ns=1;s=SharedThreshold" BrowseName="1:SharedThreshold" ParentNodeId="ns=1;s=SharedConfig" DataType="Double" AccessLevel="3" UserAccessLevel="3">
+    <DisplayName>SharedThreshold</DisplayName>
+    <Description>SharedThreshold</Description>
+    <References>
+      <Reference ReferenceType="HasComponent" IsForward="false">ns=1;s=SharedConfig</Reference>
+      <Reference ReferenceType="HasTypeDefinition">i=63</Reference>
+    </References>
+  </UAVariable>
+  <UAVariable NodeId="ns=1;s=Speed" BrowseName="1:Speed" ParentNodeId="ns=1;s=Motor" DataType="Double" AccessLevel="3" UserAccessLevel="3">
+    <DisplayName>Speed</DisplayName>
+    <Description>Speed</Description>
+    <References>
+      <Reference ReferenceType="HasComponent" IsForward="false">ns=1;s=Motor</Reference>
+      <Reference ReferenceType="HasTypeDefinition">i=63</Reference>
+    </References>
+  </UAVariable>
+  <UAMethod NodeId="ns=1;s=Start" BrowseName="1:Start" ParentNodeId="ns=1;s=Motor">
+    <DisplayName>Start</DisplayName>
+    <Description>Start</Description>
+    <References>
+      <Reference ReferenceType="HasComponent" IsForward="false">ns=1;s=Motor</Reference>
+      <Reference ReferenceType="HasProperty">ns=1;i=1</Reference>
+      <Reference ReferenceType="HasProperty">ns=1;i=2</Reference>
+    </References>
+  </UAMethod>
+  <UAVariable NodeId="ns=1;s=Temperature" BrowseName="1:Temperature" ParentNodeId="ns=1;s=Line1" DataType="Double" AccessLevel="3" UserAccessLevel="3">
+    <DisplayName>Temperature</DisplayName>
+    <Description>Temperature</Description>
+    <References>
+      <Reference ReferenceType="HasComponent" IsForward="false">ns=1;s=Line1</Reference>
+      <Reference ReferenceType="HasTypeDefinition">i=63</Reference>
+      <Reference ReferenceType="HasProperty">ns=1;s=Temperature.EngineeringUnits</Reference>
+      <Reference ReferenceType="HasProperty">ns=1;s=Temperature.EURange</Reference>
+    </References>
+  </UAVariable>
+  <UAVariable NodeId="ns=1;s=Temperature.EURange" BrowseName="0:EURange" ParentNodeId="ns=1;s=Temperature" DataType="Range">
+    <DisplayName>EURange</DisplayName>
+    <Description>EURange</Description>
+    <References>
+      <Reference ReferenceType="HasProperty" IsForward="false">ns=1;s=Temperature</Reference>
+      <Reference ReferenceType="HasTypeDefinition">i=68</Reference>
+    </References>
+  </UAVariable>
+  <UAVariable NodeId="ns=1;s=Temperature.EngineeringUnits" BrowseName="0:EngineeringUnits" ParentNodeId="ns=1;s=Temperature" DataType="EUInformation">
+    <DisplayName>EngineeringUnits</DisplayName>
+    <Description>EngineeringUnits</Description>
+    <References>
+      <Reference ReferenceType="HasProperty" IsForward="false">ns=1;s=Temperature</Reference>
+      <Reference ReferenceType="HasTypeDefinition">i=68</Reference>
+    </References>
+  </UAVariable>
+  <UAVariable NodeId="ns=1;s=Timestamp" BrowseName="1:Timestamp" ParentNodeId="ns=1;s=Line1" DataType="DateTime" AccessLevel="3" UserAccessLevel="3">
+    <DisplayName>Timestamp</DisplayName>
+    <Description>Timestamp</Description>
+    <References>
+      <Reference ReferenceType="HasComponent" IsForward="false">ns=1;s=Line1</Reference>
+      <Reference ReferenceType="HasTypeDefinition">i=63</Reference>
+    </References>
+  </UAVariable>
+  <UAObject NodeId="ns=2;s=Extra" BrowseName="2:Extra" ParentNodeId="i=85">
+    <DisplayName>Extra</DisplayName>
+    <Description>Extra</Description>
+    <References>
+      <Reference ReferenceType="Organizes" IsForward="false">i=85</Reference>
+      <Reference ReferenceType="HasTypeDefinition">i=58</Reference>
+      <Reference ReferenceType="HasComponent">ns=2;s=ExtraValue</Reference>
+    </References>
+  </UAObject>
+  <UAVariable NodeId="ns=2;s=ExtraValue" BrowseName="2:ExtraValue" ParentNodeId="ns=2;s=Extra" DataType="Int64">
+    <DisplayName>ExtraValue</DisplayName>
+    <Description>ExtraValue</Description>
+    <References>
+      <Reference ReferenceType="HasComponent" IsForward="false">ns=2;s=Extra</Reference>
+      <Reference ReferenceType="HasTypeDefinition">i=63</Reference>
+    </References>
+  </UAVariable>
+</UANodeSet>

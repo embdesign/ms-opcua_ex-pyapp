@@ -22,10 +22,27 @@ patterns from it, never import it, never edit it. The DCP project is likewise un
   guards that every `cli*.py` module, entry point and doc mention stay in step.
   The version is read from the installed distribution metadata; `pyproject.toml` +
   `uv sync` is the only place to bump it.
-- Status: **Phase 1 in progress** — pure domain, protocol layer, composition root,
-  demo server and the GUI shell (activity bar, Connection/Address-space pages,
-  Inspector/Log docks, themes) are implemented and tested; the connect → browse →
-  inspect → disconnect vertical slice runs in the GUI tests.
+- Status: **Phase 2 in progress** — the pure domain, protocol layer, composition
+  root, demo server and the GUI shell (activity bar, Connection/Address-space
+  pages, Inspector/Log docks, themes) are implemented and tested, and the
+  read-only engineering services are in place: bounded downloads, JSON/CSV/
+  NodeSet2 export/import, comparison, server diagnostics, live monitoring,
+  events, condition-state reads, history reads, trends, functional checks and
+  JSON/HTML reports. The GUI now hosts nine pages (Connection, Server, Address
+  space, Live monitor, Events, History, Tests, Compare, Export) wired through
+  `main_window.py`; the graph-aware browser (`gui/tabs/browser_tab.py`) is the
+  full inspection tree. The Qt-free CLIs `opcua-wb-export`, `opcua-wb-compare`,
+  `opcua-wb-read`, `opcua-wb-monitor`, `opcua-wb-events`, `opcua-wb-conditions`,
+  `opcua-wb-history`, `opcua-wb-status` and `opcua-wb-check` are thin front ends
+  over the same services. `cli_events.py` is the read-only twin (live events,
+  stored events, unguarded ConditionRefresh); its guarded A&C calls and the
+  guarded CLIs (`write`, `nodes`, `file`, `sequence`) arrive with Phase 5,
+  together with `write_service`'s send paths (`HistoryUpdate`, `condition_action`).
+  The Events page exposes only the **unguarded** ConditionRefresh; the guarded
+  condition method buttons (Acknowledge/Confirm/Enable/Disable/AddComment) arrive
+  with Phase 5. `history_service`'s HistoryUpdate and `write_service`'s write/call
+  send paths are implemented and unit-tested but **dormant** — `client_service`
+  exposes no guarded method, so no Phase-2 page or CLI can reach them.
 
 ## Commands (verified)
 
@@ -39,6 +56,16 @@ uv run ruff check src tests scripts           # lint gate
 uv run mypy                                   # typing gate for the pure modules
 uv run opcua-workbench                        # launch the GUI
 uv run opcua-wb-demo-server                   # local demo server on a free port
+uv run opcua-wb-export --help                 # headless NodeSet2/JSON/CSV export
+uv run opcua-wb-compare --help                # headless comparison of two servers
+uv run opcua-wb-read --help                   # headless attribute read
+uv run opcua-wb-monitor --help                # headless live data-change monitor
+uv run opcua-wb-events --help                 # headless live/stored events (read-only)
+uv run opcua-wb-conditions --help             # headless alarm summary (read-only)
+uv run opcua-wb-history --help                # headless history read
+uv run opcua-wb-status --help                 # headless ServerStatus/diagnostics read
+uv run opcua-wb-check --help                  # headless functional checks
+uv run python scripts/generate_example_nodeset.py  # regenerate examples/demo-nodeset2.xml
 ```
 
 - `tests/conftest.py` redirects `XDG_CONFIG_HOME`/`APPDATA` to a temp dir and

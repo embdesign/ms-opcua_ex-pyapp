@@ -114,13 +114,309 @@ UaSession.read(ua.ReadParameters)          -> list[ua.DataValue]
 * `Node.add_object(nodeid, browsename)` / `Node.add_variable(nodeid, browsename, val)`
   / `Node.add_method(nodeid, browsename, callback, [input variant types],
   [output variant types])`.
+* `create_custom_data_type(idx, name, basetype, properties=None, description=None)` is a
+  coroutine; its `properties=` shortcut reuses the DataType's own NodeId for every member
+  node and fails with `BadNodeIdExists` when `idx` is a `NodeId` — this project adds
+  properties explicitly.
+* `Server.historize_node_data_change(node, period, count, ...)` and
+  `Server.historize_node_event(node, period, count)` register nodes with the in-memory
+  `HistoryManager`; the event generator must exist **before** `historize_node_event`
+  (it resolves the event type through the `GeneratesEvent` reference). The demo server
+  historizes Temperature/Speed and the Server object's events behind `--history`.
+* `await server.get_event_generator(etype, emitting_node)` returns an `EventGenerator`;
+  `await generator.trigger(message="…")` publishes one event and sets the source's
+  `EventNotifier`. The asyncua server (2.1.0) supports event monitored items **only on
+  the Server object** — any other source is answered `BadServiceUnsupported`.
+* `InternalServer.bind_condition_methods` defaults to `False` (the standard condition
+  method nodes exist without callbacks); the demo server sets it to `True` before
+  `Server.init()` so `ConditionRefresh` is callable.
+* `XmlExporter(server_or_client, export_values=False)` with `build_etree(node_list,
+  add_all_namespaces=False)`, `build_etree_chunked(...)`, `write_xml(path, pretty=True)`
+  — no `export_xml_node` helper.
+
+## Subscription (live monitor and the functional test suite)
+
+* `await client.create_subscription(period, handler, publishing=True, queue_maxsize=1000,
+  overflow=OverflowPolicy.DROP_OLDEST)` returns a `Subscription`; internally it creates
+  the subscription, applies the server's revised parameters and registers it on the client.
+* `Subscription.parameters` holds the **effective** parameters after the server's
+  revision; a later `update(requested)` copies the **requested** values into it (the
+  revised value is in the returned `ModifySubscriptionResult`).
+* `Subscription.subscribe_data_change(nodes, attr=AttributeIds.Value, queuesize=0,
+  monitoring=MonitoringMode.Reporting, sampling_interval=50.0)` returns **an int for a
+  single node**, or a list of `int | StatusCode` for several — handle both shapes.
+* Handlers: `DataChangeNotificationHandler` (sync) and `DataChangeNotificationHandlerAsync`
+  (coroutine). Both receive `(node, val, data)`; the StatusCode is at
+  `data.monitored_item.Value.StatusCode`.
+* **A newly created monitored item reports its current value immediately.** A constant
+  variable produces exactly one notification; "no further change" is not a broken
+  subscription (the functional suite asserts this against the demo server).
+* `await subscription.unsubscribe(handle | [handles])` and `await subscription.delete()`;
+  `delete()` tolerates a transport that is already gone.
+* `subscribe_data_change()` has **no filter parameter**; a `DataChangeFilter` requires
+  the low-level path: `ua.MonitoredItemCreateRequest` (`ItemToMonitor` = `ReadValueId`,
+  `MonitoringMode`, `RequestedParameters` = `ua.MonitoringParameters` with a unique
+  `ClientHandle`) through `await subscription.create_monitored_items([...])`.
+* `ua.DataChangeFilter: Trigger, DeadbandType, DeadbandValue`; `DeadbandType.None_ = 0`,
+  `Absolute = 1`, `Percent = 2` (percent needs an `EURange` property).
+* Runtime changes: `set_monitoring_mode(...)` applies to **all** items and returns a
+  StatusCode list; `modify_monitored_item(handle, new_samp_time, new_queuesize,
+  mod_filter_val=-1)` keeps the filter at `-1`; `set_publishing_mode(bool)` only pauses
+  publishing.
+
+## Event subscriptions (`opcua/event_service.py`)
+
+* `await subscription.subscribe_events(sourcenode=ObjectIds.Server,
+  evtypes=ObjectIds.BaseEventType, evfilter=None, queuesize=0,
+  where_clause_generation=True)` returns **one int handle** per call; it subscribes the
+  source's `AttributeIds.EventNotifier`.
+* With `evfilter=None` asyncua builds the filter from the server's event type; `WhereClause`
+  generation is skipped for `BaseEventType`. The project always builds its own filter
+  (`build_event_filter`) so live and stored reads select the same fields.
+* The handler implements `event_notification(event: Event)` (coroutine); `asyncua.common.
+  events.Event` exposes each selected field as an attribute named after the clause.
+  `EventId` is bytes, `Message` a `LocalizedText`; fields are raw values, not `Variant`s.
+* Subscribing one source at a time is deliberate: the single-node path raises
+  `UaStatusCodeError` on a bad StatusCode, so per-source isolation needs one call per source.
+* Condition fields: subscribing `ConditionType` (`i=2782`) or a subtype selects
+  `AckedState`, `ConfirmedState`, `EnabledState`, `Retain`, `ConditionName`, `BranchId`
+  plus a `NodeId` field carrying the condition node.
+
+## ConditionRefresh (`write_service.refresh_conditions`)
+
+* `ConditionRefresh` is the standard method `i=3875` (`ua.ObjectIds.
+  ConditionType_ConditionRefresh`), a component of the `ConditionType` object `i=2782`,
+  with one `UInt32` input (`SubscriptionId`) and no output. Only `ConditionRefresh` is
+  called; there is no `ConditionRefresh2` path.
+* The call is an ordinary `CallMethodRequest` on the ConditionType object; a refusal
+  arrives as `UaStatusCodeError` (`BadSubscriptionIdInvalid` for an unknown id).
+* asyncua's server dispatches a method call by `MethodId` only, so the parent object
+  merely has to exist; `bind_condition_methods` must be `True` (the demo server sets it).
+* The server's evidence is a `RefreshStartEventType` (`i=2787`) / `RefreshEndEventType`
+  (`i=2788`) pair plus one notification per retained condition; a where clause can hide
+  them, so their absence is **reported, never treated as a failure of the call**.
+* It stores nothing, so it needs no confirmation dialog — but the project still records a
+  `WriteAuthority` (`operator-dialog`) and sends it through `write_service`.
+
+## Condition state objects (`opcua/condition_state.py`)
+
+* The A&C state variables are **components** of the condition object (`AckedState`,
+  `ConfirmedState`, `EnabledState`, `Retain`), found by browsing `HierarchicalReferences`
+  (forward, subtypes) — a `HasProperty`-only browse does not find them. There are **no
+  `ua.ObjectIds` constants** for them; they are resolved by BrowseName in namespace 0.
+* A TwoState variable's machine-readable state is its own Boolean `Id` property
+  (`HasProperty`); `Value` is a LocalizedText. `Retain` is a plain Boolean. A state the
+  condition does not expose is reported as *not exposed*, never as `False`.
+* The asyncua demo server has no condition object; the integration test creates one with
+  `add_object` + `add_variable` + `add_property`.
+
+## Stored events (`event_service.read_event_history`)
+
+* `Session.history_read` with `ua.ReadEventDetails` (`StartTime`, `EndTime`,
+  `NumValuesPerNode`, `Filter`) returns `HistoryData` of type `ua.HistoryEvent` whose
+  `Events` is a list of `ua.HistoryEventFieldList` holding raw `ua.Variant`s in
+  `SelectClauses` order.
+* `asyncua.common.events.Event.from_event_fields(select_clauses, fields)` rebuilds an
+  `Event` with `data_types`, so the live and stored paths share one notification builder.
+  `ReadEventDetails` always needs a `Filter` (unlike live subscriptions).
+* The server answers stored-event reads only for historized sources
+  (`historize_node_event`); the in-memory store returns **newest-first** and never a
+  continuation point.
+
+## HistoryUpdate (`history_service`, dormant until Phase 5)
+
+Implemented and unit-tested (`tests/unit/test_history_update.py`) but **not reachable**
+from any Phase-2 page or CLI: `client_service` exposes no HistoryUpdate method until the
+guarded surface arrives.
+
+* `Session.history_update(params)` takes `ua.HistoryUpdateParameters` and returns one
+  `ua.HistoryUpdateResult` per detail. There is no `Client.history_update` beyond the
+  session delegation.
+* `ua.PerformUpdateType` is **Insert=1, Replace=2, Update=3, Remove=4** — there is no
+  Delete member; deleting a raw range is `ua.DeleteRawModifiedDetails`
+  (`IsDeleteModified=False`).
+* asyncua's server has two refusal shapes: `BadNotWritable` per detail for an
+  administrator, and a ServiceFault `BadUserAccessDenied` (raised `UaStatusCodeError`)
+  for a `User` role. Both are reported, never raised.
+
+## Server status and diagnostics (`opcua/server_diagnostics.py`)
+
+* Standard namespace-0 variables: State 2259, CurrentTime 2258, StartTime 2257,
+  SecondsTillShutdown 2992, ShutdownReason 2993, ServerDiagnostics/EnabledFlag 2294,
+  ServerDiagnosticsSummary 2275 with counters 2276–2288/3705, capability limits
+  MaxNodesPerRead 11705, MaxNodesPerBrowse 11710, MaxMonitoredItemsPerCall 11714,
+  MaxBrowseContinuationPoints 2735, MaxSessions 24095, MaxSubscriptions 24096,
+  MinSupportedSampleRate 2272.
+* `State` is a `ServerState` enum decoded to a number (`0` = Running); uptime is computed
+  client-side from CurrentTime − StartTime.
+* **asyncua 2.1.0's demo server returns Good StatusCodes with null values** for many of
+  these. Good-null means "not provided", never zero; only Bad StatusCodes are errors.
+
+## Raw history (`opcua/history_service.py`)
+
+* `Session.history_read(ua.HistoryReadParameters)` returns one `ua.HistoryReadResult` per
+  `NodesToRead` entry. There is **no `Client.history_read`** in 2.1.0 — the call goes
+  through the session.
+* `ua.ReadRawModifiedDetails`: `IsReadModified`, `StartTime`, `EndTime`,
+  `NumValuesPerNode`, `ReturnBounds`. An open range is `ua.get_win_epoch()` on both ends.
+* Results carry `StatusCode`, `ContinuationPoint` (bytes, empty when done) and
+  `HistoryData.DataValues`. The asyncua server returns **newest-first**; the client sorts
+  ascending. Continuation points are released via `ReleaseContinuationPoints`.
+* asyncua 2.1.0 has **no** client helper for processed/aggregate/at-time history
+  (`read_processed_history`, `read_at_time`, `read_events` do not exist).
+* A non-historized node yields a **Good StatusCode with zero values**; the client reports
+  it together with the `Historizing` attribute (20) instead of raising.
+
+## Server directory / FindServers (`session_setup.discover_servers`)
+
+* `Client.find_servers(uris=None)` builds `ua.FindServersParameters` and answers on a
+  plain `SecurityPolicyNone` channel: no session, no identity, no certificate approval.
+* `ua.ApplicationDescription` fields: `ApplicationUri`, `ProductUri`, `ApplicationName`
+  (LocalizedText, **text-first** constructor), `ApplicationType`, `DiscoveryUrls`.
+* `ServerUris` is a **prefix match on the application URI split by `:`** in asyncua's
+  server, so `urn:opcua-workbench` matches `urn:opcua-workbench:demo:server`.
+* The demo server implements FindServers and returns itself
+  (`urn:opcua-workbench:demo:server`, type `ClientAndServer`).
+* `Client.find_servers_on_network()` exists but the asyncua server answers
+  `BadUserAccessDenied`; no multicast/LDS path is offered.
+
+## Connection recovery (`session_setup`, opt-in check)
+
+* With `auto_reconnect=False` a closed channel makes the next request fail
+  (`ConnectionError`) and `client.state` becomes `disconnected`.
+* With `auto_reconnect=True` (passed with `reconnect_max_delay=30`), `connect()` starts a
+  supervisor task: on transport loss the state becomes `reconnecting`, the supervisor
+  re-opens socket, channel and session with exponential backoff and re-creates live
+  subscriptions. Requests during a retry wait at most `reconnect_request_timeout`.
+* `client.uaclient.session` is reused across that reconnect, which is why the code always
+  reaches the session through the client, never a cached object. The functional suite's
+  recovery check **observes** the state instead of calling `connect()` again.
+
+## Browse filters (`models.BrowseOptions`, `opcua/browse.py`)
+
+* `ua.BrowseDescription` = `NodeId`, `BrowseDirection`, `ReferenceTypeId`,
+  `IncludeSubtypes`, `NodeClassMask`, `ResultMask`; `ua.BrowseDirection` members are
+  `Forward`, `Inverse`, `Both`; `ua.NodeClassMask` is a bit mask from `ua.NodeClass`.
+* asyncua's demo server **does** honour `ReferenceTypeId`, `IncludeSubtypes`,
+  `NodeClassMask` and `BrowseDirection` (unlike `IndexRange`/`TimestampsToReturn`, which
+  it ignores).
+* `ua.NodeId.from_string()` raises `ua.UaStringParsingError` for a malformed string; the
+  project maps it to `InvalidNodeIdError` so a typo never reaches the socket layer.
+
+## Value read options (`opcua/value_read.py`)
+
+* `ua.ReadParameters`: `MaxAge`, `TimestampsToReturn`, `NodesToRead`; `ua.ReadValueId`:
+  `NodeId`, `AttributeId`, `IndexRange`, `DataEncoding`. asyncua's plain read leaves
+  `MaxAge = 0` and `TimestampsToReturn = Source`.
+* `ua.TimestampsToReturn` members: `Source`, `Server`, `Both`, `Neither`, `Invalid`.
+* **asyncua's demo server accepts `IndexRange` and `TimestampsToReturn` and ignores
+  them**: asking for `1:3` on `ns=2;s=Samples` returns the full array. The client
+  therefore reports the requested options and lets the server be authoritative.
+* `MaxAge` is `uint32`; a `QSpinBox` is int32, so the GUI caps at 2 147 483 647 while the
+  model accepts the full protocol range.
+
+## Engineering units and value range (`opcua/engineering.py`)
+
+* `EngineeringUnits` (`EUInformation`, `ua.ObjectIds.EUInformation = 887`) and `EURange`
+  (`Range`, `ua.ObjectIds.Range = 884`) are **properties** with a namespace-0 BrowseName.
+  An **instance** property has a server-assigned NodeId, so it must be found by browsing
+  `HasProperty` and matching the BrowseName — reading a well-known NodeId would read the
+  type declaration, not the node.
+* `session.read(...)` decodes the `ExtensionObject` into `ua.EUInformation` / `ua.Range`
+  when the TypeId is a known standard DataType; a Good status with an unexpected type is
+  reported as a decode problem, never guessed at.
+* The demo server creates the properties with
+  `Node.add_property(..., varianttype=ua.VariantType.ExtensionObject, datatype=...)`.
+
+## NodeSet2 export (`opcua/nodeset2.py`)
+
+* `XmlExporter(client, export_values=False)`; `build_etree(node_list,
+  add_all_namespaces=False)`; `write_xml(path, pretty=True)`.
+* **Value export is a single global switch** (`add_etree_variable` passes
+  `self._export_values` down). To write method arguments without enabling value export
+  everywhere, a second exporter with `export_values=True` shares the main exporter's
+  `_addr_idx_to_xml_idx` mapping and its `<Value>` element is transplanted by NodeId.
+* `_add_namespaces` builds the file's namespace table from the **session** namespace array
+  of the written nodes — never assume the session index equals the file index.
+* A `<UADataType>` without a `DataTypeDefinition` breaks asyncua's importer, so such
+  DataTypes are excluded from the file.
+* `Server.import_xml(xmlstring=...)` is the independent verifier used by the tests: it
+  fails on a missing `ParentNodeId` and warns about dangling references.
+
+## NodeSet2 import (`exporters/nodeset2_loader.py`)
+
+* The `UANodeSet` schema gives defaults: `ValueRank` = **-1**, `AccessLevel` /
+  `UserAccessLevel` = **1** (`CurrentRead`). An absent attribute means that value, not
+  "unknown" — but an absent `ArrayDimensions` is *not* a schema default and stays `None`
+  ("not stated"), because a non-array Variable has none.
+* asyncua's `XmlExporter` omits exactly those defaults, so an asyncua-written file cannot
+  express an access level of 0; the live side remains the authority on `0`.
+* Values are `uax:` elements in `http://opcfoundation.org/UA/2008/02/Types.xsd`; the
+  `<Aliases>` block means `DataType="Double"` and `ReferenceType="HasProperty"` must be
+  resolved before they are NodeIds.
+* The loader refuses any document containing `<!DOCTYPE` or `<!ENTITY` rather than
+  relying on parser defaults (`xml.etree` expands internal entities).
+
+## Server-driven write typing (`opcua/type_support.py`, dormant until Phase 5)
+
+Used only by the dormant `write_service` / `history_service` send paths; unit-tested in
+`tests/unit/test_type_support.py`.
+
+* `ua.AttributeIds.DataTypeDefinition` (value `23`) reads a **decoded**
+  `ua.EnumDefinition` or `ua.StructureDefinition`. `ua.EnumDefinition.Fields` is a list of
+  `ua.EnumField` (**not** `ua.EnumValueType`).
+* `ua.StructureField` = `Name`, `Description`, `DataType`, `ValueRank`, `ArrayDimensions`,
+  `MaxStringLength`, `IsOptional` (**default `True`**).
+* Encoding a structure for a write is `ua.ExtensionObject(TypeId=<DefaultEncodingId>,
+  Body=struct_to_binary(...))` inside `ua.Variant(value, VariantType.ExtensionObject)`.
+  `ua.datatype_to_varianttype` raises for a custom DataType, so enumerations are sent as
+  explicit `Int32` and structures as `ExtensionObject`.
+* `Node.read_data_type()` may return a `TwoByte` NodeId for built-ins: compare
+  `NamespaceIndex == 0` and `isinstance(identifier, int)`, never the NodeIdType.
+
+## Browse-path resolution (`opcua/path_support.py`)
+
+* asyncua's `Client` has **no** `translate_browsepaths_to_nodeids`; the service lives on
+  `client.uaclient` (and its session). `ua.BrowsePath(StartingNode, RelativePath)`
+  expects **`ua.RelativePath(Elements=[...])`**, not a plain list.
+* `ua.RelativePathElement(ReferenceTypeId, IsInverse, IncludeSubtypes, TargetName)`;
+  `TargetName` is a `ua.QualifiedName`. A complete match reports
+  `RemainingPathIndex = 0xFFFFFFFF`; a partial target is refused.
+* `TargetId` is an `ua.ExpandedNodeId`; a URI-bearing target must be refused or mapped
+  explicitly, never stringified blindly.
+* The demo server implements the service; the virtual-node web makes
+  `tests/integration/test_path_resolution.py` a real end-to-end test.
+
+## Certificate chains and CRLs (`opcua/certificate_chain.py`, `cli.py`)
+
+* `cryptography` 50.0.2 provides `x509.Certificate.verify_directly_issued_by(issuer)`
+  (signature **and** CA-ness), `fingerprint(hashes.SHA256())`,
+  `load_pem_x509_crl` / `load_der_x509_crl`, `is_signature_valid`,
+  `get_revoked_certificate_by_serial_number`, `last_update_utc` / `next_update_utc`.
+* A built CRL **must** have a `next_update` (`sign()` raises otherwise), so
+  `next_update_utc` is always a datetime for a valid CRL.
+* `cryptography.x509.verification` requires a DNS/IP subject, which an OPC UA application
+  certificate does not reliably carry — the project builds chains with
+  `verify_directly_issued_by` over operator-stored certificates instead. No OCSP request
+  is ever made.
+* Only trust-store **entries** (approved fingerprints) authorise a connection; an anchor
+  or CRL never makes a certificate acceptable.
+
+## Qt stability: the PySide6 pin
+
+* **PySide6 6.12.0 aborts the interpreter** (`none_dealloc: deallocating None`) after a few
+  hundred `QTreeWidgetItem` rows are created, populated and discarded — a Shiboken/QVariant
+  refcount regression, not application logic. 6.11.3 survives 100 000 items.
+* The project pins **`PySide6==6.11.3`**; `tests/integration/test_pyside_stability.py`
+  runs the same churn in a subprocess, so an upgrade fails a test instead of crashing the
+  GUI in production.
 
 ## Sections to add with their phases
 
 The following capabilities are **not implemented yet** and have no verified API here;
 each must be verified against the installed package (and recorded in this document)
-before it is coded: subscriptions and data-change filters (Phase 3), events and stored
-events (Phase 3), history read/update (Phase 3), server status/diagnostics (Phase 3),
-NodeSet2 export and dependency collection (Phase 2), address-space comparison (Phase 2),
-certificate chains and CRLs (Phase 5), guarded writes and method calls (Phase 5),
-AddNodes/DeleteNodes (Phase 5), device files (Phase 5), sequences (Phase 5).
+before it is coded: recording storage (Phase 4), guarded interactive writes and method
+calls with preview/authority/read-back and the guarded CLIs (Phase 5), metadata attribute
+writes (Phase 5), AddNodes/DeleteNodes (Phase 5), device files (Phase 5), sequences
+(Phase 5). `history_service`'s HistoryUpdate and `write_service`'s send paths are already
+verified above but stay dormant (no reachable caller) until Phase 5 wires them.

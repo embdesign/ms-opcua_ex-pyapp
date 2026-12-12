@@ -31,6 +31,10 @@ _PURE_MODULES = (
     "opcua_workbench.formatting",
     "opcua_workbench.errors",
     "opcua_workbench.logging_setup",
+    "opcua_workbench.exporters",
+    "opcua_workbench.compare",
+    "opcua_workbench.reporting",
+    "opcua_workbench.trend",
 )
 
 _PROBE = """

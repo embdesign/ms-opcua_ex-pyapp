@@ -11,15 +11,31 @@ palette, themes).
 
 The application is being built phase by phase per `PROMPT.md`.
 
-Status: **Phase 1 in progress**. The connect → browse → inspect → disconnect
-vertical slice works end to end (GUI pages, docks, themes, demo server):
+Status: **Phase 2 complete** (pending review). The connect → browse → inspect →
+disconnect vertical slice works end to end (GUI pages, docks, themes, demo server),
+and the read-only engineering workflows are in place: graph-aware browsing and node
+inspection, bounded address-space downloads, JSON/CSV/NodeSet2 export and import,
+snapshot comparison, server diagnostics, live monitoring, events, condition-state
+reads, history reads, trends, functional checks and JSON/HTML reports. The GUI hosts
+nine pages (Connection, Server, Address space, Live monitor, Events, History, Tests,
+Compare, Export). The Qt-free headless CLIs over the same services:
 
 ```bash
 uv sync
 uv run opcua-workbench        # launch the GUI
 uv run opcua-wb-demo-server   # a local demo server to connect to
 uv run pytest                 # run the test suite
+
+uv run opcua-wb-export --help       # headless NodeSet2/JSON/CSV export
+uv run opcua-wb-compare --help      # headless comparison of two servers
+uv run opcua-wb-read --help         # headless attribute read
+uv run opcua-wb-monitor --help      # headless live data-change monitor
+uv run opcua-wb-events --help       # headless live/stored events (read-only)
+uv run opcua-wb-conditions --help   # headless alarm summary (read-only)
+uv run opcua-wb-history --help      # headless history read
+uv run opcua-wb-status --help       # headless ServerStatus/diagnostics read
+uv run opcua-wb-check --help        # headless functional checks
 ```
 
-The remaining phases (export, monitoring, recording, guarded writes, headless
-CLIs, packaging) are planned in `PROMPT.md` and marked as such in `AGENTS.md`.
+The remaining phases (workbench ergonomics, recording, guarded writes,
+packaging) are planned in `PROMPT.md` and marked as such in `AGENTS.md`.

@@ -52,9 +52,18 @@ dev = [
 [project.scripts]
 opcua-workbench = "opcua_workbench.gui.app:main"
 opcua-wb-demo-server = "opcua_workbench.demo.demo_server:main"
-# The Qt-free headless CLIs (opcua-wb-export, opcua-wb-read, ...) are added with their
-# phases; each is a thin front end over the same services the GUI uses, never a second
-# implementation.
+# The Qt-free headless CLIs are thin front ends over the same services the GUI
+# uses, never a second implementation. The guarded CLIs (write, nodes, file,
+# sequence, events) arrive with Phase 5.
+opcua-wb-export = "opcua_workbench.cli:main"
+opcua-wb-compare = "opcua_workbench.cli_compare:main"
+opcua-wb-read = "opcua_workbench.cli_read:main"
+opcua-wb-monitor = "opcua_workbench.cli_monitor:main"
+opcua-wb-events = "opcua_workbench.cli_events:main"
+opcua-wb-conditions = "opcua_workbench.cli_conditions:main"
+opcua-wb-status = "opcua_workbench.cli_status:main"
+opcua-wb-check = "opcua_workbench.cli_check:main"
+opcua-wb-history = "opcua_workbench.cli_history:main"
 
 [build-system]
 requires = ["hatchling"]
@@ -92,12 +101,16 @@ ignore = ["E501"]
 python_version = "3.11"
 files = [
     "src/opcua_workbench/models",
+    "src/opcua_workbench/exporters",
+    "src/opcua_workbench/compare.py",
     "src/opcua_workbench/defaults.py",
     "src/opcua_workbench/config.py",
     "src/opcua_workbench/project.py",
     "src/opcua_workbench/errors.py",
     "src/opcua_workbench/logging_setup.py",
     "src/opcua_workbench/formatting.py",
+    "src/opcua_workbench/reporting.py",
+    "src/opcua_workbench/trend.py",
 ]
 check_untyped_defs = true
 ignore_missing_imports = true

@@ -86,3 +86,72 @@ async def test_cli_history_csv_contains_a_header_and_all_rows(historized_model, 
     assert len(lines) == 4  # header + three values
     assert [float(line.rsplit(",", 1)[1]) for line in lines[1:]] == pytest.approx([21.5, 22.0, 22.5])
 
+
+async def test_cli_history_refuses_an_unconfirmed_update(historized_model, tmp_path, capsys) -> None:
+    code = await asyncio.to_thread(
+        cli_history.main,
+        _argv(
+            tmp_path,
+            historized_model,
+            "--update",
+            "insert",
+            "--entry",
+            "2026-11-21T10:00:00Z=21.5",
+        ),
+    )
+
+    assert code == 2
+    assert "--confirm" in capsys.readouterr().err
+
+
+async def test_cli_history_refuses_an_update_without_the_master_enable(
+    historized_model, tmp_path, capsys, monkeypatch
+) -> None:
+    # --confirm alone is not enough: the guarded-operations master enable is the
+    # second half of the gate, and a refused update never connects.
+    monkeypatch.setattr(cli_history, "_master_enabled", lambda: False)
+    code = await asyncio.to_thread(
+        cli_history.main,
+        _argv(
+            tmp_path,
+            historized_model,
+            "--update",
+            "insert",
+            "--entry",
+            "2026-11-21T10:00:00Z=21.5",
+            "--confirm",
+        ),
+    )
+
+    assert code == 2
+    assert "Allow guarded operations" in capsys.readouterr().err
+
+
+async def test_cli_history_update_reports_the_demo_refusal(
+    historized_model, tmp_path, capsys, monkeypatch
+) -> None:
+    # With both halves of the gate open the request is prepared, sent once and
+    # reported honestly. The demo's in-memory historian refuses the insert, and
+    # the document says so — a refusal is reported, never turned into success.
+    monkeypatch.setattr(cli_history, "_master_enabled", lambda: True)
+    code = await asyncio.to_thread(
+        cli_history.main,
+        _argv(
+            tmp_path,
+            historized_model,
+            "--update",
+            "insert",
+            "--entry",
+            "2026-11-21T10:00:00Z=21.5",
+            "--confirm",
+            "--json",
+        ),
+    )
+
+    assert code == 3
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["format"] == "opcua-wb-history-update"
+    assert payload["version"] == 1
+    assert payload["result"]["action"] == "insert"
+    assert payload["result"]["status_code"] != "Good"
+

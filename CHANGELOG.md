@@ -510,3 +510,24 @@ the installed distribution metadata (`pyproject.toml` is the only place to bump 
   sent and the refusal names the setting. `--refresh` stays unguarded. The
   result line is the safety-relevant `condition_action_result_text`, printed even
   with `--quiet`.
+
+### Added — Phase 5, Increment 6 (History guarded update, guarded CLI update)
+- The History page (`gui/tabs/history_tab.py`, `Alt+6`) gains the one **guarded**
+  **Write history…** send: a `HistoryUpdate` that inserts, replaces or deletes
+  stored values on the same node. It previews through `history_update_preview`,
+  confirms with `operator_text.history_update_confirmation`, sends one
+  `write_history` request (never retried) and reads the affected range back as
+  evidence, not proof. Like the other guarded surfaces it sits behind the master
+  enable: while it is off the button is disabled, a banner names the setting, a
+  programmatic call to `_on_history_write` still refuses and records a
+  `guarded-operation`/`skipped` audit row, and the bounded raw/aggregate read, the
+  trend and *Export values…* keep working. The settings dialog unlocks the page
+  live via `HistoryTab.refresh_master_enable`. The page now takes the
+  `AppSettings` and the session recording tee.
+- `cli_history.py` (`opcua-wb-history`) is no longer read-only-only: `--update
+  insert|replace|delete` with `--entry ISO=VALUE` (repeatable) or `--from`/`--to`
+  sends one `HistoryUpdate`, and it needs `--confirm` **and** the master enable
+  (read from the persisted `AppSettings` through the `_master_enabled()` seam) —
+  without either, nothing is sent and the refusal names the setting. A plain read
+  stays unguarded. `--json` prints the versioned `opcua-wb-history-update`
+  document; the read-back is reported as evidence, never as proof of persistence.

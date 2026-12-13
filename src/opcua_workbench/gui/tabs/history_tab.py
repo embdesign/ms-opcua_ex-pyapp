@@ -1,12 +1,16 @@
-"""History tab: HistoryRead of one variable (read-only).
+"""History tab: HistoryRead of one variable and one confirmed HistoryUpdate.
 
 Reads: one node, one range, one bounded read (raw or one aggregate); an aggregate
-requires both From and To and the server may not support it. The values are shown
-as a table and - when they are single numbers - as a trend chart that plots what
-the server returned and nothing else. The values of that one read can be written
-out as the versioned JSON document or CSV the ``opcua-wb-history`` command prints,
-so an engineering record does not have to be copied by hand. Nothing is written:
-the HistoryUpdate send path arrives with the guarded write phase.
+requires both From and To and the server may not support it. Updates: insert,
+replace or delete stored values on the same node, after a preview, an explicit
+confirmation and one send, followed by a read-back of the affected range. The
+values are shown as a table and - when they are single numbers - as a trend chart
+that plots what the server returned and nothing else. The values of that one read
+can be written out as the versioned JSON document or CSV the ``opcua-wb-history``
+command prints, so an engineering record does not have to be copied by hand. The
+update sits behind the guarded-operations master enable and its own confirmation:
+it changes the server's historian, not the live value, and is sent once, never
+retried, with no undo.
 """
 
 from __future__ import annotations
@@ -14,7 +18,7 @@ from __future__ import annotations
 import json
 import logging
 from collections.abc import Callable
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -30,6 +34,8 @@ from PySide6.QtWidgets import (
     QHeaderView,
     QLabel,
     QLineEdit,
+    QMessageBox,
+    QPlainTextEdit,
     QPushButton,
     QSpinBox,
     QSplitter,
@@ -37,20 +43,29 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from ...config import AppSettings
 from ...defaults import (
     DEFAULT_HISTORY_MAX_VALUES,
     MAX_HISTORY_MAX_VALUES,
+    MAX_HISTORY_UPDATE_ENTRIES,
 )
 from ...errors import InvalidNodeIdError
 from ...exporters.history_log import write_history_log
 from ...formatting import flatten_for_csv
 from ...models import (
     HISTORY_AGGREGATES,
+    HISTORY_UPDATE_ACTIONS,
+    STATUS_OUTCOME_UNKNOWN,
+    STATUS_SKIPPED,
     HistoryConfig,
     HistoryResult,
+    HistoryUpdateConfig,
+    HistoryUpdateEntry,
+    HistoryUpdateOutcome,
 )
 from ...opcua.browse import parse_node_id
 from ...opcua.client_service import OpcUaService
+from ...operator_text import guarded_operations_disabled_text, history_update_confirmation
 from ...trend import build_trend_series
 from ..async_runner import AsyncRunner
 from ..models_table import Cell, ModelTable
@@ -64,22 +79,52 @@ _logger = logging.getLogger(__name__)
 
 HISTORY_PAYLOAD = Qt.UserRole + 21
 _MAX_VALUE_CELL_CHARS = 300
+_UPDATE_ACTION_LABELS = {"insert": "Insert", "replace": "Replace", "delete": "Delete range"}
+
+
+def ask_confirmation(parent: QWidget, title: str, text: str) -> bool:
+    """Modal yes/no with the exact operation text; a function so tests can stub it."""
+    answer = QMessageBox.question(
+        parent,
+        title,
+        text,
+        QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+        QMessageBox.StandardButton.No,
+    )
+    return answer == QMessageBox.StandardButton.Yes
 
 
 class HistoryTab(WorkbenchPage):
-    """History of one variable, bounded by a time range and a value cap."""
+    """History of one variable, bounded by a time range and a value cap.
+
+    The read is read-only. The one send on this page — a ``HistoryUpdate`` that
+    inserts, replaces or deletes stored values — sits behind the guarded-operations
+    master enable (``AppSettings.guarded_operations_enabled``): while it is off the
+    send control stays disabled and a banner names the setting, but reading history,
+    the trend and the export keep working. Turning the enable on sends nothing; the
+    update still asks for its own confirmation and is sent once, never retried.
+    """
 
     def __init__(
         self,
         runner: AsyncRunner,
         service: OpcUaService,
+        settings: AppSettings,
         *,
         selection_provider: Callable[[], str | None] | None = None,
+        recording_tap: Any = None,
         parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
         self._runner = runner
         self._service = service
+        #: Shared settings object; the guarded-operations master enable is read
+        #: live from it so the settings dialog can unlock the page without a rebuild.
+        self._settings = settings
+        #: The session's recording tee, injected by the workspace. Every update
+        #: and every blocked update leaves one audit row here; ``None`` keeps the
+        #: page audit-free (a bare unit test).
+        self._recording_tap = recording_tap
         #: GUI-side connection state pushed by ``set_connected``.
         self._connected = False
         self._endpoint_url = ""
@@ -104,15 +149,25 @@ class HistoryTab(WorkbenchPage):
         layout.addWidget(title)
         layout.addWidget(
             TabNotice(
-                "HistoryRead of one variable (raw or one aggregate), read-only.",
+                "HistoryRead of one variable (raw or one aggregate), plus one confirmed HistoryUpdate.",
                 "HistoryRead for one variable: an optional time range and a maximum number of values, "
                 "optionally one aggregate (average/minimum/maximum/count) over that range. The server decides "
                 "whether a node has history and whether it computes aggregates; an empty result is not an "
                 "error. Single numeric values are also drawn as a trend: nothing is interpolated, and "
-                "non-numeric values are counted instead of plotted. Nothing on this page writes to the "
-                "server's historian.",
+                "non-numeric values are counted instead of plotted. 'Update history' is one confirmed "
+                "HistoryUpdate (insert, replace or delete stored values) on the same node; it changes the "
+                "server's historian, not the live value, and the affected range is read back afterwards.",
             )
         )
+
+        # The master-enable banner: while the guarded-operations setting is off,
+        # the update control on this page is disabled and this line says why and
+        # which setting owns it. It is hidden when the enable is on.
+        self.disabled_banner = QLabel("")
+        self.disabled_banner.setObjectName("errorLabel")
+        self.disabled_banner.setWordWrap(True)
+        self.disabled_banner.setVisible(False)
+        layout.addWidget(self.disabled_banner)
 
         node_row = QHBoxLayout()
         self.node_edit = QLineEdit()
@@ -162,6 +217,7 @@ class HistoryTab(WorkbenchPage):
         # Secondary read settings stay out of the working area; the toggle names
         # whatever is in effect, so a collapsed row can never be forgotten.
         self.options = OptionsRow("Options")
+        self.update_options = OptionsRow("Update history")
 
         range_row.addWidget(self.from_check)
         range_row.addWidget(self.from_edit)
@@ -170,6 +226,8 @@ class HistoryTab(WorkbenchPage):
         range_row.addWidget(self.to_edit)
         range_row.addSpacing(12)
         range_row.addWidget(self.options.toggle)
+        range_row.addSpacing(12)
+        range_row.addWidget(self.update_options.toggle)
         range_row.addSpacing(12)
         range_row.addWidget(self.read_btn)
         range_row.addWidget(self.clear_btn)
@@ -204,6 +262,37 @@ class HistoryTab(WorkbenchPage):
         self.options.add_widget(self.max_spin)
         self.options.add_stretch(1)
         layout.addWidget(self.options.widget)
+
+        # The guarded update: one confirmed HistoryUpdate on the same node. It
+        # changes the server's historian, not the live value, so it follows the
+        # master enable and asks for its own confirmation before one send.
+        self.update_action_combo = QComboBox()
+        for action in HISTORY_UPDATE_ACTIONS:
+            self.update_action_combo.addItem(_UPDATE_ACTION_LABELS[action], action)
+        self.update_action_combo.setToolTip(
+            "Insert or replace stored values, or delete the stored range from/to. This changes the server's "
+            "historian, not the live value."
+        )
+        self.update_action_combo.currentIndexChanged.connect(self._update_controls)
+        self.update_entries_edit = QPlainTextEdit()
+        self.update_entries_edit.setPlaceholderText(
+            "One value per line: 2026-11-21T10:00:00Z=21.5"
+        )
+        self.update_entries_edit.setFixedHeight(54)
+        self.update_entries_edit.setFont(mono_font(9))
+        self.history_write_btn = QPushButton("Write history…")
+        self.history_write_btn.setToolTip(
+            "Validate the values, ask for confirmation, send one HistoryUpdate and read the range back."
+        )
+        self.history_write_btn.clicked.connect(self._on_history_write)
+        self.update_hint_label = QLabel("Delete range uses From/To.")
+        self.update_hint_label.setObjectName("hintLabel")
+        self.update_options.add_widget(QLabel("Action:"))
+        self.update_options.add_widget(self.update_action_combo)
+        self.update_options.add_widget(self.update_entries_edit, 2)
+        self.update_options.add_widget(self.history_write_btn)
+        self.update_options.add_widget(self.update_hint_label, 1)
+        layout.addWidget(self.update_options.widget)
 
         self.values_table = ModelTable(
             ["#", "Source timestamp", "Server timestamp", "Status", "Value"], mono_columns=(4,)
@@ -269,6 +358,189 @@ class HistoryTab(WorkbenchPage):
             aggregate=self.aggregate_combo.currentData() or None,
             processing_interval_ms=float(self.interval_spin.value()),
         ).normalised()
+
+    # -- guarded update ----------------------------------------------------
+    def _parse_update_entries(self) -> list[HistoryUpdateEntry]:
+        """Parse ``ISO=VALUE`` lines; a malformed line means nothing is sent."""
+        entries: list[HistoryUpdateEntry] = []
+        for number, line in enumerate(self.update_entries_edit.toPlainText().splitlines(), start=1):
+            text = line.strip()
+            if not text or text.startswith("#"):
+                continue
+            stamp_text, separator, value_text = text.partition("=")
+            if not separator:
+                raise ValueError(f"Line {number} is not ISO=VALUE: {text!r}.")
+            cleaned = stamp_text.strip()
+            if cleaned.endswith("Z"):
+                cleaned = cleaned[:-1] + "+00:00"
+            try:
+                moment = datetime.fromisoformat(cleaned)
+            except ValueError as exc:
+                raise ValueError(f"Line {number} has no ISO-8601 timestamp: {stamp_text!r}.") from exc
+            entries.append(
+                HistoryUpdateEntry(
+                    source_timestamp=moment if moment.tzinfo else moment.replace(tzinfo=UTC),
+                    value_text=value_text.strip(),
+                )
+            )
+        if len(entries) > MAX_HISTORY_UPDATE_ENTRIES:
+            raise ValueError(
+                f"At most {MAX_HISTORY_UPDATE_ENTRIES} values can be sent in one HistoryUpdate."
+            )
+        return entries
+
+    def _history_update_config(self) -> HistoryUpdateConfig:
+        action = str(self.update_action_combo.currentData() or "insert")
+        start = self.from_edit.dateTime().toUTC().toPython() if self.from_check.isChecked() else None
+        end = self.to_edit.dateTime().toUTC().toPython() if self.to_check.isChecked() else None
+        entries = [] if action == "delete" else self._parse_update_entries()
+        if action == "delete" and (start is None or end is None):
+            raise ValueError("Set both From and To for a history delete.")
+        if action != "delete" and not entries:
+            raise ValueError("Enter at least one ISO=VALUE line to insert or replace stored values.")
+        return HistoryUpdateConfig(
+            action=action,
+            node_id=self.node_edit.text().strip(),
+            entries=entries,
+            start=start if isinstance(start, datetime) else None,
+            end=end if isinstance(end, datetime) else None,
+        ).normalised()
+
+    def _on_history_write(self) -> None:
+        """Preview, confirm, send once and read the affected range back."""
+        if self._busy or not self._connected:
+            return
+        action = str(self.update_action_combo.currentData() or "insert")
+        if self._master_enable_off(f"History {action}"):
+            return
+        try:
+            canonical = parse_node_id(self.node_edit.text().strip()).to_string()
+            config = self._history_update_config()
+        except (InvalidNodeIdError, ValueError) as exc:
+            self._set_status(str(exc), error=True)
+            return
+        config = HistoryUpdateConfig(
+            action=config.action,
+            node_id=canonical,
+            entries=config.entries,
+            start=config.start,
+            end=config.end,
+        )
+        self._busy = True
+        self._update_controls()
+        self._set_status(f"Checking the history {config.action} of {canonical}…")
+
+        def preview_done(inspection: Any) -> None:
+            self._busy = False
+            if self._closed:
+                return
+            if not inspection.ok:
+                self._set_status(f"The history update was not sent: {inspection.detail}", error=True)
+                self._update_controls()
+                return
+            text = history_update_confirmation(
+                endpoint_url=self._endpoint_url,
+                action=config.action,
+                node_id=canonical,
+                count=len(config.entries),
+                entries_preview=config.describe_entries(),
+                start=config.start.isoformat() if config.start else "",
+                end=config.end.isoformat() if config.end else "",
+            )
+            if not ask_confirmation(self, "Confirm history update", text):
+                self._set_status("The history update was cancelled; nothing was sent.")
+                self._update_controls()
+                return
+            self._busy = True
+            self._update_controls()
+            self._set_status(f"Sending one history {config.action} to {canonical}…")
+            self._runner.submit(
+                lambda: self._service.write_history(config, reference="history-tab update"),
+                on_done=self._on_history_update_done,
+                on_error=lambda message: self._on_history_update_failed(message),
+            )
+
+        self._runner.submit(
+            lambda: self._service.history_update_preview(config),
+            on_done=preview_done,
+            on_error=lambda message: self._on_history_update_failed(message),
+        )
+
+    def _on_history_update_done(self, outcome: HistoryUpdateOutcome) -> None:
+        self._busy = False
+        if self._closed:
+            return
+        self._note_audit(
+            f"History {outcome.action}",
+            outcome.status,
+            target=outcome.node_id,
+            detail=outcome.detail or "",
+        )
+        if outcome.verification is not None:
+            self._fill(outcome.verification)
+            self.summary_label.setText(
+                f"{outcome.summary_text()} {outcome.verification.summary_text()}"
+            )
+        self._set_status(outcome.summary_text(), error=not outcome.ok)
+        self._update_controls()
+
+    def _on_history_update_failed(self, message: str) -> None:
+        self._busy = False
+        if self._closed:
+            return
+        action = str(self.update_action_combo.currentData() or "insert")
+        self._note_audit(
+            f"History {action}",
+            STATUS_OUTCOME_UNKNOWN,
+            target=self.node_edit.text().strip(),
+            detail=message,
+        )
+        _logger.warning("The history update reported: %s", message)
+        self._set_status(f"The history update failed: {message}", error=True)
+        self._update_controls()
+
+    def _master_enable_off(self, action: str) -> bool:
+        """Refuse a guarded send while the master enable is off.
+
+        The send button is already disabled in that state; this is the second
+        half of the gate so a programmatic call cannot send either. It names the
+        setting and records the refusal as audit evidence — a blocked send is
+        never silent.
+        """
+        if bool(self._settings.guarded_operations_enabled):
+            return False
+        text = guarded_operations_disabled_text(action)
+        self._set_status(text, error=True)
+        self._note_audit(action, STATUS_SKIPPED, detail=text)
+        return True
+
+    def _note_audit(self, operation: str, outcome: str, *, target: str = "", detail: str = "") -> None:
+        """Record one guarded-operation outcome on the session recording.
+
+        The page owns no recorder: the workspace injects the tap (the same tee
+        the monitor, events and write pages use). A page without one (a bare unit
+        test) simply keeps no audit row.
+        """
+        tap = getattr(self, "_recording_tap", None)
+        if tap is None:
+            return
+        tap.note_audit(
+            "guarded-operation",
+            operation,
+            outcome,
+            target=target,
+            detail=detail,
+            authority="operator-dialog",
+        )
+
+    def refresh_master_enable(self) -> None:
+        """Re-read the master enable after a settings change.
+
+        The window calls this when Settings → "Allow guarded operations" is
+        toggled, so the page unlocks (or locks) without a rebuild: the update
+        button and the disabled banner follow the shared ``AppSettings`` object.
+        """
+        self._update_controls()
 
     # -- read --------------------------------------------------------------
     def _on_read(self) -> None:
@@ -426,7 +698,11 @@ class HistoryTab(WorkbenchPage):
 
     def _update_controls(self) -> None:
         connected = self._connected
+        action = str(self.update_action_combo.currentData() or "insert")
         self.options.set_active(self._options_summary())
+        self.update_options.set_active(
+            "" if action == "insert" else _UPDATE_ACTION_LABELS.get(action, action)
+        )
         self.node_edit.setEnabled(connected and not self._busy)
         self.use_selection_btn.setEnabled(connected and not self._busy)
         self.from_edit.setEnabled(self.from_check.isChecked() and connected and not self._busy)
@@ -439,3 +715,23 @@ class HistoryTab(WorkbenchPage):
         self.read_btn.setEnabled(connected and not self._busy)
         self.clear_btn.setEnabled(not self._busy)
         self.export_btn.setEnabled(not self._busy and self.values_table.rowCount() > 0)
+        # The master enable gates the UPDATE only. Reading history, the trend and
+        # the export stay available while it is off; the control that can change
+        # the server's historian follows the enable.
+        guarded = connected and not self._busy and bool(self._settings.guarded_operations_enabled)
+        self.update_action_combo.setEnabled(connected and not self._busy)
+        self.update_entries_edit.setEnabled(connected and not self._busy and action != "delete")
+        self.history_write_btn.setEnabled(guarded)
+        self.update_hint_label.setText(
+            "Delete range uses From/To."
+            if action == "delete"
+            else f"At most {MAX_HISTORY_UPDATE_ENTRIES} lines."
+        )
+        # A disabled send must always say which setting owns it (see
+        # operator_text.guarded_operations_disabled_text).
+        show_banner = connected and not bool(self._settings.guarded_operations_enabled)
+        self.disabled_banner.setVisible(show_banner)
+        if show_banner:
+            self.disabled_banner.setText(
+                guarded_operations_disabled_text("History insert, replace and delete")
+            )

@@ -182,3 +182,158 @@ def test_history_values_export_as_the_same_document_the_cli_writes(qapp, tmp_pat
         window.shutdown()
         runner.run_until_complete(service.shutdown, timeout=8.0)
         runner.stop()
+
+
+def _wait(qapp, predicate, timeout: float = 20.0, message: str = "condition") -> bool:
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        qapp.processEvents()
+        if predicate():
+            return True
+        time.sleep(0.03)
+    return predicate()
+
+
+def _stage_update(tab, *, action: str = "insert") -> None:
+    """Put the page in a state where a history update would be valid."""
+    tab.node_edit.setText("ns=2;s=Temperature")
+    index = tab.update_action_combo.findData(action)
+    tab.update_action_combo.setCurrentIndex(index)
+    if action != "delete":
+        tab.update_entries_edit.setPlainText("2026-11-21T10:00:00Z=21.5")
+
+
+def test_the_master_enable_gates_the_history_update_but_not_a_read(qapp, tmp_path, monkeypatch) -> None:
+    """With the master enable off (the default) the update button is dead.
+
+    Reading history, the trend and the export stay available so an operator can
+    still inspect a node, a banner names the setting that owns the disabled send,
+    and a programmatic call cannot send either — it refuses and names the setting.
+    """
+    from PySide6.QtWidgets import QMessageBox
+
+    runner = AsyncRunner()
+    runner.start()
+    service = OpcUaService(trust_store=TrustStore(tmp_path / "trust.json"))
+    # The default AppSettings has the master enable off.
+    window = MainWindow(runner, service, AppSettings())
+    window.show()
+    try:
+        tab = window.history_page
+        window.show_tab(tab)
+        # A connected page (no session needed): the send controls follow the enable.
+        tab.set_connected(True)
+        _stage_update(tab)
+        qapp.processEvents()
+
+        # The guarded update is dead while the enable is off; the read stays live.
+        assert tab.history_write_btn.isEnabled() is False
+        assert tab.read_btn.isEnabled() is True
+
+        # The banner names the setting that owns the disabled send.
+        assert not tab.disabled_banner.isHidden()
+        assert "Allow guarded operations" in tab.disabled_banner.text()
+
+        # A programmatic update cannot bypass the gate: it refuses and names the
+        # setting, and never reaches a confirmation dialog.
+        def fail_dialog(*args: object, **kwargs: object) -> None:
+            raise AssertionError("a blocked history update must not open a dialog")
+
+        monkeypatch.setattr(QMessageBox, "question", fail_dialog)
+        tab._on_history_write()
+        assert _wait(
+            qapp, lambda: "Allow guarded operations" in tab.status_label.text(), message="refusal"
+        )
+
+        # Turning the enable on (as the settings dialog does) unlocks the send
+        # without a rebuild and hides the banner.
+        window._settings.guarded_operations_enabled = True
+        tab.refresh_master_enable()
+        assert tab.history_write_btn.isEnabled() is True
+        assert tab.disabled_banner.isHidden()
+    finally:
+        window.shutdown()
+        runner.run_until_complete(service.shutdown, timeout=8.0)
+        runner.stop()
+
+
+def test_a_history_update_is_previewed_then_sent_once_after_confirmation(
+    qapp, tmp_path, monkeypatch
+) -> None:
+    """The update previews, asks for confirmation, and sends exactly one request."""
+    from opcua_workbench.gui.tabs import history_tab as history_tab_module
+    from opcua_workbench.models import HistoryUpdateOutcome
+    from opcua_workbench.opcua.write_service import Inspection
+
+    runner = AsyncRunner()
+    runner.start()
+    service = OpcUaService(trust_store=TrustStore(tmp_path / "trust.json"))
+    window = MainWindow(runner, service, AppSettings(guarded_operations_enabled=True))
+    try:
+        tab = window.history_page
+        window.show_tab(tab)
+        tab.set_connected(True)
+        _stage_update(tab)
+        qapp.processEvents()
+        assert tab.history_write_btn.isEnabled() is True
+
+        previews: list[object] = []
+        sent: list[tuple[object, dict[str, object]]] = []
+        confirmed: list[str] = []
+
+        async def fake_preview(config: object) -> Inspection:
+            previews.append(config)
+            return Inspection(ok=True, detail="would insert 1 value(s) in ns=2;s=Temperature")
+
+        async def fake_write_history(config: object, *, reference: str = "") -> HistoryUpdateOutcome:
+            sent.append((config, {"reference": reference}))
+            return HistoryUpdateOutcome(
+                action="insert",
+                node_id="ns=2;s=Temperature",
+                status="passed",
+                sent=True,
+                entries_sent=1,
+                verified=True,
+            )
+
+        monkeypatch.setattr(service, "history_update_preview", fake_preview)
+        monkeypatch.setattr(service, "write_history", fake_write_history)
+
+        # A refused preview sends nothing and asks no confirmation.
+        async def refused_preview(config: object) -> Inspection:
+            previews.append(config)
+            return Inspection(ok=False, detail="the value does not parse")
+
+        monkeypatch.setattr(service, "history_update_preview", refused_preview)
+        monkeypatch.setattr(
+            history_tab_module, "ask_confirmation", lambda *a, **k: confirmed.append("asked") or False
+        )
+        tab._on_history_write()
+        assert _wait(
+            qapp, lambda: "not sent" in tab.status_label.text().lower(), message="preview refusal"
+        )
+        assert sent == []
+        assert previews and confirmed == []  # a refused preview never reaches the dialog
+
+        # Declining the confirmation sends nothing.
+        monkeypatch.setattr(service, "history_update_preview", fake_preview)
+        monkeypatch.setattr(
+            history_tab_module, "ask_confirmation", lambda *a, **k: False
+        )
+        tab._on_history_write()
+        assert _wait(qapp, lambda: "cancelled" in tab.status_label.text().lower(), message="declined")
+        assert sent == []
+
+        # Confirming submits exactly one update with the operator-dialog authority.
+        monkeypatch.setattr(history_tab_module, "ask_confirmation", lambda *a, **k: True)
+        tab._on_history_write()
+        assert _wait(qapp, lambda: bool(sent), message="update submitted")
+        assert len(sent) == 1
+        assert sent[0][1]["reference"] == "history-tab update"
+        assert _wait(
+            qapp, lambda: "passed" in tab.status_label.text().lower(), message="update reported"
+        ), tab.status_label.text()
+    finally:
+        window.shutdown()
+        runner.run_until_complete(service.shutdown, timeout=8.0)
+        runner.stop()

@@ -74,7 +74,9 @@ def test_options_row_shows_a_literal_ampersand_in_its_label(qapp) -> None:
 
 def test_history_tab_hides_the_aggregate_and_the_value_cap_by_default(qapp, tmp_path) -> None:
     runner = AsyncRunner()
-    tab = HistoryTab(runner, OpcUaService(trust_store=TrustStore(tmp_path / "trust.json")))
+    tab = HistoryTab(
+        runner, OpcUaService(trust_store=TrustStore(tmp_path / "trust.json")), AppSettings()
+    )
     try:
         # Defaults: nothing to announce, and the row stays out of the way.
         assert tab.options.widget.isHidden() is True
@@ -131,7 +133,7 @@ def test_selection_marker_speaks_only_when_the_target_differs(qapp, tmp_path) ->
     runner = AsyncRunner()
     service = OpcUaService(trust_store=TrustStore(tmp_path / "trust.json"))
     selection = {"node": "ns=2;s=Plant"}
-    tab = HistoryTab(runner, service, selection_provider=lambda: selection["node"])
+    tab = HistoryTab(runner, service, AppSettings(), selection_provider=lambda: selection["node"])
     try:
         marker = tab.selection_marker
         # Nothing typed yet: no news, no space used.

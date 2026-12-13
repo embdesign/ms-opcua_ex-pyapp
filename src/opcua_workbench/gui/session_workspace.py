@@ -142,8 +142,17 @@ class SessionWorkspace(QWidget):
             recording_tap=self._recording_tap,
             parent=self,
         )
+        # A guarded page: one confirmed HistoryUpdate sits behind the master
+        # enable; reading history, the trend and the export stay available while it
+        # is off. It tees its updates to the session recording and builds/sends
+        # nothing on construction.
         self.history_page = HistoryTab(
-            runner, service, selection_provider=self.browser_page.current_node_id, parent=self
+            runner,
+            service,
+            settings,
+            selection_provider=self.browser_page.current_node_id,
+            recording_tap=self._recording_tap,
+            parent=self,
         )
         # The guarded page: every send sits behind the master enable and its own
         # confirmation. It reads the browser selection and tees its sends to the

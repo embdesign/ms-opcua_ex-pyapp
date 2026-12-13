@@ -81,7 +81,7 @@ uv run opcua-wb-read --help         # headless attribute read
 uv run opcua-wb-monitor --help      # headless live data-change monitor
 uv run opcua-wb-events --help       # headless live/stored events, guarded condition calls
 uv run opcua-wb-conditions --help   # headless alarm summary (read-only)
-uv run opcua-wb-history --help      # headless history read
+uv run opcua-wb-history --help      # headless history read + confirmed HistoryUpdate
 uv run opcua-wb-status --help       # headless ServerStatus/diagnostics read
 uv run opcua-wb-check --help        # headless functional checks
 

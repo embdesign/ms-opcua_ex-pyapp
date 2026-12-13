@@ -172,7 +172,7 @@ def test_unified_monitor_follows_sessions(qapp, tmp_path) -> None:
 
 
 def test_view_menu_offers_page_and_session_navigation(qapp, tmp_path, monkeypatch) -> None:
-    """Thirteen pages across N sessions need a keyboard path, not only the activity bar."""
+    """Fourteen pages across N sessions need a keyboard path, not only the activity bar."""
     monkeypatch.setattr(AppSettings, "save", lambda self, path=None: None)
     window = _make_multi_window(qapp, tmp_path)
     try:

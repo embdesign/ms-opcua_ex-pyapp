@@ -90,6 +90,12 @@ MAX_FILE_TRANSFER_BYTES = 4_194_304
 #: Bytes read back after an upload as evidence; the file itself is not re-read.
 MAX_FILE_READ_BACK_BYTES = 4_096
 
+#: The guarded-operations master enable (Phase 5). Off by default: every page
+#: that can send a write, a method call, a node change or a file transfer keeps
+#: its send controls disabled until the operator turns this on in Settings.
+#: Dry runs and read-only previews are never gated by it.
+DEFAULT_GUARDED_OPERATIONS_ENABLED = False
+
 #: Named window layouts (View > Layouts). The saved set is bounded so the menu
 #: stays usable and the document stays small; the oldest entry is evicted when
 #: the limit is reached, and the eviction is reported, never silent.

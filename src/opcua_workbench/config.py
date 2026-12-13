@@ -27,6 +27,7 @@ from pathlib import Path
 from typing import Any
 
 from .defaults import (
+    DEFAULT_GUARDED_OPERATIONS_ENABLED,
     DEFAULT_RECORDING_BATCH_SIZE,
     DEFAULT_RECORDING_FLUSH_INTERVAL_MS,
     DEFAULT_RECORDING_MAX_AGE_DAYS,
@@ -461,6 +462,11 @@ class AppSettings:
     auto_reconnect: bool = True
     #: Show each page's full description instead of its one-line summary.
     show_tab_descriptions: bool = False
+    #: The guarded-operations master enable. Off by default: the pages that can
+    #: send a write, a method call, a node change or a file transfer keep their
+    #: send controls disabled until the operator turns this on. Dry runs and
+    #: read-only previews are never gated by it.
+    guarded_operations_enabled: bool = DEFAULT_GUARDED_OPERATIONS_ENABLED
     #: Appearance: "light", "dark" or "system" (follows the OS palette).
     theme: str = "light"
     #: The named window layout the window last showed. Machine-local UI state:
@@ -544,6 +550,11 @@ class AppSettings:
             last_project_path=data.get("last_project_path"),
             auto_reconnect=bool(data.get("auto_reconnect", True)),
             show_tab_descriptions=bool(data.get("show_tab_descriptions", False)),
+            guarded_operations_enabled=bool(
+                data.get(
+                    "guarded_operations_enabled", DEFAULT_GUARDED_OPERATIONS_ENABLED
+                )
+            ),
             theme=str(data.get("theme", "light")) if str(data.get("theme", "light")) in ("light", "dark", "system") else "light",
             active_layout=str(data.get("active_layout", "Default")) or "Default",
             recent_endpoints=[
@@ -602,6 +613,7 @@ class AppSettings:
             "last_project_path": self.last_project_path,
             "auto_reconnect": self.auto_reconnect,
             "show_tab_descriptions": self.show_tab_descriptions,
+            "guarded_operations_enabled": self.guarded_operations_enabled,
             "theme": self.theme,
             "active_layout": self.active_layout,
             "recent_endpoints": list(self.recent_endpoints),

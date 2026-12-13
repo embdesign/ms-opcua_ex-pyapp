@@ -90,6 +90,21 @@ def test_settings_roundtrip_keeps_auto_reconnect(tmp_path) -> None:
     assert AppSettings.load(legacy).auto_reconnect is True
 
 
+def test_settings_roundtrip_keeps_the_guarded_master_enable(tmp_path) -> None:
+    """The guarded-operations master enable persists and defaults to off."""
+    path = tmp_path / "settings.json"
+    assert AppSettings().guarded_operations_enabled is False
+
+    settings = AppSettings(guarded_operations_enabled=True)
+    settings.save(path)
+    assert AppSettings.load(path).guarded_operations_enabled is True
+
+    # Settings written by an older build (no key) keep the sends disabled.
+    legacy = tmp_path / "legacy.json"
+    legacy.write_text(json.dumps({"last_endpoint": "opc.tcp://old:4840"}), encoding="utf-8")
+    assert AppSettings.load(legacy).guarded_operations_enabled is False
+
+
 def test_auto_reconnect_reaches_the_profile_and_redacted_view() -> None:
     settings = ConnectionSettings(endpoint_url="opc.tcp://x:4840", auto_reconnect=False)
     assert settings.redacted()["auto_reconnect"] is False

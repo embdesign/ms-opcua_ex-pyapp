@@ -26,6 +26,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from .defaults import (
+    DEFAULT_GUARDED_OPERATIONS_ENABLED,
     DEFAULT_RECORDING_BATCH_SIZE,
     DEFAULT_RECORDING_FLUSH_INTERVAL_MS,
     DEFAULT_RECORDING_MAX_AGE_DAYS,
@@ -144,6 +145,19 @@ SETTINGS: tuple[SettingSpec, ...] = (
         description="Expand every page description instead of its one-line summary.",
         kind=KIND_BOOL,
         default=False,
+    ),
+    SettingSpec(
+        key="guarded_operations_enabled",
+        title="Allow guarded operations",
+        description=(
+            "Master enable for every operation that can change a server: value and "
+            "metadata writes, method calls, node creation/deletion, device-file writes, "
+            "history updates and sequence runs. While off, those send controls stay "
+            "disabled and the headless commands refuse to send; previews and dry runs "
+            "keep working. Each send still asks for its own confirmation."
+        ),
+        kind=KIND_BOOL,
+        default=DEFAULT_GUARDED_OPERATIONS_ENABLED,
     ),
     SettingSpec(
         key="log_level",

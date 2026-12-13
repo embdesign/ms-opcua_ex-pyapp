@@ -36,6 +36,20 @@ EQUIPMENT_WARNING = (
 _NOT_CONNECTED_HINT = "Not connected. Discover an endpoint to see the server's advertisement."
 
 
+def guarded_operations_disabled_text(action: str) -> str:
+    """Why a guarded send control is disabled, naming the setting that owns it.
+
+    The master enable is a deliberate gate: a disabled send must always say
+    which setting to change, so an operator never hunts through menus wondering
+    why a button is grey. Previews and dry runs are never gated, so this text
+    only ever explains a disabled *send*.
+    """
+    return (
+        f"{action} is disabled: turn on Settings → 'Allow guarded operations' to enable it. "
+        "Previews and dry runs stay available while it is off."
+    )
+
+
 def guarded_operation_confirmation(*, endpoint_url: str, config: TestConfig) -> str:
     """Confirmation body listing the exact guarded operations that will be sent."""
     lines = [

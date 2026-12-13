@@ -80,6 +80,7 @@ _GLYPHS = {
     "monitor": "📈",
     "events": "🔔",
     "history": "🕒",
+    "write": "✎",
     "tests": "✔",
     "export": "⤓",
     "recording": "⏺",
@@ -443,6 +444,12 @@ class MainWindow(QMainWindow):
             self._apply_theme_mode(self._settings.theme, persist=False)
         if "show_tab_descriptions" in changed:
             self._apply_show_descriptions()
+        if "guarded_operations_enabled" in changed:
+            # The Write & call pages follow the master enable live: the shared
+            # AppSettings object already holds the new value, each page only has
+            # to re-apply it to its buttons and its banner.
+            for workspace in self.workspaces:
+                workspace.write_page.refresh_master_enable()
         if "log_level" in changed:
             self._on_message(
                 f"Log level '{self._settings.log_level}' takes effect on the next start.", 6000
@@ -491,7 +498,7 @@ class MainWindow(QMainWindow):
             jump_id = f"view.page.jump.{page_id}"
             if self.commands.get(jump_id) is not None:
                 self._page_jump_actions[page_id] = self._command_action(jump_id, view_menu, text=name)
-            else:  # pragma: no cover - a page beyond Alt+9 keeps a plain row
+            else:  # a page beyond Alt+9 (Recording, the window pages) keeps a plain row
                 action = QAction(name, self)
                 action.triggered.connect(lambda _checked=False, pid=page_id: self._show_page(pid))
                 view_menu.addAction(action)
@@ -970,6 +977,10 @@ class MainWindow(QMainWindow):
     @property
     def history_page(self):
         return self.workspaces[0].history_page
+
+    @property
+    def write_page(self):
+        return self.workspaces[0].write_page
 
     @property
     def tests_page(self):

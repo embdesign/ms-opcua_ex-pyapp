@@ -66,9 +66,13 @@ def test_every_page_has_a_bound_jump_command_and_the_bar_shows_it(qapp, tmp_path
                 assert command is None
         # The View menu's page rows carry the same shortcut the registry holds.
         assert window._page_jump_actions["connection"].shortcut().toString() == "Alt+1"
-        assert window._page_jump_actions["export"].shortcut().toString() == "Alt+8"
-        # Recording is the ninth session page: it takes the last number key.
-        assert window._page_jump_actions["recording"].shortcut().toString() == "Alt+9"
+        # Write & call is the seventh session page; Export is the ninth and takes
+        # the last number key. Recording now sits beyond Alt+9: it keeps a plain
+        # View-menu row and an activity-bar button, but no Alt+N command.
+        assert window._page_jump_actions["write"].shortcut().toString() == "Alt+7"
+        assert window._page_jump_actions["export"].shortcut().toString() == "Alt+9"
+        assert window.commands.get("view.page.jump.recording") is None
+        assert "recording" not in window._page_jump_actions  # keeps a plain menu row
     finally:
         close_window(window)
 

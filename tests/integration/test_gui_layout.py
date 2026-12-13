@@ -258,8 +258,9 @@ def test_view_menu_switch_expands_every_page_description(qapp, tmp_path, monkeyp
 def test_every_page_that_acts_on_a_node_marks_its_target(qapp, tmp_path) -> None:
     """Every page that acts on a node carries the same marker; none is left out.
 
-    There is no write page yet (Phase 5), so the set is the read-only pages that
-    take a target NodeId: history, events, export and tests.
+    The set is the pages that take a target NodeId: history, events, the guarded
+    Write & call page, export and tests. A page that acts on a selection but has
+    no marker would let a stale target pass silently, so this list is the contract.
     """
     from opcua_workbench.gui.main_window import MainWindow
     from opcua_workbench.gui.selection_marker import SelectionMarker
@@ -273,6 +274,7 @@ def test_every_page_that_acts_on_a_node_marks_its_target(qapp, tmp_path) -> None
         for page in (
             workspace.history_page,
             workspace.events_page,
+            workspace.write_page,
             workspace.export_page,
             workspace.tests_page,
         ):

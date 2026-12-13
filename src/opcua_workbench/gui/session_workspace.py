@@ -1,4 +1,4 @@
-"""One OPC UA session: its own service, connection state and nine pages.
+"""One OPC UA session: its own service, connection state and ten pages.
 
 The window shell (:class:`~opcua_workbench.gui.main_window.MainWindow`) hosts any
 number of these workspaces. Each workspace owns an independent
@@ -46,13 +46,14 @@ from .tabs.monitor_tab import MonitorTab
 from .tabs.recording_tab import RecordingTab
 from .tabs.server_tab import ServerTab
 from .tabs.tests_tab import TestsTab
+from .tabs.write_tab import WriteCallTab
 
 _logger = logging.getLogger(__name__)
 
 #: (page id, tooltip) in activity-bar order for the session pages. The window
 #: shell adds the window-level pages (all monitors, compare, logs) around these.
 #: The order follows an on-site walk of the device: connect, check the server,
-#: browse, observe, events, history, verify, report.
+#: browse, observe, events, history, act (write & call), verify, report.
 SESSION_PAGES: tuple[tuple[str, str], ...] = (
     ("connection", "Connection"),
     ("server", "Server"),
@@ -60,6 +61,7 @@ SESSION_PAGES: tuple[tuple[str, str], ...] = (
     ("monitor", "Live monitor"),
     ("events", "Events"),
     ("history", "History"),
+    ("write", "Write & call"),
     ("tests", "Tests"),
     ("export", "Export"),
     ("recording", "Recording"),
@@ -139,6 +141,17 @@ class SessionWorkspace(QWidget):
         self.history_page = HistoryTab(
             runner, service, selection_provider=self.browser_page.current_node_id, parent=self
         )
+        # The guarded page: every send sits behind the master enable and its own
+        # confirmation. It reads the browser selection and tees its sends to the
+        # session recording, but builds nothing and sends nothing on construction.
+        self.write_page = WriteCallTab(
+            runner,
+            service,
+            settings,
+            selection_provider=self.browser_page.current_node_id,
+            recording_tap=self._recording_tap,
+            parent=self,
+        )
         self.tests_page = TestsTab(
             runner, service, settings, self, selection_provider=self.browser_page.current_node_id
         )
@@ -163,6 +176,7 @@ class SessionWorkspace(QWidget):
             "monitor": self.monitor_page,
             "events": self.events_page,
             "history": self.history_page,
+            "write": self.write_page,
             "tests": self.tests_page,
             "export": self.export_page,
             "recording": self.recording_page,
@@ -480,6 +494,7 @@ class SessionWorkspace(QWidget):
             self.monitor_page,
             self.events_page,
             self.history_page,
+            self.write_page,
             self.tests_page,
             self.export_page,
         )

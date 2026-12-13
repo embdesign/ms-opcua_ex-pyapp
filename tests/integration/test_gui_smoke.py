@@ -23,11 +23,11 @@ def test_window_opens_with_activity_bar_and_docks(qapp, tmp_path):
         window.show()
         assert window.windowTitle().startswith("OPC UA Workbench")
         assert window.current_page_id() == "connection"
-        # One activity button per page, exclusive: the nine session pages in
+        # One activity button per page, exclusive: the ten session pages in
         # the on-site workflow order (connect, check the server, browse, observe,
-        # events, history, verify, report, record) plus the window-level pages
-        # (all monitors, compare, logs, recordings). A new page means updating
-        # this list.
+        # events, history, write & call, verify, report, record) plus the
+        # window-level pages (all monitors, compare, logs, recordings). A new
+        # page means updating this list.
         assert list(window._page_buttons) == [
             "connection",
             "server",
@@ -35,6 +35,7 @@ def test_window_opens_with_activity_bar_and_docks(qapp, tmp_path):
             "monitor",
             "events",
             "history",
+            "write",
             "tests",
             "export",
             "recording",

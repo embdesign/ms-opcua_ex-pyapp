@@ -74,6 +74,7 @@ class RowModel(QAbstractTableModel):
         headers: Sequence[str],
         max_rows: int | None = None,
         overflow: str = DROP_OLDEST,
+        editable_columns: Iterable[int] = (),
         parent: QObject | None = None,
     ) -> None:
         super().__init__(parent)
@@ -81,6 +82,11 @@ class RowModel(QAbstractTableModel):
         self._rows: list[list[Cell]] = []
         self._max_rows = max_rows if max_rows is not None and max_rows > 0 else None
         self._overflow = overflow
+        #: Columns the operator may type into (e.g. a method-call argument). The
+        #: table stays read-only everywhere else; an editable column is the only
+        #: way a cell changes through the view, and the edit writes straight back
+        #: to the model so the page reads the same ``Cell`` the view painted.
+        self._editable_columns = {column for column in editable_columns if column >= 0}
         #: Rows evicted by the bound (or refused, under drop-newest) since the
         #: last clear. The page names this number in its status line.
         self.dropped = 0
@@ -121,12 +127,28 @@ class RowModel(QAbstractTableModel):
 
     def flags(self, index: QModelIndex) -> Qt.ItemFlag:
         base = super().flags(index)
+        if index.isValid() and index.column() in self._editable_columns:
+            return base | Qt.ItemIsEditable
         return base & ~Qt.ItemIsEditable
+
+    def setData(self, index: QModelIndex, value: Any, role: int = Qt.EditRole) -> bool:  # noqa: N802 - Qt naming
+        """Write an edit back to the cell; only an editable column accepts one."""
+        if not index.isValid() or role not in (Qt.EditRole, Qt.DisplayRole):
+            return False
+        if index.column() not in self._editable_columns:
+            return False
+        self.set_cell(index.row(), index.column(), "" if value is None else str(value))
+        return True
 
     # -- bounds --------------------------------------------------------------
     @property
     def max_rows(self) -> int | None:
         return self._max_rows
+
+    @property
+    def editable_columns(self) -> frozenset[int]:
+        """The columns the operator may type into (empty for a read-only table)."""
+        return frozenset(self._editable_columns)
 
     def set_headers(self, headers: Sequence[str]) -> None:
         """Replace the header labels, padding or truncating rows to the new width."""
@@ -346,12 +368,18 @@ class CellHandle:
 
 
 class ModelTable(QTableView):
-    """A read-only ``QTableView`` over one :class:`RowModel`.
+    """A ``QTableView`` over one :class:`RowModel`, read-only by default.
 
     The constructor takes the headers and the row bound; pages fill through
     the model (``table.row_model``) and keep using the familiar view calls.
     ``mono_columns`` renders those columns in the monospace font, which most
     value/node tables want and which used to be per-item font churn.
+
+    A table stays read-only unless it declares ``editable_columns`` — the
+    single exception that lets an operator type into a cell (a method-call
+    argument, say). Declaring one enables the edit triggers for exactly those
+    columns; the edit writes back through ``RowModel.setData``, so the page
+    still reads the value from the model, never from a per-cell widget.
 
     ``itemSelectionChanged`` mirrors the selection model so pages written
     against ``QTableWidget`` keep their connection; it is emitted on the GUI
@@ -368,17 +396,30 @@ class ModelTable(QTableView):
         max_rows: int | None = None,
         overflow: str = DROP_OLDEST,
         mono_columns: Iterable[int] = (),
+        editable_columns: Iterable[int] = (),
         word_wrap: bool = False,
         accessible_name: str | None = None,
         parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
-        self._row_model = RowModel(headers, max_rows=max_rows, overflow=overflow)
+        self._row_model = RowModel(
+            headers, max_rows=max_rows, overflow=overflow, editable_columns=editable_columns
+        )
         self.setModel(self._row_model)
         self._mono_columns = set(mono_columns)
         self._word_wrap = word_wrap
         self.verticalHeader().setVisible(False)
-        self.setEditTriggers(QTableView.EditTrigger.NoEditTriggers)
+        if self._row_model.editable_columns:
+            # A declared editable column is the only exception to the read-only
+            # rule: double-click or typing edits it, everything else stays a
+            # read-only view. The edit lands in the model via ``setData``.
+            self.setEditTriggers(
+                QTableView.EditTrigger.DoubleClicked
+                | QTableView.EditTrigger.EditKeyPressed
+                | QTableView.EditTrigger.AnyKeyPressed
+            )
+        else:
+            self.setEditTriggers(QTableView.EditTrigger.NoEditTriggers)
         self.setSelectionBehavior(QTableView.SelectionBehavior.SelectRows)
         self.setAlternatingRowColors(True)
         self.setWordWrap(word_wrap)

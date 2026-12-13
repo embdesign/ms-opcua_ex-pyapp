@@ -162,6 +162,43 @@ def test_model_table_emits_item_selection_changed(qapp: QApplication) -> None:
     assert fired  # the QTableWidget-shaped signal still fires
 
 
+def test_read_only_table_refuses_edits(qapp: QApplication) -> None:
+    """Without editable columns, no cell is editable and setData refuses."""
+    model = RowModel(["A", "B"])
+    model.append_row(["a", "b"])
+    assert model.flags(model.index(0, 0)) & Qt.ItemIsEditable == Qt.ItemFlag.NoItemFlags
+    assert model.setData(model.index(0, 0), "typed", Qt.EditRole) is False
+    assert model.cell_text(0, 0) == "a"
+
+
+def test_declared_editable_column_edits_through_the_model(qapp: QApplication) -> None:
+    """An editable column accepts a typed edit and writes it back to the model."""
+    model = RowModel(["Argument", "Type", "Value"], editable_columns=[2])
+    model.append_row(["speed", "Double", ""])
+    assert model.editable_columns == frozenset({2})
+    assert model.flags(model.index(0, 2)) & Qt.ItemIsEditable
+    assert not model.flags(model.index(0, 0)) & Qt.ItemIsEditable
+    assert model.setData(model.index(0, 2), "900", Qt.EditRole) is True
+    assert model.cell_text(0, 2) == "900"
+    # A read-only column still refuses.
+    assert model.setData(model.index(0, 1), "Int32", Qt.EditRole) is False
+
+
+def test_model_table_enables_editing_only_for_its_columns(qapp: QApplication) -> None:
+    from PySide6.QtWidgets import QTableView
+
+    plain = ModelTable(["A", "B"])
+    assert plain.editTriggers() == QTableView.EditTrigger.NoEditTriggers
+
+    editable = ModelTable(["Argument", "Type", "Value"], editable_columns=[2])
+    assert editable.editTriggers() != QTableView.EditTrigger.NoEditTriggers
+    editable.row_model.append_row(["speed", "Double", ""])
+    # The view's edit path reaches the same model cell the page reads.
+    assert editable.model().setData(editable.model().index(0, 2), "750", Qt.EditRole)
+    assert editable.item(0, 2).text() == "750"
+    assert editable.row_model.cell_text(0, 2) == "750"
+
+
 def test_coalesced_repaint_merges_requests(qapp: QApplication) -> None:
     calls: list[int] = []
     repaint = CoalescedRepaint(lambda: calls.append(1), interval_ms=10)

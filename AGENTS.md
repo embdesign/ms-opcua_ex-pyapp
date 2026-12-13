@@ -29,16 +29,16 @@ patterns from it, never import it, never edit it. The DCP project is likewise un
   monitoring, events, condition-state reads, history reads, trends, functional
   checks and JSON/HTML reports). Phase 3 is complete: the window is a
   **multi-session shell**:
-  `gui/session_workspace.py` (`SessionWorkspace`) owns one session's nine pages
-  (Connection, Server, Address space, Live monitor, Events, History, Tests,
-  Export, Recording) and its own service, and `gui/main_window.py` hosts any number of them
+  `gui/session_workspace.py` (`SessionWorkspace`) owns one session's ten pages
+  (Connection, Server, Address space, Live monitor, Events, History, Write & call,
+  Tests, Export, Recording) and its own service, and `gui/main_window.py` hosts any number of them
   in the **editor grid** (`gui/editor_grid.py`: `EditorGridController` — a
   `QSplitter` of `EditorGroup` panes, each a closable tab bar over a stack of
   session editors; the central `QStackedWidget` shows
   `grid | All monitors | Compare | Logs & reports | Recordings`) plus the window-level pages
   **All monitors** (`gui/tabs/unified_monitor_tab.py`),
   **Compare**, **Logs & reports** (`gui/tabs/logs_tab.py`) and **Recordings** behind a
-  13-button activity bar; the Inspector dock follows the active session via
+  14-button activity bar; the Inspector dock follows the active session via
   `set_service`. Menus, the **command palette** (`Ctrl+Shift+P`) and the
   shortcut-conflict report all consume one `CommandRegistry`
   (`shortcuts.py`/`gui/command_palette.py`), and the searchable **settings
@@ -66,8 +66,21 @@ patterns from it, never import it, never edit it. The DCP project is likewise un
   `attribute_write_preview`/`write_attribute_value`,
   `node_create_preview`/`create_node`/`delete_node`,
   `read_device_file`/`write_device_file`, `history_update_preview`/`write_history`,
-  `condition_action`, `run_sequence`/`release_sequence_gate`); the guarded pages
-  and CLIs that consume them arrive with later Phase 5 increments. Phase 4
+  `condition_action`, `run_sequence`/`release_sequence_gate`). The **Write & call**
+  page (`gui/tabs/write_tab.py`, `Alt+7`) is the first guarded GUI surface: every
+  send (value, metadata attribute, node create/delete, method call, device-file
+  write) sits behind the **guarded-operations master enable**
+  (`AppSettings.guarded_operations_enabled`, default **off**, described once in
+  `settings_registry.py` as "Allow guarded operations"). While it is off the send
+  controls are disabled, a banner names the setting
+  (`operator_text.guarded_operations_disabled_text`), a programmatic call to a send
+  handler still refuses and records a `guarded-operation`/`skipped` audit row, and
+  the read-only previews (Read node, Read signature, Use current value/text, Read
+  file) keep working; the settings dialog unlocks the page live through
+  `WriteCallTab.refresh_master_enable`. Each send still asks for its own
+  confirmation. The remaining guarded pages (Sequences, the Events condition
+  buttons, HistoryUpdate, the guarded check boxes) and the guarded CLIs arrive with
+  later Phase 5 increments. Phase 4
   is complete: `recording/` (pure, no asyncua/Qt/asyncio) owns the SQLite WAL
   storage core — `schema.py` (9 tables incl. the batch durability witness +
   versioned `meta` identity), `records.py` (row dataclasses + `redact_row`),
@@ -226,7 +239,8 @@ uv run python scripts/generate_example_nodeset.py  # regenerate examples/demo-no
   deleted widget is dropped (never touched), and shutdown clears it. Keyboard
   routes come from the command registry only: `F6` (`view.focus.cycle`) walks
   bar → editors → visible docks (a hidden dock is skipped), `Alt+1..9`
-  (`page_jump_specs`) jump to the first nine pages, and the shipped keymap
+  (`page_jump_specs`) jump to the first nine pages (Recording sits beyond Alt+9),
+  and the shipped keymap
   must stay conflict-free — `conflicts()` is a test assertion, never a warning
   to ignore. No widget may install a competing shortcut, and the single
   Ctrl+C copy binding stays `WidgetWithChildrenShortcut`.

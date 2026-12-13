@@ -162,7 +162,12 @@ connects, disconnects or subscribes.**
 **File → New session** (`Ctrl+N`) adds a session and makes it active; **View → Switch to the next /
 previous session** moves between them, and every page then acts on the active session. Creating or
 switching a session connects nothing — press **Connect** on the Sessions page for the session you
-want to use. (One page set is shown at a time; a session per pane is not built yet.)
+want to use.
+
+Each session has **its own Sessions editor** (tab), so a split pane can hold two connection forms at
+once, and switching to a session reopens that session's form. The inspection pages (address space,
+monitor, events, condition state, history, checks) are shared and follow the active session; a full
+page set per pane is not built yet.
 
 ### Projects
 

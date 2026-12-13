@@ -66,7 +66,8 @@ def test_window_navigation_docks_and_clean_shutdown(qapp, tmp_path) -> None:
 
         sessions_page = window._open_activity("sessions")
         assert sessions_page is not None
-        assert window.editor_grid.has_editor("activity:sessions")
+        session_id = window._manager.active.session_id
+        assert window.editor_grid.has_editor(f"session:{session_id}:sessions")
 
         areas_before = len(window.editor_grid.areas)
         window.editor_grid.split(Qt.Orientation.Horizontal)

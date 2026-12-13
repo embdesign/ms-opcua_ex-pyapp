@@ -17,8 +17,8 @@ Phase 0, Phase 1 and **Phase 2 are complete** (ten increments: bounded download 
   read; a bounded raw history read; a trend view of the values already read; read-only functional
   checks with versioned JSON/HTML reports; NodeSet2 export/import). **Phase 3 is in progress**: the
   settings registry with its searchable editor, the command registry with its palette and the
-  File-menu project save/open, the bounded Log dock, focus/accessibility, the system theme and
-  multiple switchable sessions have landed; one page set per session (true side-by-side panes) is
+  File-menu project save/open, the bounded Log dock, focus/accessibility, the system theme,
+  switchable sessions and a Sessions editor per session have landed; a full page set per pane is
   next.
 
 - 236 tests pass (164 unit, 72 integration) in ~96 s; ruff and mypy are clean; the customization
@@ -73,9 +73,9 @@ Phase 0, Phase 1 and **Phase 2 are complete** (ten increments: bounded download 
 
 ## Next actions
 
-1. Phase 3 continued: a session per editor pane (the grid and the session list support it; the pages
-   still read `manager.active`, so each session needs its own page set) — following the module map
-   in `PLAN.md`.
+1. Phase 3 continued: a full page set per editor pane (the Sessions editor is already per session;
+   the inspection pages still read `manager.active`, so each session needs its own instances) —
+   following the module map in `PLAN.md`.
 2. Then Phase 4 (recording) and Phase 5 (guarded writes and the Qt-free CLIs).
 3. Add the certificate-approval flow before claiming any secure workflow.
 4. Keep the layering tests growing with every new pure module.

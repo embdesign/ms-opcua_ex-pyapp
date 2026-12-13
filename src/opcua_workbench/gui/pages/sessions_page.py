@@ -55,12 +55,16 @@ class SessionsPage(QWidget):
         manager: SessionManager,
         settings: AppSettings,
         parent: QWidget | None = None,
+        *,
+        context: SessionContext | None = None,
     ) -> None:
         super().__init__(parent)
         self._runner = runner
         self._manager = manager
         self._settings = settings
-        self._context: SessionContext = manager.active or manager.create_session()
+        # A per-session editor keeps its own context; the shared page follows the
+        # active session when no context is given.
+        self._context: SessionContext = context or manager.active or manager.create_session()
         self._discovery: DiscoveryResult | None = None
         self._busy = False
 

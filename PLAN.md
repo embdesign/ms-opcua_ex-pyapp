@@ -234,8 +234,8 @@ src/opcua_workbench/
 - **Phase 2**: complete — bounded download, JSON/CSV/NodeSet2 export/import, comparison,
   diagnostics, live monitoring, events, condition state, history, trends, checks and reports.
 - **Phase 3**: settings registry and searchable editor, command palette and shortcut report,
-  projects, model/view logs, focus/accessibility, system theme, multiple switchable sessions (all
-  landed), true side-by-side panes per session.
+  projects, model/view logs, focus/accessibility, system theme, switchable sessions and a Sessions
+  editor per session (all landed), a full page set per pane.
 - **Phase 4**: SQLite WAL recording, drop-newest backpressure with gap evidence, offline replay.
 - **Phase 5**: guarded writes/calls, sequences, Qt-free CLIs, architecture tests.
 - **Phase 6**: full gates, Windows tests, bundles, release workflow, native checks.
@@ -310,3 +310,12 @@ src/opcua_workbench/
   panes are still open.
 - Tests: 164 unit + 72 integration (236 total), including creation, switching both ways, the
   one-session message and the release on shutdown.
+
+**Phase 3 — eighth increment (2026-12-13)**
+
+- Each session gets its own **Sessions editor** (`SessionsPage(context=...)`, editor key
+  `session:<id>:sessions`), so two panes can hold two connection forms at once. The editor keeps the
+  context it was created with and is never rebound when another session becomes active; the shared
+  inspection pages still act on the active session. A full page set per pane remains open.
+- Tests: 164 unit + 72 integration (236 total), including two editors with distinct contexts, the
+  reopen-on-switch behaviour and the release of both sessions on shutdown.

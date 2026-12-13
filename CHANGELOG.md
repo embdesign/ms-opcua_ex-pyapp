@@ -7,6 +7,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Phase 3 (eighth increment): each session owns its **Sessions editor** (tab keyed
+  `session:<id>:sessions`), so a split pane can show two connection forms; the editor keeps its own
+  context when another session becomes active, and the inspection pages keep following the active
+  session.
 - Phase 3 (seventh increment): several sessions in one window — **File → New session** (`Ctrl+N`)
   creates and activates one, **View → Switch to the next/previous session** moves between them, and
   the Sessions page follows the active session. Creating or switching connects nothing and shutdown

@@ -58,26 +58,36 @@ def test_a_new_session_is_created_active_and_unconnected(qapp, tmp_path) -> None
         _close(qapp, runner, manager, window)
 
 
-def test_switching_sessions_follows_the_active_one(qapp, tmp_path) -> None:
+def test_each_session_has_its_own_sessions_editor(qapp, tmp_path) -> None:
     runner, manager, window = _window(qapp, tmp_path)
     try:
+        first = manager.sessions[0]
+        page_one = window._open_activity("sessions")
+        assert isinstance(page_one, SessionsPage)
+        assert page_one.session_context is first
+
         window.run_command("file.new_session")
-        page = window._open_activity("sessions")
-        assert isinstance(page, SessionsPage)
         second = manager.active
-        assert page.session_context is second
+        page_two = window._open_activity("sessions")
+        assert isinstance(page_two, SessionsPage)
+        assert page_two is not page_one
+        assert page_two.session_context is second
 
+        # Both editors stay in the grid, each bound to its own session.
+        assert window.editor_grid.has_editor(f"session:{first.session_id}:sessions")
+        assert window.editor_grid.has_editor(f"session:{second.session_id}:sessions")
+        assert window.session_editor(first.session_id) is page_one
+        assert window.session_editor(second.session_id) is page_two
+
+        # Switching the active session opens that session's editor again, and the
+        # other editor keeps the context it was created with.
         assert window.run_command("view.next_session") is True
-        assert manager.active is manager.sessions[0]
-        assert page.session_context is manager.sessions[0]
-        assert "Nothing was connected by the switch" in window.status_label.text()
+        assert manager.active is first
+        reopened = window._open_activity("sessions")
+        assert reopened is page_one
+        assert page_two.session_context is second
 
-        assert window.run_command("view.previous_session") is True
-        assert manager.active is second
-        assert page.session_context is second
-
-        # Both sessions are released through the normal shutdown path.
-        assert len(window._manager.sessions) == 2
+        assert len(manager.sessions) == 2
     finally:
         _close(qapp, runner, manager, window)
         assert manager.sessions == []

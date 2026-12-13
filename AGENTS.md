@@ -31,10 +31,10 @@ it, never import it, never edit it. The DCP project is likewise untouched. The s
   The Log dock is a bounded model-backed view whose dropped rows are counted and named. `F6`/`Shift+F6`
   cycle focus across the visible regions and the main regions carry accessible names, and the
   `system` theme follows the OS colour scheme while the window runs, and a window can hold several
-  sessions (New session, switch next/previous) with the active one followed by every page. 164 unit
-  and 72 integration tests pass, ruff and mypy are clean and the customization validator exits 0.
-  True side-by-side panes per session are next; do not advertise a later phase as done before its
-  gates are green.
+  sessions, each with its own Sessions editor tab (so two panes can show two connection forms) while
+  the inspection pages act on the active session. 164 unit and 72 integration tests pass, ruff and
+  mypy are clean and the customization validator exits 0. A full page set per pane is still open; do
+  not advertise a later phase as done before its gates are green.
 
 ## Commands (verified)
 
@@ -134,7 +134,9 @@ uv run opcua-wb-demo-server                   # local demo server on a free port
   `view.previous_session`) are the only window paths, and `SessionsPage.set_context` is how the page
   follows the active session. Creating or switching a session performs **no device activity**, and
   `manager.shutdown()` releases every session. One visible page set remains: pages read
-  `manager.active`, so a session per pane is still to come.
+  `manager.active`. `SessionsPage` is the exception: `_sessions_editor()` creates one per session
+  (key `session:<id>:sessions`) bound to that context, so a second pane can hold a second connection
+  form; those editors are never rebound when the active session changes.
 - **Trends are views, never queries.** `trend.py` (pure) extracts the single numbers from a
   `HistoryResult` it is given, counts what it skipped (arrays, structures, unparsable text) and sets
   `time_based` only when every point has a timestamp; `gui/trend_chart.py` only paints that series.

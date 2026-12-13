@@ -80,6 +80,7 @@ class WorkbenchWindow(QMainWindow):
         self._layouts = layouts
         self._log_bus = log_bus
         self._pages: dict[str, object] = {}
+        self._session_editors: dict[str, SessionsPage] = {}
         self._activity_actions: dict[str, QAction] = {}
         self._command_actions: dict[str, QAction] = {}
         self._palette: CommandPalette | None = None
@@ -306,7 +307,7 @@ class WorkbenchWindow(QMainWindow):
     def _open_activity(self, activity_id: str, *, persist: bool = True) -> object:
         spec = activity_spec(activity_id)
         page = self._page_for(spec)
-        key = f"{EDITOR_KEY_PREFIX}{spec.id}"
+        key = self._editor_key(spec)
         self.editor_grid.open_editor(key, spec.title, page)
         action = self._activity_actions.get(spec.id)
         if action is not None:
@@ -315,21 +316,27 @@ class WorkbenchWindow(QMainWindow):
             self._settings.active_activity = spec.id
         return page
 
+    def _editor_key(self, spec: ActivitySpec) -> str:
+        """A session's Sessions editor is its own tab; other pages are shared."""
+        if spec.id != "sessions":
+            return f"{EDITOR_KEY_PREFIX}{spec.id}"
+        context = self._manager.active
+        session_id = context.session_id if context is not None else "none"
+        return f"session:{session_id}:sessions"
+
+    def session_editor(self, session_id: str) -> SessionsPage | None:
+        return self._session_editors.get(session_id)
+
     def _page_for(self, spec: ActivitySpec):
+        if spec.id == "sessions":
+            return self._sessions_editor()
+
         existing = self._pages.get(spec.id)
         if existing is not None:
             return existing
 
         page: object
-        if spec.id == "sessions":
-            sessions = SessionsPage(self._runner, self._manager, self._settings, self)
-            sessions.status_changed.connect(self._set_status)
-            sessions.session_ready.connect(self._on_session_ready)
-            sessions.server_status_requested.connect(self._on_server_status_requested)
-            sessions.events_requested.connect(self._on_events_requested)
-            sessions.checks_requested.connect(self._on_checks_requested)
-            page = sessions
-        elif spec.id == "address_space":
+        if spec.id == "address_space":
             address_space = AddressSpacePage(self._runner, self._manager, self)
             address_space.status_changed.connect(self._set_status)
             address_space.details_requested.connect(self._on_details_requested)
@@ -350,6 +357,26 @@ class WorkbenchWindow(QMainWindow):
         self._pages[spec.id] = page
         return page
 
+    def _sessions_editor(self) -> SessionsPage:
+        """One Sessions editor per session, bound to that session's context."""
+        context = self._manager.active
+        session_id = context.session_id if context is not None else "none"
+        editor = self._session_editors.get(session_id)
+        if editor is not None:
+            self._pages["sessions"] = editor
+            return editor
+        editor = SessionsPage(
+            self._runner, self._manager, self._settings, self, context=context
+        )
+        editor.status_changed.connect(self._set_status)
+        editor.session_ready.connect(self._on_session_ready)
+        editor.server_status_requested.connect(self._on_server_status_requested)
+        editor.events_requested.connect(self._on_events_requested)
+        editor.checks_requested.connect(self._on_checks_requested)
+        self._session_editors[session_id] = editor
+        self._pages["sessions"] = editor
+        return editor
+
     def page(self, activity_id: str):
         return self._pages.get(activity_id)
 
@@ -362,9 +389,6 @@ class WorkbenchWindow(QMainWindow):
         if context is not None:
             context.connection_changed.connect(self._on_connection_changed)
         self._refresh_session_label()
-        sessions_page = self._pages.get("sessions")
-        if isinstance(sessions_page, SessionsPage):
-            sessions_page.set_context(context)
         settings_page = self._pages.get("settings")
         if isinstance(settings_page, SettingsPage):
             settings_page.refresh()

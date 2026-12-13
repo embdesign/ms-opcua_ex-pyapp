@@ -112,7 +112,10 @@ def test_an_unconfirmed_run_exits_with_a_usage_code(capsys) -> None:
     assert captured.out == ""
 
 
-def test_a_confirmed_unguarded_run_names_the_setting(capsys) -> None:
+def test_a_confirmed_unguarded_run_names_the_setting(monkeypatch, capsys) -> None:
+    # The refusal is the master-enable gate, so pin it off: a GUI test earlier in
+    # the full-suite process may have persisted the enable into the shared config.
+    monkeypatch.setattr(cli_nodes, "_master_enabled", lambda: False)
     code = cli_nodes.main(["--endpoint", ENDPOINT, "--delete", "ns=2;s=Line3", "--confirm"])
     assert code == 2
     err = capsys.readouterr().err

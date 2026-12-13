@@ -4,7 +4,7 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); the version is read from
 the installed distribution metadata (`pyproject.toml` is the only place to bump it).
 
-## [0.1.0] - Phases 1–2 (in progress)
+## [0.1.0] - Phases 1–5 (in progress)
 
 ### Added
 - Product contract (`PROMPT.md`), working rules (`AGENTS.md`) and the agent
@@ -579,3 +579,19 @@ the installed distribution metadata (`pyproject.toml` is the only place to bump 
   `guarded_operations_enabled`) and sends nothing; the master enable is read
   through each module's `_master_enabled()` seam, the same persisted setting
   the guarded pages follow.
+
+### Added — Phase 5, Increment 9 (status reconciliation, Phase 5 complete)
+- `README.md` and `AGENTS.md` now state **Phase 5 complete**: the guarded
+  protocol modules, the guarded `client_service` façade, the four guarded GUI
+  surfaces plus the Events condition buttons, and the four guarded headless
+  CLIs are implemented and tested; the remaining phase is Phase 6 (release
+  hardening and native bundles) per `PROMPT.md`.
+- Fixed two guarded-CLI unit tests that read the master enable from the
+  ambient (shared) settings file instead of pinning their own
+  `_master_enabled()` seam: a GUI test that persists
+  `guarded_operations_enabled = true` into the session-wide test config made
+  the refusal tests pass the gate and reach the network. Each test now pins
+  the seam off, the convention every sibling refusal test already followed.
+- Phase 5 gates: full suite **1151 passed** (offscreen Qt, demo servers),
+  unit 764, ruff clean, mypy clean (45 files), customization validator clean
+  (21 files).

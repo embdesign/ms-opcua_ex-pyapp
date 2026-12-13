@@ -98,7 +98,10 @@ def test_a_real_run_without_confirm_is_refused(fake_service, capsys) -> None:
     assert fake_service.instances == []  # the refusal happens before any connection
 
 
-def test_a_real_run_needs_the_master_enable(fake_service, capsys) -> None:
+def test_a_real_run_needs_the_master_enable(fake_service, monkeypatch, capsys) -> None:
+    # Pin the gate off: a GUI test earlier in the full-suite process may have
+    # persisted the enable into the shared config file.
+    monkeypatch.setattr(cli_sequence, "_master_enabled", lambda: False)
     code = cli_sequence.main([_example(), "--endpoint", ENDPOINT, "--confirm", "--quiet"])
     assert code == 2
     err = capsys.readouterr().err

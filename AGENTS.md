@@ -22,7 +22,7 @@ patterns from it, never import it, never edit it. The DCP project is likewise un
   guards that every `cli*.py` module, entry point and doc mention stay in step.
   The version is read from the installed distribution metadata; `pyproject.toml` +
   `uv sync` is the only place to bump it.
-- Status: **Phase 5 in progress (guarded operations)** — Phase 2 is complete:
+- Status: **Phase 5 complete (guarded operations)** — Phase 2 is complete:
   the pure domain, protocol layer, composition root, demo server and the
   read-only engineering services are implemented and tested (bounded downloads,
   JSON/CSV/NodeSet2 export/import, comparison, server diagnostics, live
@@ -145,7 +145,14 @@ patterns from it, never import it, never edit it. The DCP project is likewise un
   development host measures 15.6–18.7k rows/s idle and 7.6–9.2k under load
   across four GIL-bound writers).
   No lossless, power-loss, encryption or historian claim is
-  made anywhere.
+  made anywhere. Phase 5 is complete: the guarded protocol modules
+  (`node_management`, `file_transfer`, `sequence_runner`), the guarded
+  `client_service` façade, the four guarded GUI surfaces (Write & call, Sequences,
+  History update, Tests guarded checks) plus the Events guarded condition buttons,
+  and the four guarded headless CLIs (`opcua-wb-write`/`nodes`/`file`/`sequence`)
+  are implemented and tested; every send sits behind the master enable **and** its
+  own confirmation, is sent once, and reports read-back as evidence. The remaining
+  phase is Phase 6 (release hardening and native bundles) per `PROMPT.md`.
 
 ## Commands (verified)
 

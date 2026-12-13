@@ -11,7 +11,7 @@ palette, themes).
 
 The application is being built phase by phase per `PROMPT.md`.
 
-Status: **Phase 4 complete**. Phase 2 is complete and reviewed: the connect →
+Status: **Phase 5 complete**. Phase 2 is complete and reviewed: the connect →
 browse → inspect → disconnect vertical slice works end to end (GUI pages, docks,
 themes, demo server), and the read-only engineering workflows are in place:
 graph-aware browsing and node inspection, bounded address-space downloads,
@@ -68,7 +68,13 @@ queries, **replay** (labelled *from the recording, not the device*), trends and
 JSON/CSV export, and retention is **manual by default** — the shipped settings never
 delete anything you recorded. Secrets are redacted before a row is ever queued. The
 format is documented in [`docs/recording-format.md`](docs/recording-format.md), and
-it makes no lossless, power-loss, encryption or historian claim. The Qt-free headless CLIs over the same services:
+it makes no lossless, power-loss, encryption or historian claim. Phase 5 adds
+**guarded operations**: typed value and metadata writes, method calls, node
+management, bounded `FileType` transfers, `HistoryUpdate` and the five condition
+methods — each behind the guarded-operations master enable (Settings → 'Allow
+guarded operations', off by default) **and** its own confirmation, with a read-back
+reported as evidence rather than proof, and four guarded headless CLIs
+(`opcua-wb-write`/`nodes`/`file`/`sequence`) over the same single send paths. The Qt-free headless CLIs over the same services:
 
 ```bash
 uv sync
@@ -96,5 +102,5 @@ uv run python scripts/benchmark_recording.py   # operator-run recording benchmar
 The guarded CLIs (`write`, `nodes`, `file`, and a real `sequence` run) send only
 with `--confirm` **and** the guarded-operations master enable (Settings → 'Allow
 guarded operations'); a preview or a `--dry-run` stays available while it is off.
-The remaining phase (packaging) is planned in `PROMPT.md` and marked as such in
-`AGENTS.md`.
+The remaining phase (release hardening and native bundles) is planned in `PROMPT.md`
+as Phase 6 and marked as such in `AGENTS.md`.

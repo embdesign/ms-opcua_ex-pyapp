@@ -54,7 +54,7 @@ opcua-workbench = "opcua_workbench.gui.app:main"
 opcua-wb-demo-server = "opcua_workbench.demo.demo_server:main"
 # The Qt-free headless CLIs are thin front ends over the same services the GUI
 # uses, never a second implementation. The guarded CLIs (write, nodes, file,
-# sequence, events) arrive with Phase 5.
+# sequence) send only with --confirm AND the guarded-operations master enable.
 opcua-wb-export = "opcua_workbench.cli:main"
 opcua-wb-compare = "opcua_workbench.cli_compare:main"
 opcua-wb-read = "opcua_workbench.cli_read:main"
@@ -64,6 +64,10 @@ opcua-wb-conditions = "opcua_workbench.cli_conditions:main"
 opcua-wb-status = "opcua_workbench.cli_status:main"
 opcua-wb-check = "opcua_workbench.cli_check:main"
 opcua-wb-history = "opcua_workbench.cli_history:main"
+opcua-wb-write = "opcua_workbench.cli_write:main"
+opcua-wb-nodes = "opcua_workbench.cli_nodes:main"
+opcua-wb-file = "opcua_workbench.cli_file:main"
+opcua-wb-sequence = "opcua_workbench.cli_sequence:main"
 
 [build-system]
 requires = ["hatchling"]

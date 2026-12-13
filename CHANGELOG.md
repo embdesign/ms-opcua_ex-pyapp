@@ -555,3 +555,27 @@ the installed distribution metadata (`pyproject.toml` is the only place to bump 
   sent and the refusal names the setting. A plain run stays read-only. The guarded
   confirmation (with the equipment warning) prints to stderr before the run and the
   canonical `opcua-functional-test-report` is printed as before.
+
+### Added — Phase 5, Increment 8 (guarded headless CLIs)
+- Four Qt-free guarded front ends join the headless set, each a thin adapter
+  over the same services the guarded pages use, each registered as a
+  `[project.scripts]` entry point:
+  - `opcua-wb-write` (`cli_write.py`) previews one variable write always and
+    sends it exactly once — with a read-back and an optional `--restore` —
+    only with `--confirm` **and** the master enable; a refused preview or a
+    missing confirmation sends nothing and exits 2.
+  - `opcua-wb-nodes` (`cli_nodes.py`) performs one `--create` / `--delete` /
+    `--attribute` change per invocation through the single node-management and
+    attribute-write paths, behind `--confirm` **and** the master enable; one
+    request, no batch, no undo, no retry.
+  - `opcua-wb-file` (`cli_file.py`) reads a `FileType` device file unguarded
+    (`--output`) and replaces one (`--input`) only behind `--confirm` **and**
+    the master enable; each chunk is one method call sent once, and the
+    bounded read-back prefix is evidence, never proof.
+  - `opcua-wb-sequence` (`cli_sequence.py`) runs an operator-written
+    `opcua-workbench-sequence` document: a `--dry-run` always stays available
+    and sends nothing, a real run needs `--confirm` **and** the master enable.
+- Every guarded refusal names the setting ("Allow guarded operations" /
+  `guarded_operations_enabled`) and sends nothing; the master enable is read
+  through each module's `_master_enabled()` seam, the same persisted setting
+  the guarded pages follow.

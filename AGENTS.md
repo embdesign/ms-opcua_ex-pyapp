@@ -50,7 +50,8 @@ patterns from it, never import it, never edit it. The DCP project is likewise un
   menu saves/loads **projects** (`project.py` documents through the window's
   `project_state`/`open_project`). The Qt-free CLIs `opcua-wb-export`, `opcua-wb-compare`,
   `opcua-wb-read`, `opcua-wb-monitor`, `opcua-wb-events`, `opcua-wb-conditions`,
-  `opcua-wb-history`, `opcua-wb-status` and `opcua-wb-check` are thin front ends
+  `opcua-wb-history`, `opcua-wb-status`, `opcua-wb-check`, `opcua-wb-write`,
+  `opcua-wb-nodes`, `opcua-wb-file` and `opcua-wb-sequence` are thin front ends
   over the same services. `cli_events.py` is the Events twin (live events, stored
   events, unguarded ConditionRefresh, and the guarded condition calls
   `--acknowledge`/`--condition-action` which need `--condition`, `--confirm` **and**
@@ -59,8 +60,14 @@ patterns from it, never import it, never edit it. The DCP project is likewise un
   **and** the master enable and prints the versioned `opcua-wb-history-update`
   document); `cli_check.py` is the Tests twin (the bounded read-only suite, and
   the guarded `--include-writes --write/--call/--restore` checks which need
-  `--confirm` **and** the master enable); the guarded CLIs (`write`, `nodes`,
-  `file`, `sequence`) arrive with later Phase 5 increments.
+  `--confirm` **and** the master enable); `cli_write.py` is the Write & call
+  value twin (preview always, one confirmed write with read-back and optional
+  `--restore`), `cli_nodes.py` the node twin (one `--create`/`--delete`/`--attribute`
+  change), `cli_file.py` the device-file twin (an unguarded read, a guarded
+  `--input` upload) and `cli_sequence.py` the Sequences twin (an always-available
+  `--dry-run`, a real run behind `--confirm`); each guarded send needs the master
+  enable **in addition to** `--confirm` through the module's `_master_enabled()`
+  seam, and a refusal names the setting and sends nothing.
   The Events page (`gui/tabs/events_tab.py`, `Alt+5`) exposes the **unguarded**
   ConditionRefresh and on-demand condition-state reads, plus the five **guarded**
   condition method buttons (Acknowledge/Confirm/Enable/Disable/AddComment) on the
@@ -116,9 +123,8 @@ patterns from it, never import it, never edit it. The DCP project is likewise un
   `operator_text.guarded_operation_confirmation` (via the stubbable module-level
   `ask_confirmation`), sends each listed target once through the single
   `write_service` path, and a configured-but-unticked run reports its targets as
-  *skipped*, never performed; `allow_writes` is never persisted in a project. The
-  remaining guarded CLIs (`write`, `nodes`, `file`, `sequence`) arrive with later
-  Phase 5 increments. Phase 4
+  *skipped*, never performed; `allow_writes` is never persisted in a project.
+  Phase 4
   is complete: `recording/` (pure, no asyncua/Qt/asyncio) owns the SQLite WAL
   storage core — `schema.py` (9 tables incl. the batch durability witness +
   versioned `meta` identity), `records.py` (row dataclasses + `redact_row`),
@@ -163,6 +169,10 @@ uv run opcua-wb-conditions --help             # headless alarm summary (read-onl
 uv run opcua-wb-history --help                # headless history read + confirmed HistoryUpdate
 uv run opcua-wb-status --help                 # headless ServerStatus/diagnostics read
 uv run opcua-wb-check --help                  # headless functional checks + guarded write/call
+uv run opcua-wb-write --help                  # headless guarded single write (Qt-free, needs --confirm)
+uv run opcua-wb-nodes --help                  # headless single-node create/delete/attribute write (needs --confirm)
+uv run opcua-wb-file --help                   # headless device file read / confirmed write (Qt-free)
+uv run opcua-wb-sequence --help               # headless run of a sequence document (Qt-free)
 uv run python scripts/generate_example_nodeset.py  # regenerate examples/demo-nodeset2.xml
 ```
 

@@ -82,10 +82,14 @@ _CLI_FRONT_ENDS = (
     "cli_compare.py",
     "cli_conditions.py",
     "cli_events.py",
+    "cli_file.py",
     "cli_history.py",
     "cli_monitor.py",
+    "cli_nodes.py",
     "cli_read.py",
+    "cli_sequence.py",
     "cli_status.py",
+    "cli_write.py",
 )
 #: Calls the read-only condition-state reader must never make.
 _MUTATING_ATTRIBUTES = (

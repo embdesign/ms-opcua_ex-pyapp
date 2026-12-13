@@ -85,9 +85,16 @@ uv run opcua-wb-conditions --help   # headless alarm summary (read-only)
 uv run opcua-wb-history --help      # headless history read + confirmed HistoryUpdate
 uv run opcua-wb-status --help       # headless ServerStatus/diagnostics read
 uv run opcua-wb-check --help        # headless functional checks + guarded write/call
+uv run opcua-wb-write --help        # headless guarded single write (needs --confirm)
+uv run opcua-wb-nodes --help        # headless guarded node create/delete/re-label (needs --confirm)
+uv run opcua-wb-file --help         # headless device-file read / guarded write (needs --confirm)
+uv run opcua-wb-sequence --help     # headless run of a sequence document (guarded run needs --confirm)
 
 uv run python scripts/benchmark_recording.py   # operator-run recording benchmark
 ```
 
-The remaining phases (guarded writes and device interaction, packaging) are
-planned in `PROMPT.md` and marked as such in `AGENTS.md`.
+The guarded CLIs (`write`, `nodes`, `file`, and a real `sequence` run) send only
+with `--confirm` **and** the guarded-operations master enable (Settings → 'Allow
+guarded operations'); a preview or a `--dry-run` stays available while it is off.
+The remaining phase (packaging) is planned in `PROMPT.md` and marked as such in
+`AGENTS.md`.

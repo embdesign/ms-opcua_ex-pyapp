@@ -11,7 +11,7 @@ palette, themes).
 
 The application is being built phase by phase per `PROMPT.md`.
 
-Status: **Phase 5 complete**. Phase 2 is complete and reviewed: the connect →
+Status: **Phase 6 in progress (release hardening and native bundles)**. Phase 2 is complete and reviewed: the connect →
 browse → inspect → disconnect vertical slice works end to end (GUI pages, docks,
 themes, demo server), and the read-only engineering workflows are in place:
 graph-aware browsing and node inspection, bounded address-space downloads,
@@ -102,5 +102,14 @@ uv run python scripts/benchmark_recording.py   # operator-run recording benchmar
 The guarded CLIs (`write`, `nodes`, `file`, and a real `sequence` run) send only
 with `--confirm` **and** the guarded-operations master enable (Settings → 'Allow
 guarded operations'); a preview or a `--dry-run` stays available while it is off.
-The remaining phase (release hardening and native bundles) is planned in `PROMPT.md`
-as Phase 6 and marked as such in `AGENTS.md`.
+
+Phase 6 (release hardening and native bundles) is underway: `.github/workflows/ci.yml`
+runs the gates (ruff, the pure-module mypy gate, customization validation and CLI
+registration; the unit suite on a Python 3.11–3.13 matrix; the full Linux suite with
+the Qt runtime libraries installed; and the unit suite on Windows), and
+`package.yml`/`release.yml` build and smoke-test native one-folder bundles with
+PyInstaller on Linux and Windows — the windowed GUI plus the Qt-free
+`opcua-wb-export` and `opcua-wb-compare` console apps (see `packaging/README.md`;
+the demo server and the guarded CLIs are deliberately left unbundled). The remaining
+Phase 6 work is the operator's manual native-platform checks (docking, rendering,
+certificate, recording, shutdown) and the tagged release itself, per `PROMPT.md`.

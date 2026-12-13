@@ -22,7 +22,7 @@ patterns from it, never import it, never edit it. The DCP project is likewise un
   guards that every `cli*.py` module, entry point and doc mention stay in step.
   The version is read from the installed distribution metadata; `pyproject.toml` +
   `uv sync` is the only place to bump it.
-- Status: **Phase 5 complete (guarded operations)** — Phase 2 is complete:
+- Status: **Phase 6 in progress (release hardening and native bundles)** — Phase 2 is complete:
   the pure domain, protocol layer, composition root, demo server and the
   read-only engineering services are implemented and tested (bounded downloads,
   JSON/CSV/NodeSet2 export/import, comparison, server diagnostics, live
@@ -151,8 +151,12 @@ patterns from it, never import it, never edit it. The DCP project is likewise un
   History update, Tests guarded checks) plus the Events guarded condition buttons,
   and the four guarded headless CLIs (`opcua-wb-write`/`nodes`/`file`/`sequence`)
   are implemented and tested; every send sits behind the master enable **and** its
-  own confirmation, is sent once, and reports read-back as evidence. The remaining
-  phase is Phase 6 (release hardening and native bundles) per `PROMPT.md`.
+  own confirmation, is sent once, and reports read-back as evidence. Phase 6 has
+  its CI and bundle infrastructure in place (`.github/workflows/ci.yml`,
+  `package.yml`, `release.yml`, the `install-qt-runtime`/`build-bundles` actions
+  and the three `packaging/*.spec` bundles); the remaining Phase 6 work is the
+  operator's manual native-platform checks (docking, rendering, certificate,
+  recording, shutdown) and the tagged release itself per `PROMPT.md`.
 
 ## Commands (verified)
 
@@ -181,6 +185,7 @@ uv run opcua-wb-nodes --help                  # headless single-node create/dele
 uv run opcua-wb-file --help                   # headless device file read / confirmed write (Qt-free)
 uv run opcua-wb-sequence --help               # headless run of a sequence document (Qt-free)
 uv run python scripts/generate_example_nodeset.py  # regenerate examples/demo-nodeset2.xml
+uv run --with pyinstaller==6.22.3 pyinstaller --noconfirm --clean --distpath dist/pyinstaller --workpath build/pyinstaller packaging/opcua-wb-export.spec   # build one bundle locally (repeat per spec)
 ```
 
 - `tests/conftest.py` redirects `XDG_CONFIG_HOME`/`APPDATA` to a temp dir and
@@ -188,9 +193,24 @@ uv run python scripts/generate_example_nodeset.py  # regenerate examples/demo-no
   the real profile in tests. The GUI integration tests start the demo server as a
   **subprocess** (`tests/integration/gui_support.py`) because the runner owns its own
   asyncio loop; the in-process `demo_model` fixture belongs to service-level tests.
-- CI (planned) mirrors the Explorer: ruff + mypy in one job, the unit suite on a
-  Python 3.11–3.13 matrix, the full suite on Linux with the Qt runtime libs installed,
-  and the unit suite on Windows.
+- CI (`.github/workflows/ci.yml`) mirrors the Explorer: ruff + mypy + customization
+  validation + CLI registration in one job, the unit suite on a Python 3.11–3.13
+  matrix, the full suite on Linux with the Qt runtime libs installed
+  (`.github/actions/install-qt-runtime`), and the unit suite on Windows. The unit
+  matrix needs no system Qt: its only PySide6 touch
+  (`tests/unit/test_cli_registration.py`) skips itself when the libraries are
+  missing. `package.yml`/`release.yml` build the PyInstaller bundles on
+  `ubuntu-22.04` (glibc 2.35 floor) + `windows-latest` via
+  `.github/actions/build-bundles` and smoke-test them; `release.yml` attaches the
+  zips to a `v*` tag after a version guard against `pyproject.toml`.
+- **Bundles** are built by PyInstaller (pinned `6.22.3` through
+  `uv run --with pyinstaller==6.22.3`, so `uv.lock` stays untouched) from the three
+  `packaging/*.spec` files: the windowed GUI plus the Qt-free `opcua-wb-export` and
+  `opcua-wb-compare` console bundles (measured 225 MB / 68 MB / 68 MB on Linux).
+  Each spec collects `asyncua` wholesale and embeds the distribution metadata (a
+  frozen build must not report `0.0.0+unknown`). The demo server and the guarded
+  CLIs are deliberately **not** bundled — see `packaging/README.md`. PyInstaller
+  cannot cross-compile; build Linux bundles on Linux and Windows bundles on Windows.
 
 ## Architecture constraints — do not break
 

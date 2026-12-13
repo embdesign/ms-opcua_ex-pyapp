@@ -4,7 +4,7 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); the version is read from
 the installed distribution metadata (`pyproject.toml` is the only place to bump it).
 
-## [0.1.0] - Phases 1–5 (in progress)
+## [0.1.0] - Phases 1–6 (in progress)
 
 ### Added
 - Product contract (`PROMPT.md`), working rules (`AGENTS.md`) and the agent
@@ -595,3 +595,39 @@ the installed distribution metadata (`pyproject.toml` is the only place to bump 
 - Phase 5 gates: full suite **1151 passed** (offscreen Qt, demo servers),
   unit 764, ruff clean, mypy clean (45 files), customization validator clean
   (21 files).
+
+### Added — Phase 6, Increment 1 (CI workflow)
+- `.github/workflows/ci.yml` runs the documented gates on every push to
+  `main`/`devel_qn`, every pull request and on demand: a static job (ruff, the
+  pure-module mypy gate, the customization validator and the CLI-registration
+  test), the unit suite on a Python 3.11–3.13 matrix, the **full** suite on
+  Linux (headless GUI + demo servers) with the Qt runtime libraries installed,
+  and the unit suite on Windows. Superseded runs are cancelled.
+- `.github/actions/install-qt-runtime` installs the system libraries a
+  headless Qt process links against on a Linux runner (libEGL/libGL plus the
+  xcb stack); a no-op on other platforms. The unit matrix needs no system Qt
+  because its only PySide6 touch skips itself when the libraries are missing.
+- Verified locally: the matrix command (`pytest tests/unit -n auto
+  --dist loadscope`) is green (764) and the full-suite command
+  (`pytest -n auto --dist loadscope`) is green (1151 in 3:13 on 8 cores).
+
+### Added — Phase 6, Increment 2 (native bundles)
+- `packaging/` holds three PyInstaller one-folder specs — the windowed GUI
+  (`opcua-workbench`) and the Qt-free console bundles `opcua-wb-export` and
+  `opcua-wb-compare` — each driven by a plain-script launcher. Every spec
+  collects `asyncua` wholesale (its crypto/transport/client submodules import
+  indirectly) and embeds the distribution metadata so a frozen build reports
+  its real version rather than `0.0.0+unknown`; the GUI spec excludes the
+  unused Qt bindings.
+- `.github/actions/build-bundles` builds every spec (PyInstaller pinned
+  `6.22.3` through `uv run --with`, so `uv.lock` stays untouched) and zips the
+  results; `package.yml` builds and smoke-tests them on `ubuntu-22.04` (glibc
+  2.35 floor) and `windows-latest`, and `release.yml` repeats that on a `v*`
+  tag behind a version guard against `pyproject.toml` and attaches the zips to
+  a GitHub Release.
+- The smoke tests check the console bundles (`--version`, `--help`, and an
+  offline NodeSet2 self-compare that must exit 0) and that the Linux GUI
+  starts and stays up. The demo server and the guarded CLIs are deliberately
+  **not** bundled — see `packaging/README.md`.
+- Locally on Linux all three specs build and smoke-test green (measured
+  225 MB GUI / 68 MB / 68 MB); the Windows paths run only in CI.

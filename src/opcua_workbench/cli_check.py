@@ -5,11 +5,13 @@ Runs the same bounded suite as the **Tests** tab through the same
 (`run_functional_tests`), so a service engineer and a CI job get the same verdict
 and the same report files.
 
-The suite is read-only: discovery, browsing, attribute and value reads,
-subscriptions, latency and (opt-in) connection recovery. It never writes a value
-and never calls a method; the guarded write/method-call checks arrive with the
-write phase. The only disruptive read-only check (connection interruption) stays
-opt-in through ``--include-recovery``.
+The default suite is read-only: discovery, browsing, attribute and value reads,
+subscriptions, latency and (opt-in) connection recovery. ``--include-writes
+--confirm`` adds the guarded write/method-call checks for explicitly configured
+targets; without ``--confirm`` nothing is written and the refusal says so, and a
+guarded run additionally needs the persisted master enable (Settings → "Allow
+guarded operations"). The only disruptive read-only check (connection
+interruption) stays opt-in through ``--include-recovery``.
 
 Exit codes: ``0`` no check failed, ``1`` connection/session failure, ``2``
 unusable arguments/configuration, ``3`` at least one check failed.
@@ -36,17 +38,26 @@ from .cli import (
     approve_server_certificate,
     settings_from_args,
 )
-from .config import TrustStore
+from .config import AppSettings, TrustStore
 from .defaults import (
     DEFAULT_LATENCY_SAMPLES,
     DEFAULT_NOTIFICATION_WAIT_SECONDS,
     DEFAULT_PUBLISHING_INTERVAL_MS,
     DEFAULT_SAMPLING_INTERVAL_MS,
 )
-from .errors import OpcUaWorkbenchError
-from .models import STATUS_FAILED, TestConfig, TestProgress, TestRun
+from .errors import InvalidNodeIdError, OpcUaWorkbenchError
+from .models import (
+    STATUS_FAILED,
+    MethodCallTarget,
+    TestConfig,
+    TestProgress,
+    TestRun,
+    WriteTarget,
+)
+from .opcua.browse import parse_node_id
 from .opcua.client_service import OpcUaService
 from .opcua.node_ids import normalise_node_id
+from .operator_text import guarded_operation_confirmation
 
 # The suite is the Tests tab's, so its JSON output is that report's canonical document.
 from .reporting import run_to_document, write_html_report, write_json_report
@@ -64,8 +75,12 @@ def build_parser() -> argparse.ArgumentParser:
             "  opcua-wb-check --endpoint opc.tcp://192.168.1.100:4840\n"
             "  opcua-wb-check --endpoint opc.tcp://plc:4840 --variable ns=2;s=Temperature --json\n"
             "  opcua-wb-check --endpoint opc.tcp://plc:4840 --report checks.html --quiet\n"
+            "  opcua-wb-check --endpoint opc.tcp://plc:4840 --include-writes --confirm \\\n"
+            "      --write ns=2;s=Temperature=21.5\n"
             "\n"
-            "The checks are read-only: nothing is written and no method is called. Passwords are read "
+            "The default checks are read-only: nothing is written and no method is called. A guarded run\n"
+            "needs --include-writes, at least one --write/--call, --confirm AND the master enable\n"
+            "(Settings → 'Allow guarded operations'); without them nothing is sent. Passwords are read\n"
             "from --password-env or prompted on a terminal; they are never accepted as command-line arguments."
         ),
         formatter_class=argparse.RawDescriptionHelpFormatter,
@@ -116,6 +131,35 @@ def build_parser() -> argparse.ArgumentParser:
         help="also run the opt-in check that closes the secure channel and reconnects (interrupts subscriptions)",
     )
 
+    guarded = parser.add_argument_group("guarded checks (opt-in)")
+    guarded.add_argument(
+        "--include-writes",
+        action="store_true",
+        help="add the guarded write/method-call checks for the targets given below",
+    )
+    guarded.add_argument(
+        "--write",
+        action="append",
+        metavar="NODEID=VALUE",
+        help="write target for the guarded check; repeatable",
+    )
+    guarded.add_argument(
+        "--restore",
+        action="store_true",
+        help="restore each write target's previous value afterwards (one further verified write)",
+    )
+    guarded.add_argument(
+        "--call",
+        action="append",
+        metavar="OBJECT|METHOD|ARGS",
+        help="method call for the guarded check, e.g. 'ns=2;s=Motor|ns=2;s=Start|1450'; repeatable",
+    )
+    guarded.add_argument(
+        "--confirm",
+        action="store_true",
+        help="required with --include-writes: without it nothing is written",
+    )
+
     output = parser.add_mutually_exclusive_group()
     output.add_argument("--json", action="store_true", help="print the run as one versioned JSON document")
     output.add_argument(
@@ -129,12 +173,87 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def _config_from_args(args: argparse.Namespace) -> TestConfig:
-    """Build the read-only suite configuration.
+def _master_enabled() -> bool:
+    """The persisted master enable, read once per guarded run.
 
-    The guarded write/method-call options arrive with the write phase; this
-    command never sets ``allow_writes`` and never fills targets.
+    Seam for tests: a unit test flips this function instead of writing a real
+    settings file. The value itself lives in ``AppSettings`` — the same setting
+    the Tests page's guarded box follows.
     """
+    return AppSettings.load().guarded_operations_enabled
+
+
+def _require_master_enable() -> None:
+    """Refuse a guarded check run while the master enable is off.
+
+    The headless twin of the Tests page's gate: a guarded run needs the setting
+    **in addition to** ``--confirm``. A refused run sends nothing and names the
+    setting that owns it.
+    """
+    if _master_enabled():
+        return
+    raise CliError(
+        "--include-writes sends real writes and method calls, which is a guarded operation: "
+        "turn on Settings → 'Allow guarded operations' (guarded_operations_enabled) to allow "
+        "them; nothing was sent."
+    )
+
+
+def _write_target(text: str) -> WriteTarget:
+    """Parse ``NODEID=VALUE``, splitting at the last ``=`` that leaves a real NodeId.
+
+    A NodeId contains ``=`` itself (``ns=2;s=Temperature``), so a plain ``partition``
+    would cut inside it. Splitting from the right and validating the left side keeps
+    ``ns=2;s=Recipe=x=y`` (value ``y``) working and refuses a target with no value.
+    """
+    for index in range(len(text) - 1, -1, -1):
+        if text[index] != "=":
+            continue
+        node_text, value_text = text[:index].strip(), text[index + 1 :].strip()
+        if not value_text:
+            continue
+        try:
+            node_id = parse_node_id(node_text)
+        except InvalidNodeIdError:
+            continue
+        if not node_id.Identifier and node_id.Identifier != 0:
+            continue
+        return WriteTarget(node_id=node_id.to_string(), value_text=value_text)
+    raise CliError(f"--write expects NODEID=VALUE, not {text!r}.")
+
+
+def _method_call(text: str) -> MethodCallTarget:
+    parts = [part.strip() for part in text.split("|")]
+    if len(parts) < 2 or not parts[0] or not parts[1]:
+        raise CliError(f"--call expects OBJECT|METHOD|ARGS, not {text!r}.")
+    arguments = [argument.strip() for argument in parts[2].split(",")] if len(parts) > 2 and parts[2] else []
+    return MethodCallTarget(
+        object_node_id=parts[0], method_node_id=parts[1], arguments=[arg for arg in arguments if arg]
+    )
+
+
+def _config_from_args(args: argparse.Namespace) -> TestConfig:
+    """Build the suite configuration and refuse an unconfirmed guarded run."""
+    writes = [_write_target(text) for text in (args.write or [])]
+    calls = [_method_call(text) for text in (args.call or [])]
+    if (writes or calls) and not args.include_writes:
+        raise CliError("--write and --call only apply with --include-writes.")
+    if args.include_writes and not (writes or calls):
+        raise CliError("--include-writes needs at least one --write or --call target.")
+    if args.include_writes and not args.confirm:
+        raise CliError(
+            "--include-writes sends real writes; repeat the command with --confirm to allow them. "
+            "Nothing was sent."
+        )
+    if args.restore and not writes:
+        raise CliError("--restore only applies to --write targets.")
+    if args.confirm and not args.include_writes:
+        raise CliError("--confirm only applies with --include-writes; nothing was sent.")
+    if args.include_writes:
+        # The master enable is the second gate: --confirm alone never unlocks a
+        # guarded run (same contract as the Tests page).
+        _require_master_enable()
+
     return TestConfig(
         root_node_id=normalise_node_id(args.root),
         variable_node_id=normalise_node_id(args.variable) if args.variable else None,
@@ -143,6 +262,9 @@ def _config_from_args(args: argparse.Namespace) -> TestConfig:
         notification_wait_seconds=float(args.notification_wait),
         latency_samples=int(args.latency_samples),
         include_channel_recovery=bool(args.include_recovery),
+        allow_writes=bool(args.include_writes),
+        write_targets=[WriteTarget(t.node_id, t.value_text, args.restore) for t in writes],
+        method_calls=calls,
     ).normalised()
 
 
@@ -175,6 +297,15 @@ async def _run(args: argparse.Namespace) -> int:
     trust_store = TrustStore(args.trust_store) if args.trust_store else TrustStore()
     service = OpcUaService(trust_store=trust_store)
     progress = ProgressPrinter(sys.stderr, quiet=args.quiet)
+
+    if config.allow_writes:
+        # The operator sees the same equipment warning the Tests page's
+        # confirmation shows before the single confirmed operations run.
+        print(
+            guarded_operation_confirmation(endpoint_url=args.endpoint, config=config),
+            file=sys.stderr,
+            flush=True,
+        )
 
     def report_progress(update: TestProgress) -> None:
         prefix = f"{update.current}/{update.total}".strip() if update.total else update.phase

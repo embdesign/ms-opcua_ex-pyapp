@@ -57,8 +57,10 @@ patterns from it, never import it, never edit it. The DCP project is likewise un
   the master enable); `cli_history.py` is the History twin (a bounded raw/aggregate
   read, and the guarded `--update insert|replace|delete` which needs `--confirm`
   **and** the master enable and prints the versioned `opcua-wb-history-update`
-  document); the guarded CLIs (`write`, `nodes`, `file`, `sequence`)
-  arrive with later Phase 5 increments.
+  document); `cli_check.py` is the Tests twin (the bounded read-only suite, and
+  the guarded `--include-writes --write/--call/--restore` checks which need
+  `--confirm` **and** the master enable); the guarded CLIs (`write`, `nodes`,
+  `file`, `sequence`) arrive with later Phase 5 increments.
   The Events page (`gui/tabs/events_tab.py`, `Alt+5`) exposes the **unguarded**
   ConditionRefresh and on-demand condition-state reads, plus the five **guarded**
   condition method buttons (Acknowledge/Confirm/Enable/Disable/AddComment) on the
@@ -102,8 +104,21 @@ patterns from it, never import it, never edit it. The DCP project is likewise un
   live through `HistoryTab.refresh_master_enable`. Each update previews through
   `history_update_preview`, confirms with `operator_text.history_update_confirmation`,
   sends one `write_history` request (never retried) and reads the range back as
-  evidence, not proof. The remaining guarded pages (the guarded check boxes)
-  and the guarded CLIs arrive with later Phase 5 increments. Phase 4
+  evidence, not proof. The **Tests** page (`gui/tabs/tests_tab.py`, `Alt+8`) is the
+  fourth guarded surface: the bounded read-only check suite (discovery, browsing,
+  reads, subscriptions, latency, opt-in recovery) always stays available, while the
+  optional **Guarded write && method call** box — the `write.*` / `method.*` checks
+  for operator-configured targets — sits behind the same master enable. While it is
+  off the whole box is disabled, a banner names the setting, a programmatic
+  `_on_run` with targets still refuses and records a `guarded-operation`/`skipped`
+  audit row, and the settings dialog unlocks the page live through
+  `TestsTab.refresh_master_enable`. A ticked guarded run confirms through
+  `operator_text.guarded_operation_confirmation` (via the stubbable module-level
+  `ask_confirmation`), sends each listed target once through the single
+  `write_service` path, and a configured-but-unticked run reports its targets as
+  *skipped*, never performed; `allow_writes` is never persisted in a project. The
+  remaining guarded CLIs (`write`, `nodes`, `file`, `sequence`) arrive with later
+  Phase 5 increments. Phase 4
   is complete: `recording/` (pure, no asyncua/Qt/asyncio) owns the SQLite WAL
   storage core — `schema.py` (9 tables incl. the batch durability witness +
   versioned `meta` identity), `records.py` (row dataclasses + `redact_row`),
@@ -147,7 +162,7 @@ uv run opcua-wb-events --help                 # headless live/stored events, gua
 uv run opcua-wb-conditions --help             # headless alarm summary (read-only)
 uv run opcua-wb-history --help                # headless history read + confirmed HistoryUpdate
 uv run opcua-wb-status --help                 # headless ServerStatus/diagnostics read
-uv run opcua-wb-check --help                  # headless functional checks
+uv run opcua-wb-check --help                  # headless functional checks + guarded write/call
 uv run python scripts/generate_example_nodeset.py  # regenerate examples/demo-nodeset2.xml
 ```
 

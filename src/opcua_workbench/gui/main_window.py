@@ -454,6 +454,7 @@ class MainWindow(QMainWindow):
                 workspace.sequences_page.refresh_master_enable()
                 workspace.events_page.refresh_master_enable()
                 workspace.history_page.refresh_master_enable()
+                workspace.tests_page.refresh_master_enable()
         if "log_level" in changed:
             self._on_message(
                 f"Log level '{self._settings.log_level}' takes effect on the next start.", 6000

@@ -165,8 +165,17 @@ class SessionWorkspace(QWidget):
             recording_tap=self._recording_tap,
             parent=self,
         )
+        # The fourth guarded page: the optional guarded write / method-call
+        # checks sit behind the master enable and their own confirmation; the
+        # read-only suite always stays available. It tees a guarded run to the
+        # session recording and builds/sends nothing on construction.
         self.tests_page = TestsTab(
-            runner, service, settings, self, selection_provider=self.browser_page.current_node_id
+            runner,
+            service,
+            settings,
+            self,
+            selection_provider=self.browser_page.current_node_id,
+            recording_tap=self._recording_tap,
         )
         # The second guarded page: a run or a gate release sits behind the master
         # enable; a dry run always stays available and sends nothing. It tees its

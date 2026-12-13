@@ -18,14 +18,15 @@ graph-aware browsing and node inspection, bounded address-space downloads,
 JSON/CSV/NodeSet2 export and import, snapshot comparison, server diagnostics, live
 monitoring, events, condition-state reads, history reads, trends, functional checks
 and JSON/HTML reports. Phase 3 is complete: the window is a
-**multi-session shell** — `gui/session_workspace.py` owns one session's nine pages
-(Connection, Server, Address space, Live monitor, Events, History, Tests, Export,
-Recording) and its own service, and the shell hosts any number of them in the
+**multi-session shell** — `gui/session_workspace.py` owns one session's eleven
+pages (Connection, Server, Address space, Live monitor, Events, History, Write &
+call, Tests, Sequences, Export, Recording) and its own service, and the shell
+hosts any number of them in the
 **editor grid**
 (`gui/editor_grid.py`: splitter panes of tabbed session editors — split an editor
 right, toggle the orientation, focus the next pane, and two sessions sit side by
 side, each with its own subscription) plus the window-level pages **All monitors**,
-**Compare**, **Logs & reports** and **Recordings** behind a 13-button
+**Compare**, **Logs & reports** and **Recordings** behind a 15-button
 activity bar. The Inspector dock follows the active session. Panels register in a
 **dock registry** and the arrangement is saved as **named layouts** (View →
 Layouts): a versioned, machine-local document that survives a second window,
@@ -83,7 +84,7 @@ uv run opcua-wb-events --help       # headless live/stored events, guarded condi
 uv run opcua-wb-conditions --help   # headless alarm summary (read-only)
 uv run opcua-wb-history --help      # headless history read + confirmed HistoryUpdate
 uv run opcua-wb-status --help       # headless ServerStatus/diagnostics read
-uv run opcua-wb-check --help        # headless functional checks
+uv run opcua-wb-check --help        # headless functional checks + guarded write/call
 
 uv run python scripts/benchmark_recording.py   # operator-run recording benchmark
 ```

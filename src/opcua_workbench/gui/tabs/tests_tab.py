@@ -1,4 +1,12 @@
-"""Functional test tab: run the check suite and write JSON/HTML reports."""
+"""Functional test tab: run the check suite and write JSON/HTML reports.
+
+The default run is read-only: discovery, browsing, attribute and value reads,
+subscriptions, latency and (opt-in) connection recovery. The optional
+**Guarded write && method call** box adds the guarded checks for explicitly
+configured targets; it sits behind the guarded-operations master enable
+(``AppSettings.guarded_operations_enabled``, default off) and every confirmed
+run still asks for its own confirmation before a single frame is sent.
+"""
 
 from __future__ import annotations
 
@@ -22,6 +30,9 @@ from PySide6.QtWidgets import (
     QHeaderView,
     QLabel,
     QLineEdit,
+    QListWidget,
+    QListWidgetItem,
+    QMessageBox,
     QPlainTextEdit,
     QProgressBar,
     QPushButton,
@@ -47,7 +58,9 @@ from ...defaults import (
 from ...errors import InvalidNodeIdError
 from ...models import (
     FUNCTIONAL_TEST_DISCLAIMER,
+    STATUS_CANCELLED,
     STATUS_FAILED,
+    STATUS_OUTCOME_UNKNOWN,
     STATUS_PASSED,
     STATUS_SKIPPED,
     MethodCallTarget,
@@ -60,6 +73,11 @@ from ...models import (
 )
 from ...opcua.browse import parse_node_id
 from ...opcua.client_service import OpcUaService
+from ...operator_text import (
+    EQUIPMENT_WARNING,
+    guarded_operation_confirmation,
+    guarded_operations_disabled_text,
+)
 from ...project import TestsState
 from ...reporting import write_html_report, write_json_report
 from ..async_runner import AsyncRunner, TaskHandle
@@ -69,6 +87,18 @@ from ..tab_notice import TabNotice
 from ..theme import mono_font
 
 _logger = logging.getLogger(__name__)
+
+
+def ask_confirmation(parent: QWidget, title: str, text: str) -> bool:
+    """Modal yes/no with the exact guarded operations; a function so tests can stub it."""
+    answer = QMessageBox.question(
+        parent,
+        title,
+        text,
+        QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+        QMessageBox.StandardButton.No,
+    )
+    return answer == QMessageBox.StandardButton.Yes
 
 _STATUS_COLORS = {
     STATUS_PASSED: "#17603a",
@@ -93,6 +123,7 @@ class TestsTab(QWidget):
         parent: QWidget | None = None,
         *,
         selection_provider: Callable[[], str | None] | None = None,
+        recording_tap: Any = None,
     ) -> None:
         super().__init__(parent)
         self._runner = runner
@@ -103,12 +134,18 @@ class TestsTab(QWidget):
         self._settings = settings
         #: Returns the NodeId selected in *this session's* browser tab.
         self._selection_provider = selection_provider
+        #: Tee for guarded-operation audit rows (injected by the workspace).
+        self._recording_tap = recording_tap
         self._handle: TaskHandle | None = None
         self._export_handle: TaskHandle | None = None
         self._run: TestRun | None = None
         self._checks: list[TestCheck] = []
         self._write_targets: list[WriteTarget] = []
         self._method_calls: list[MethodCallTarget] = []
+        self._busy = False
+        #: True while a run that was allowed to send guarded operations is in
+        #: flight; its outcome is audited when it reports back.
+        self._guarded_run_pending = False
 
         self._build_ui()
         self.set_connected(False)
@@ -136,15 +173,23 @@ class TestsTab(QWidget):
         layout.addWidget(title)
         layout.addWidget(
             TabNotice(
-                "Bounded, read-only checks against this session.",
-                "Bounded, read-only checks against the current session: discovery, browsing, attribute and value "
-                "reads, subscriptions, latency and (opt-in) connection recovery. Nothing is written and no "
-                "method is called; the guarded write and method-call checks arrive with the write phase.",
+                "Read-only checks by default; the guarded write/method-call box is opt-in.",
+                "Bounded checks against the current session: discovery, browsing, attribute and value reads, "
+                "subscriptions, latency and (opt-in) connection recovery. A plain run never writes and never "
+                "calls a method. The guarded write and method-call checks below are opt-in, sit behind the "
+                "guarded-operations master enable and ask for their own confirmation before a frame is sent.",
             )
         )
+        # A disabled guarded run must always say which setting owns it (see
+        # operator_text.guarded_operations_disabled_text).
+        self.disabled_banner = QLabel("")
+        self.disabled_banner.setObjectName("errorLabel")
+        self.disabled_banner.setWordWrap(True)
+        self.disabled_banner.setVisible(False)
+        layout.addWidget(self.disabled_banner)
 
         notice = QLabel(
-            "The checks never write and never call a method. "
+            "A plain run never writes and never calls a method. "
             "These are functional and interoperability checks, not official OPC UA certification."
         )
         notice.setObjectName("warningLabel")
@@ -211,6 +256,8 @@ class TestsTab(QWidget):
         options_layout.addWidget(recovery_note)
         layout.addWidget(options_box)
 
+        layout.addWidget(self._build_guarded_box())
+
         actions = QHBoxLayout()
         self.run_btn = QPushButton("Run tests")
         self.run_btn.setObjectName("primary")
@@ -242,6 +289,101 @@ class TestsTab(QWidget):
         layout.addStretch(1)
         scroll.setWidget(container)
         return scroll
+
+    def _build_guarded_box(self) -> QWidget:
+        """Opt-in write / method-call checks behind the guarded-operations master enable.
+
+        The whole box is a send surface: while the master enable is off, every
+        control in it is disabled and the page's banner names the setting. A
+        plain read-only run never touches any of it.
+        """
+        # Group-box titles are drawn with Qt::TextShowMnemonic: '&&' is one '&'.
+        box = QGroupBox("Guarded write && method call (optional)")
+        layout = QVBoxLayout(box)
+
+        warning = QLabel(EQUIPMENT_WARNING)
+        warning.setObjectName("warningLabel")
+        warning.setWordWrap(True)
+        layout.addWidget(warning)
+
+        self.allow_writes_check = QCheckBox(
+            "I understand and allow these operations (confirmation is requested again before the run)"
+        )
+        self.allow_writes_check.toggled.connect(self._update_controls)
+        layout.addWidget(self.allow_writes_check)
+
+        write_form = QFormLayout()
+        write_form.setFieldGrowthPolicy(QFormLayout.AllNonFixedFieldsGrow)
+        self.write_node_edit = QLineEdit()
+        self.write_node_edit.setPlaceholderText("ns=2;s=Temperature")
+        self.write_value_edit = QLineEdit()
+        self.write_value_edit.setPlaceholderText("21.5  ·  true  ·  text  ·  [1, 2, 3] for arrays")
+        self.write_restore_check = QCheckBox("Restore the previous value afterwards (not automatic)")
+        write_row = QHBoxLayout()
+        self.write_use_selection_btn = QPushButton("Use browser selection")
+        self.write_use_selection_btn.clicked.connect(lambda: self._use_browser_selection(self.write_node_edit))
+        self.add_write_btn = QPushButton("Add write target")
+        self.add_write_btn.clicked.connect(self._on_add_write)
+        write_row.addWidget(self.write_use_selection_btn)
+        write_row.addWidget(self.add_write_btn)
+        write_row.addWidget(SelectionMarker(self.write_node_edit, self._selection_provider))
+        write_row.addStretch(1)
+        write_form.addRow("Node:", self.write_node_edit)
+        write_form.addRow("Value:", self.write_value_edit)
+        write_form.addRow("", self.write_restore_check)
+        write_form.addRow("", write_row)
+        layout.addLayout(write_form)
+
+        self.write_list = QListWidget()
+        self.write_list.setMaximumHeight(84)
+        self.write_list.setSelectionMode(QAbstractItemView.SingleSelection)
+        self.write_list.setAccessibleName("Configured guarded write targets")
+        layout.addWidget(self.write_list)
+        self.remove_write_btn = QPushButton("Remove selected write target")
+        self.remove_write_btn.clicked.connect(self._on_remove_write)
+        layout.addWidget(self.remove_write_btn)
+
+        call_form = QFormLayout()
+        call_form.setFieldGrowthPolicy(QFormLayout.AllNonFixedFieldsGrow)
+        self.call_object_edit = QLineEdit()
+        self.call_object_edit.setPlaceholderText("ns=2;s=Motor")
+        self.call_method_edit = QLineEdit()
+        self.call_method_edit.setPlaceholderText("ns=2;s=Start")
+        self.call_args_edit = QLineEdit()
+        self.call_args_edit.setPlaceholderText("comma-separated, in server order: 1450")
+        call_row = QHBoxLayout()
+        self.call_use_selection_btn = QPushButton("Use browser selection")
+        self.call_use_selection_btn.clicked.connect(lambda: self._use_browser_selection(self.call_object_edit))
+        self.add_call_btn = QPushButton("Add method call")
+        self.add_call_btn.clicked.connect(self._on_add_call)
+        call_row.addWidget(self.call_use_selection_btn)
+        call_row.addWidget(self.add_call_btn)
+        call_row.addWidget(SelectionMarker(self.call_object_edit, self._selection_provider))
+        call_row.addStretch(1)
+        call_form.addRow("Object node:", self.call_object_edit)
+        call_form.addRow("Method node:", self.call_method_edit)
+        call_form.addRow("Arguments:", self.call_args_edit)
+        call_form.addRow("", call_row)
+        layout.addLayout(call_form)
+
+        self.call_list = QListWidget()
+        self.call_list.setMaximumHeight(84)
+        self.call_list.setSelectionMode(QAbstractItemView.SingleSelection)
+        self.call_list.setAccessibleName("Configured guarded method calls")
+        layout.addWidget(self.call_list)
+        self.remove_call_btn = QPushButton("Remove selected method call")
+        self.remove_call_btn.clicked.connect(self._on_remove_call)
+        layout.addWidget(self.remove_call_btn)
+
+        self.guarded_hint = QLabel(
+            "Arguments are validated against the server's InputArguments before anything is sent. Nothing is "
+            "discovered, scanned or repeated: one target, one operation, one check."
+        )
+        self.guarded_hint.setObjectName("hintLabel")
+        self.guarded_hint.setWordWrap(True)
+        layout.addWidget(self.guarded_hint)
+        self._guarded_box = box
+        return box
 
     def _build_results_column(self) -> QWidget:
         container = QWidget()
@@ -301,8 +443,7 @@ class TestsTab(QWidget):
         self._connected = bool(connected)
         if connection is not None:
             self._endpoint_url = str(getattr(connection, "endpoint_url", "") or "")
-        self.run_btn.setEnabled(connected)
-        self.use_selection_btn.setEnabled(connected)
+        self._update_controls()
         if not connected:
             self._set_busy(False)
             self.status_label.setText("Not connected. Open a session on the Connection tab first.")
@@ -315,11 +456,11 @@ class TestsTab(QWidget):
 
     # -- project state -----------------------------------------------------
     def tests_state(self) -> TestsState:
-        """Editor state for a project file.
+        """Editor state for a project file. ``allow_writes`` is never stored.
 
-        The guarded target lists are always empty here: the guarded write and
-        method-call checks arrive with the write phase, so this phase never
-        fills them.
+        The guarded targets are saved so an operator can prepare a run offline,
+        but the master switch is opt-in for every run: a loaded project never
+        re-enables it (see ``apply_tests_state``).
         """
         return TestsState(
             root_node_id=self.root_edit.text().strip() or "i=85",
@@ -334,7 +475,7 @@ class TestsTab(QWidget):
         )
 
     def apply_tests_state(self, state: TestsState) -> None:
-        """Restore the editors; no check is run and nothing is sent."""
+        """Restore the editors; no check is run and guarded writes stay disabled."""
         self.root_edit.setText(state.root_node_id or "i=85")
         self.variable_edit.setText(state.variable_node_id or "")
         self.publishing_spin.setValue(float(state.publishing_interval_ms))
@@ -342,10 +483,17 @@ class TestsTab(QWidget):
         self.window_spin.setValue(float(state.notification_wait_seconds))
         self.latency_spin.setValue(int(state.latency_samples))
         self.recovery_check.setChecked(bool(state.include_channel_recovery))
-        # The guarded lists are kept for project compatibility but are never
-        # editable or executable in this phase.
+        # Safety: the guarded-operation master switch is opt-in for every run.
+        self.allow_writes_check.setChecked(False)
         self._write_targets = list(state.write_targets)
         self._method_calls = list(state.method_calls)
+        self._refresh_guarded_lists()
+        self._update_controls()
+        if self._write_targets or self._method_calls:
+            self.status_label.setText(
+                "Project restored: the guarded targets are listed but writes stay disabled until "
+                "the master enable is on and the box is ticked."
+            )
 
     def _selected_browser_node(self) -> str | None:
         """The NodeId selected in this session's browser (injected by the workspace)."""
@@ -358,6 +506,90 @@ class TestsTab(QWidget):
             self.status_label.setText(f"Target variable set to {node_id}.")
         else:
             self._show_error("No node is selected in the address space browser.")
+
+    def _use_browser_selection(self, edit: QLineEdit) -> None:
+        node_id = self._selected_browser_node()
+        if node_id:
+            edit.setText(node_id)
+        else:
+            self._show_error("No node is selected in the address space browser.")
+
+    # -- guarded targets ---------------------------------------------------
+    def _on_add_write(self) -> None:
+        node_text = self.write_node_edit.text().strip()
+        if not node_text:
+            self._show_error("Enter the NodeId of the variable to write.")
+            return
+        try:
+            node_id = parse_node_id(node_text).to_string()
+        except InvalidNodeIdError as exc:
+            self._show_error(f"Write target: {exc}")
+            return
+        if not self.write_value_edit.text().strip():
+            self._show_error("Enter the value to write.")
+            return
+        self._write_targets.append(
+            WriteTarget(
+                node_id=node_id,
+                value_text=self.write_value_edit.text().strip(),
+                restore_previous_value=self.write_restore_check.isChecked(),
+            )
+        )
+        self._refresh_guarded_lists()
+        self.write_node_edit.clear()
+        self.write_value_edit.clear()
+        self.write_restore_check.setChecked(False)
+
+    def _on_remove_write(self) -> None:
+        row = self.write_list.currentRow()
+        if 0 <= row < len(self._write_targets):
+            del self._write_targets[row]
+            self._refresh_guarded_lists()
+
+    def _on_add_call(self) -> None:
+        object_text = self.call_object_edit.text().strip()
+        method_text = self.call_method_edit.text().strip()
+        if not object_text or not method_text:
+            self._show_error("Enter both the object node and the method node.")
+            return
+        try:
+            object_id = parse_node_id(object_text).to_string()
+            method_id = parse_node_id(method_text).to_string()
+        except InvalidNodeIdError as exc:
+            self._show_error(f"Method call: {exc}")
+            return
+        arguments = [part.strip() for part in self.call_args_edit.text().split(",") if part.strip()]
+        self._method_calls.append(
+            MethodCallTarget(object_node_id=object_id, method_node_id=method_id, arguments=arguments)
+        )
+        self._refresh_guarded_lists()
+        self.call_object_edit.clear()
+        self.call_method_edit.clear()
+        self.call_args_edit.clear()
+
+    def _on_remove_call(self) -> None:
+        row = self.call_list.currentRow()
+        if 0 <= row < len(self._method_calls):
+            del self._method_calls[row]
+            self._refresh_guarded_lists()
+
+    def _refresh_guarded_lists(self) -> None:
+        self.write_list.clear()
+        for target in self._write_targets:
+            restore = " +restore" if target.restore_previous_value else ""
+            item = QListWidgetItem(f"{target.node_id} ← {target.value_text}{restore}")
+            item.setToolTip("The previous value is restored only because you asked for it.")
+            self.write_list.addItem(item)
+        self.call_list.clear()
+        for call in self._method_calls:
+            arguments = ", ".join(call.arguments) if call.arguments else "no arguments"
+            item = QListWidgetItem(f"{call.object_node_id} → {call.method_node_id}({arguments})")
+            self.call_list.addItem(item)
+        self.guarded_hint.setText(
+            f"{len(self._write_targets)} write target(s), {len(self._method_calls)} method call(s) configured. "
+            "Arguments are validated against the server's InputArguments before anything is sent. Nothing is "
+            "discovered, scanned or repeated: one target, one operation, one check."
+        )
 
     def _collect_config(self) -> TestConfig | None:
         root_text = self.root_edit.text().strip() or "i=85"
@@ -384,6 +616,19 @@ class TestsTab(QWidget):
             notification_wait_seconds=float(self.window_spin.value()),
             latency_samples=int(self.latency_spin.value()),
             include_channel_recovery=self.recovery_check.isChecked(),
+            allow_writes=self.allow_writes_check.isChecked(),
+            write_targets=list(self._write_targets),
+            method_calls=list(self._method_calls),
+        )
+
+    def _confirm_operations(self, config: TestConfig) -> bool:
+        """Ask for explicit approval; a silent guarded run is never allowed."""
+        if not (config.write_targets or config.method_calls):
+            return True
+        return ask_confirmation(
+            self,
+            "Confirm guarded write / method call",
+            guarded_operation_confirmation(endpoint_url=self._endpoint_url, config=config),
         )
 
     def _on_run(self) -> None:
@@ -393,6 +638,26 @@ class TestsTab(QWidget):
         config = self._collect_config()
         if config is None:
             return
+        guarded_run = bool(config.write_targets or config.method_calls)
+        if guarded_run and not config.allow_writes:
+            # The targets are configured but the box is not ticked: the runner
+            # reports them as skipped, and nothing is sent. No gate is needed
+            # because this run performs no guarded operation.
+            self.status_label.setText(
+                "Writes are disabled: the configured targets will be reported as skipped, not performed."
+            )
+        if guarded_run and config.allow_writes:
+            # A run that would send needs the master enable first (the box is
+            # disabled while it is off; this is the second half of the gate),
+            # then its own confirmation.
+            if self._master_enable_off("Guarded test run"):
+                return
+            if not self._confirm_operations(config):
+                self.status_label.setText(
+                    "Cancelled: the guarded operations were not confirmed. Nothing was sent."
+                )
+                self._note_audit("functional-tests.guarded-run", STATUS_SKIPPED, detail="Confirmation refused.")
+                return
 
         self.error_label.hide()
         self.results_table.setRowCount(0)
@@ -401,6 +666,7 @@ class TestsTab(QWidget):
         self._checks = []
         self._set_export_enabled(False)
         self._set_busy(True)
+        self._guarded_run_pending = guarded_run and config.allow_writes
         self.progress_bar.setRange(0, 0)
         self.status_label.setText("Running checks…")
         self.summary_label.setText(FUNCTIONAL_TEST_DISCLAIMER)
@@ -427,6 +693,21 @@ class TestsTab(QWidget):
         self._handle = None
         self._run = run
         self._checks = list(run.checks)
+        if self._guarded_run_pending:
+            self._guarded_run_pending = False
+            summary = run.summary()
+            outcome = (
+                STATUS_CANCELLED
+                if run.cancelled
+                else STATUS_FAILED
+                if summary.get("failed", 0)
+                else STATUS_PASSED
+            )
+            self._note_audit(
+                "functional-tests.guarded-run",
+                outcome,
+                detail=run.summary_text().replace("\n", " | "),
+            )
         self.run_finished.emit(run)
         self._set_busy(False)
         self.progress_bar.setRange(0, 1)
@@ -457,6 +738,11 @@ class TestsTab(QWidget):
 
     def _on_run_error(self, message: str) -> None:
         self._handle = None
+        if self._guarded_run_pending:
+            # The guarded run died before producing a result: what reached the
+            # server is unknown, and that is reported as such — never "failed".
+            self._guarded_run_pending = False
+            self._note_audit("functional-tests.guarded-run", STATUS_OUTCOME_UNKNOWN, detail=message)
         self._set_busy(False)
         self.progress_bar.setRange(0, 1)
         self.progress_bar.setValue(0)
@@ -574,12 +860,94 @@ class TestsTab(QWidget):
         _logger.info("Test report written to %s", target)
 
     # -- helpers -----------------------------------------------------------
+    def _master_enable_off(self, action: str) -> bool:
+        """Refuse a guarded run while the master enable is off.
+
+        The guarded box is already disabled in that state; this is the second
+        half of the gate so a programmatic call cannot send either. It names the
+        setting and records the refusal as audit evidence — a blocked run is
+        never silent.
+        """
+        if bool(self._settings.guarded_operations_enabled):
+            return False
+        text = guarded_operations_disabled_text(action)
+        self._show_error(text)
+        self._note_audit(action, STATUS_SKIPPED, detail=text)
+        return True
+
+    def _note_audit(self, operation: str, outcome: str, *, target: str = "", detail: str = "") -> None:
+        """Record one guarded-operation outcome on the session recording.
+
+        The page owns no recorder: the workspace injects the tap (the same tee
+        the monitor, events, Write & call, Sequences and History pages use). A
+        page without one (a bare unit test) simply keeps no audit row.
+        """
+        tap = getattr(self, "_recording_tap", None)
+        if tap is None:
+            return
+        tap.note_audit(
+            "guarded-operation",
+            operation,
+            outcome,
+            target=target,
+            detail=detail,
+            authority="operator-dialog",
+        )
+
+    def refresh_master_enable(self) -> None:
+        """Re-read the master enable after a settings change.
+
+        The window calls this when Settings → "Allow guarded operations" is
+        toggled, so the page unlocks (or locks) without a rebuild: the guarded
+        box and the disabled banner follow the shared ``AppSettings`` object.
+        """
+        self._update_controls()
+
+    def _update_controls(self) -> None:
+        connected = self._connected
+        enabled = connected and not self._busy
+        # The master enable gates the guarded box only. The read-only suite,
+        # the target fields, the timing options and the recovery check stay
+        # available while it is off; everything that can change the server
+        # follows the enable.
+        guarded = enabled and bool(self._settings.guarded_operations_enabled)
+        self.run_btn.setEnabled(enabled)
+        self.use_selection_btn.setEnabled(enabled)
+        for widget in (
+            self._guarded_box,
+            self.allow_writes_check,
+            self.write_node_edit,
+            self.write_value_edit,
+            self.write_restore_check,
+            self.write_use_selection_btn,
+            self.add_write_btn,
+            self.write_list,
+            self.remove_write_btn,
+            self.call_object_edit,
+            self.call_method_edit,
+            self.call_args_edit,
+            self.call_use_selection_btn,
+            self.add_call_btn,
+            self.call_list,
+            self.remove_call_btn,
+        ):
+            widget.setEnabled(guarded)
+        # A disabled guarded run must always say which setting owns it (see
+        # operator_text.guarded_operations_disabled_text).
+        show_banner = connected and not bool(self._settings.guarded_operations_enabled)
+        self.disabled_banner.setVisible(show_banner)
+        if show_banner:
+            self.disabled_banner.setText(
+                guarded_operations_disabled_text("The guarded write and method-call checks")
+            )
+
     def _set_busy(self, busy: bool) -> None:
-        self.run_btn.setEnabled(not busy and self._connected)
+        self._busy = busy
         self.cancel_btn.setEnabled(busy)
-        self.recovery_check.setEnabled(not busy)
-        self.root_edit.setEnabled(not busy)
-        self.variable_edit.setEnabled(not busy)
+        self._update_controls()
+        # The read-only editors follow the run, not the master enable.
+        for widget in (self.root_edit, self.variable_edit, self.recovery_check):
+            widget.setEnabled(not busy)
 
     def _show_error(self, message: str) -> None:
         self.error_label.setText(message)

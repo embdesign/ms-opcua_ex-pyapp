@@ -13,10 +13,20 @@ from PySide6.QtWidgets import QFileDialog
 from opcua_workbench.config import AppSettings, TrustStore
 from opcua_workbench.gui.async_runner import AsyncRunner
 from opcua_workbench.gui.main_window import MainWindow
+from opcua_workbench.gui.tabs import tests_tab as tests_tab_module
 from opcua_workbench.opcua.client_service import OpcUaService
 from opcua_workbench.operator_text import DOWNLOAD_SESSION_LOSS_HINT
 
 from .gui_support import connect_window, free_port, start_demo_server, stop_demo_server
+
+
+def _wait_for(qapp, predicate, timeout: float = 30.0) -> bool:
+    deadline = time.monotonic() + timeout
+    while not predicate() and time.monotonic() < deadline:
+        qapp.processEvents()
+        time.sleep(0.03)
+    qapp.processEvents()
+    return bool(predicate())
 
 
 def _wait_for_export(qapp, predicate, timeout: float = 20.0) -> None:
@@ -134,6 +144,153 @@ def test_tests_tab_runs_suite_and_enables_reports(qapp, tmp_path, monkeypatch) -
         assert "OPC UA functional test report" in (tmp_path / "functional-report.html").read_text(
             encoding="utf-8"
         )
+    finally:
+        window.shutdown()
+        runner.run_until_complete(service.shutdown, timeout=8.0)
+        runner.stop()
+        stop_demo_server(server)
+
+
+def test_the_master_enable_gates_the_guarded_box_but_not_a_plain_run(qapp, tmp_path) -> None:
+    """With the master enable off (the default) the guarded box is dead.
+
+    A plain read-only run stays available, the guarded controls are disabled,
+    a banner names the setting that owns them, and a programmatic guarded run
+    cannot send either — it refuses and names the setting.
+    """
+    port = free_port()
+    server = start_demo_server(port, "--no-updates")
+    runner = AsyncRunner()
+    runner.start()
+    service = OpcUaService(trust_store=TrustStore(tmp_path / "trust.json"))
+    # The default AppSettings has the master enable off.
+    window = MainWindow(runner, service, AppSettings())
+    window.show()
+    try:
+        connect_window(window, port, qapp)
+        tab = window.tests_page
+        window.show_tab(tab)
+
+        # Connected: the read-only suite is live, the guarded box is not.
+        assert tab.run_btn.isEnabled()
+        assert tab.use_selection_btn.isEnabled()
+        for widget in (
+            tab._guarded_box,
+            tab.allow_writes_check,
+            tab.write_node_edit,
+            tab.write_value_edit,
+            tab.add_write_btn,
+            tab.write_list,
+            tab.remove_write_btn,
+            tab.call_object_edit,
+            tab.call_method_edit,
+            tab.add_call_btn,
+            tab.call_list,
+            tab.remove_call_btn,
+        ):
+            assert not widget.isEnabled(), widget
+
+        # The banner names the setting that owns the disabled box.
+        assert not tab.disabled_banner.isHidden()
+        assert "Allow guarded operations" in tab.disabled_banner.text()
+
+        # A plain run still works with the enable off: nothing guarded is sent.
+        tab.variable_edit.setText("ns=2;s=Temperature")
+        tab.window_spin.setValue(2.0)
+        tab.latency_spin.setValue(3)
+        tab._on_run()
+        assert _wait_for(qapp, lambda: tab.run_result is not None, timeout=90.0), tab.status_label.text()
+        assert tab.run_result.summary()["failed"] == 0
+
+        # A programmatic guarded run cannot bypass the gate: a disabled control
+        # still refuses when its handler is called directly, and names the setting.
+        tab.write_node_edit.setText("ns=2;s=Temperature")
+        tab.write_value_edit.setText("33.5")
+        tab._on_add_write()
+        assert len(tab._write_targets) == 1
+        tab.allow_writes_check.setChecked(True)
+        tab._run = None
+        tab._on_run()
+        assert _wait_for(qapp, lambda: "Allow guarded operations" in tab.status_label.text())
+        assert tab.run_result is None
+
+        # Turning the enable on (as the settings dialog does) unlocks the box
+        # without a rebuild and hides the banner.
+        window._settings.guarded_operations_enabled = True
+        tab.refresh_master_enable()
+        assert tab.allow_writes_check.isEnabled()
+        assert tab.add_write_btn.isEnabled()
+        assert tab.add_call_btn.isEnabled()
+        assert tab.disabled_banner.isHidden()
+    finally:
+        window.shutdown()
+        runner.run_until_complete(service.shutdown, timeout=8.0)
+        runner.stop()
+        stop_demo_server(server)
+
+
+def test_a_guarded_test_run_is_confirmed_then_sends_once(qapp, tmp_path, monkeypatch) -> None:
+    """The guarded box asks for its own confirmation and sends exactly what it lists.
+
+    Declining sends nothing; accepting runs the guarded write check against the
+    demo server and reports the read-back. A configured-but-unticked run is
+    reported as skipped, never performed.
+    """
+    port = free_port()
+    server = start_demo_server(port, "--no-updates")
+    runner = AsyncRunner()
+    runner.start()
+    service = OpcUaService(trust_store=TrustStore(tmp_path / "trust.json"))
+    window = MainWindow(runner, service, AppSettings(guarded_operations_enabled=True))
+    window.show()
+    try:
+        connect_window(window, port, qapp)
+        tab = window.tests_page
+        window.show_tab(tab)
+        tab.variable_edit.setText("ns=2;s=Temperature")
+        tab.window_spin.setValue(2.0)
+        tab.latency_spin.setValue(3)
+        tab.write_node_edit.setText("ns=2;s=Temperature")
+        tab.write_value_edit.setText("33.5")
+        tab._on_add_write()
+        assert tab.write_list.count() == 1
+        assert tab.call_list.count() == 0
+
+        # Writes stay off until the operator ticks the box: no dialog, no write,
+        # and the configured target is reported as skipped.
+        tab._on_run()
+        assert _wait_for(qapp, lambda: tab.run_result is not None, timeout=90.0), tab.status_label.text()
+        first = tab.run_result
+        write_check = next(check for check in first.checks if check.id == "write_value_1")
+        assert write_check.status == "skipped"
+        assert "disabled" in write_check.detail.lower()
+
+        # Now tick the box and decline the confirmation: nothing runs at all.
+        seen: dict[str, str] = {}
+
+        def decline(parent, title, text):
+            seen["title"] = title
+            seen["text"] = text
+            return False
+
+        monkeypatch.setattr(tests_tab_module, "ask_confirmation", decline)
+        tab.allow_writes_check.setChecked(True)
+        tab._run = None
+        tab._on_run()
+        assert _wait_for(qapp, lambda: "not confirmed" in tab.status_label.text())
+        assert tab.run_result is None
+        assert "ns=2;s=Temperature" in seen["text"]
+        assert "33.5" in seen["text"]
+        assert "physical" in seen["text"].lower()
+
+        # Accept this time: the guarded write check runs and is reported.
+        monkeypatch.setattr(tests_tab_module, "ask_confirmation", lambda *args: True)
+        tab._on_run()
+        assert _wait_for(qapp, lambda: tab.run_result is not None, timeout=90.0), tab.status_label.text()
+        second = tab.run_result
+        write_check = next(check for check in second.checks if check.id == "write_value_1")
+        assert write_check.status == "passed", write_check.detail
+        assert write_check.data.get("read_back") == "33.5"
     finally:
         window.shutdown()
         runner.run_until_complete(service.shutdown, timeout=8.0)

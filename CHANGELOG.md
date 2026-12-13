@@ -531,3 +531,27 @@ the installed distribution metadata (`pyproject.toml` is the only place to bump 
   without either, nothing is sent and the refusal names the setting. A plain read
   stays unguarded. `--json` prints the versioned `opcua-wb-history-update`
   document; the read-back is reported as evidence, never as proof of persistence.
+
+### Added — Phase 5, Increment 7 (Tests guarded checks, guarded CLI checks)
+- The Tests page (`gui/tabs/tests_tab.py`, `Alt+8`) gains the fourth **guarded**
+  surface: an optional **Guarded write && method call** box for operator-configured
+  `write.*` / `method.*` targets. The bounded read-only check suite (discovery,
+  browsing, reads, subscriptions, latency, opt-in recovery) always stays available;
+  the guarded box sits behind the master enable. While it is off the whole box is
+  disabled, a banner names the setting, a programmatic `_on_run` with targets still
+  refuses and records a `guarded-operation`/`skipped` audit row, and the settings
+  dialog unlocks the page live via `TestsTab.refresh_master_enable`. A ticked
+  guarded run confirms through `operator_text.guarded_operation_confirmation`
+  (through the stubbable module-level `ask_confirmation`), sends each listed target
+  once through the single `write_service` path, and a configured-but-unticked run
+  reports its targets as *skipped*, never performed. `allow_writes` is never
+  persisted in a project, and loading a project clears the guarded box. The page
+  now takes the `AppSettings` and the session recording tee.
+- `cli_check.py` (`opcua-wb-check`) is no longer read-only-only: `--include-writes`
+  with one or more `--write NODEID=VALUE` and/or `--call OBJECT|METHOD|ARGS`
+  (repeatable, optional `--restore`) runs the guarded write / method-call checks,
+  and it needs `--confirm` **and** the master enable (read from the persisted
+  `AppSettings` through the `_master_enabled()` seam) — without either, nothing is
+  sent and the refusal names the setting. A plain run stays read-only. The guarded
+  confirmation (with the equipment warning) prints to stderr before the run and the
+  canonical `opcua-functional-test-report` is printed as before.

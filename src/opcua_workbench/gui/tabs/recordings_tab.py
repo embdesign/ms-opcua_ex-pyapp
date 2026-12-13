@@ -106,15 +106,30 @@ class RecordingsTab(QWidget):
         #: The action a click asked for while the timeline is still being built.
         self._replay_pending: str | None = None
         self._closed = False
+        #: The library is listed the first time the page is shown, never at
+        #: construction: building a page must not require a running runner or
+        #: touch the disk (a window can be constructed with a stopped runner).
+        self._library_loaded = False
         self._replay_timer = QTimer(self)
         self._replay_timer.setInterval(REPLAY_TICK_MS)
         self._replay_timer.timeout.connect(self._on_replay_tick)
         self._last_tick_ms = 0.0
 
         self._build_ui()
-        self._refresh_library()
 
     # -- construction ------------------------------------------------------
+    def showEvent(self, event) -> None:  # noqa: N802 - Qt naming
+        """List the library the first time the page actually becomes visible.
+
+        A page hidden in the window's stack (or a window built on a stopped
+        runner) never reaches here, so construction and a hidden page perform no
+        disk or runner work. The *List* button and the folder field re-run it.
+        """
+        super().showEvent(event)
+        if not self._library_loaded and not self._closed:
+            self._library_loaded = True
+            self._refresh_library()
+
     def _build_ui(self) -> None:
         outer = QVBoxLayout(self)
         outer.setContentsMargins(14, 14, 14, 14)

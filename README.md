@@ -11,20 +11,21 @@ palette, themes).
 
 The application is being built phase by phase per `PROMPT.md`.
 
-Status: **Phase 3 in progress**. Phase 2 is complete and reviewed: the connect →
+Status: **Phase 4 complete**. Phase 2 is complete and reviewed: the connect →
 browse → inspect → disconnect vertical slice works end to end (GUI pages, docks,
 themes, demo server), and the read-only engineering workflows are in place:
 graph-aware browsing and node inspection, bounded address-space downloads,
 JSON/CSV/NodeSet2 export and import, snapshot comparison, server diagnostics, live
 monitoring, events, condition-state reads, history reads, trends, functional checks
-and JSON/HTML reports. Phase 3 is underway: the window is a
-**multi-session shell** — `gui/session_workspace.py` owns one session's eight pages
-(Connection, Server, Address space, Live monitor, Events, History, Tests, Export)
-and its own service, and the shell hosts any number of them in the **editor grid**
+and JSON/HTML reports. Phase 3 is complete: the window is a
+**multi-session shell** — `gui/session_workspace.py` owns one session's nine pages
+(Connection, Server, Address space, Live monitor, Events, History, Tests, Export,
+Recording) and its own service, and the shell hosts any number of them in the
+**editor grid**
 (`gui/editor_grid.py`: splitter panes of tabbed session editors — split an editor
 right, toggle the orientation, focus the next pane, and two sessions sit side by
 side, each with its own subscription) plus the window-level pages **All monitors**,
-**Compare** and **Logs & reports** behind an 11-button
+**Compare**, **Logs & reports** and **Recordings** behind a 13-button
 activity bar. The Inspector dock follows the active session. Panels register in a
 **dock registry** and the arrangement is saved as **named layouts** (View →
 Layouts): a versioned, machine-local document that survives a second window,
@@ -53,7 +54,20 @@ commands, and the shipped keymap reports no conflicts), and **focus memory**
 comes back. Every glyph-only button, dock, chip, status label and table carries an
 **accessible name** a screen reader can read, and a window whose saved position sits
 on a monitor that is gone is clamped back into a live screen instead of opening
-off-desktop. The Qt-free headless CLIs over the same services:
+off-desktop. Phase 4 adds **recording and offline analysis**: `recording/` is a
+pure SQLite storage core (no `asyncua`, no Qt — it can never contact a device)
+with one writer thread, a bounded queue and **drop-newest backpressure whose loss
+is persisted as gap evidence**, so `committed + dropped == offered` always holds and
+a drop is never silent. Every committed transaction writes its own **batch witness**,
+which is what a SIGKILL durability test verifies after reopening the file; a
+`partial` segment says so. The session's **Recording** page starts and stops a
+recording (hiding a panel never stops one, and the status line names the drop
+counter and gap count); the window's **Recordings** library opens a file offline for
+queries, **replay** (labelled *from the recording, not the device*), trends and
+JSON/CSV export, and retention is **manual by default** — the shipped settings never
+delete anything you recorded. Secrets are redacted before a row is ever queued. The
+format is documented in [`docs/recording-format.md`](docs/recording-format.md), and
+it makes no lossless, power-loss, encryption or historian claim. The Qt-free headless CLIs over the same services:
 
 ```bash
 uv sync
@@ -70,7 +84,9 @@ uv run opcua-wb-conditions --help   # headless alarm summary (read-only)
 uv run opcua-wb-history --help      # headless history read
 uv run opcua-wb-status --help       # headless ServerStatus/diagnostics read
 uv run opcua-wb-check --help        # headless functional checks
+
+uv run python scripts/benchmark_recording.py   # operator-run recording benchmark
 ```
 
-The remaining phases (workbench ergonomics, recording, guarded writes,
-packaging) are planned in `PROMPT.md` and marked as such in `AGENTS.md`.
+The remaining phases (guarded writes and device interaction, packaging) are
+planned in `PROMPT.md` and marked as such in `AGENTS.md`.

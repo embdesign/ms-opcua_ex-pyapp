@@ -22,22 +22,23 @@ patterns from it, never import it, never edit it. The DCP project is likewise un
   guards that every `cli*.py` module, entry point and doc mention stay in step.
   The version is read from the installed distribution metadata; `pyproject.toml` +
   `uv sync` is the only place to bump it.
-- Status: **Phase 3 in progress (Increments 1–7 landed)** — Phase 2 is complete:
+- Status: **Phase 4 complete (Increments 1–7 landed)** — Phase 2 is complete:
   the pure domain, protocol layer, composition root, demo server and the
   read-only engineering services are implemented and tested (bounded downloads,
   JSON/CSV/NodeSet2 export/import, comparison, server diagnostics, live
   monitoring, events, condition-state reads, history reads, trends, functional
-  checks and JSON/HTML reports). The window is now a **multi-session shell**:
-  `gui/session_workspace.py` (`SessionWorkspace`) owns one session's eight pages
+  checks and JSON/HTML reports). Phase 3 is complete: the window is a
+  **multi-session shell**:
+  `gui/session_workspace.py` (`SessionWorkspace`) owns one session's nine pages
   (Connection, Server, Address space, Live monitor, Events, History, Tests,
-  Export) and its own service, and `gui/main_window.py` hosts any number of them
+  Export, Recording) and its own service, and `gui/main_window.py` hosts any number of them
   in the **editor grid** (`gui/editor_grid.py`: `EditorGridController` — a
   `QSplitter` of `EditorGroup` panes, each a closable tab bar over a stack of
   session editors; the central `QStackedWidget` shows
-  `grid | All monitors | Compare | Logs & reports`) plus the window-level pages
+  `grid | All monitors | Compare | Logs & reports | Recordings`) plus the window-level pages
   **All monitors** (`gui/tabs/unified_monitor_tab.py`),
-  **Compare** and **Logs & reports** (`gui/tabs/logs_tab.py`) behind an
-  11-button activity bar; the Inspector dock follows the active session via
+  **Compare**, **Logs & reports** (`gui/tabs/logs_tab.py`) and **Recordings** behind a
+  13-button activity bar; the Inspector dock follows the active session via
   `set_service`. Menus, the **command palette** (`Ctrl+Shift+P`) and the
   shortcut-conflict report all consume one `CommandRegistry`
   (`shortcuts.py`/`gui/command_palette.py`), and the searchable **settings
@@ -58,7 +59,28 @@ patterns from it, never import it, never edit it. The DCP project is likewise un
   condition method buttons (Acknowledge/Confirm/Enable/Disable/AddComment) arrive
   with Phase 5. `history_service`'s HistoryUpdate and `write_service`'s write/call
   send paths are implemented and unit-tested but **dormant** — `client_service`
-  exposes no guarded method, so no Phase-2 page or CLI can reach them.
+  exposes no guarded method, so no Phase-2 page or CLI can reach them. Phase 4
+  is complete: `recording/` (pure, no asyncua/Qt/asyncio) owns the SQLite WAL
+  storage core — `schema.py` (9 tables incl. the batch durability witness +
+  versioned `meta` identity), `records.py` (row dataclasses + `redact_row`),
+  `store.py` (`RecordingStore`: one writer thread, bounded queue, drop-newest
+  backpressure with persisted gap evidence, `committed + dropped == offered`),
+  `query.py` (`RecordingCatalog`, the only reader), `export.py` (streamed
+  JSON/CSV with a coverage block), `retention.py` (manual by default),
+  `replay.py` (`ReplayController`, pull-based and clock-free) and `tap.py`
+  (`RecordingTap`, tees notifications on the asyncio thread). The session's
+  **Recording** page (`Alt+9`) and the window's **Recordings** library
+  (`gui/tabs/recordings_tab.py`, owns no client) sit behind the
+  `recording.start`/`stop`/`open` commands; the composition root builds each
+  session's store. The format is documented in `docs/recording-format.md`;
+  `scripts/benchmark_recording.py` is the operator-run paced-arrival benchmark
+  and `tests/unit/test_recording_throughput.py` guards conservation and a
+  sustained-writer-rate floor (an order-of-magnitude guard at 5 % of the 80k
+  rows/s design target, operator-approved; the writers are GIL/CPU-bound — the
+  development host measures 15.6–18.7k rows/s idle and 7.6–9.2k under load
+  across four GIL-bound writers).
+  No lossless, power-loss, encryption or historian claim is
+  made anywhere.
 
 ## Commands (verified)
 
@@ -72,6 +94,7 @@ uv run ruff check src tests scripts           # lint gate
 uv run mypy                                   # typing gate for the pure modules
 uv run opcua-workbench                        # launch the GUI
 uv run opcua-wb-demo-server                   # local demo server on a free port
+uv run python scripts/benchmark_recording.py  # operator-run recording benchmark
 uv run opcua-wb-export --help                 # headless NodeSet2/JSON/CSV export
 uv run opcua-wb-compare --help                # headless comparison of two servers
 uv run opcua-wb-read --help                   # headless attribute read

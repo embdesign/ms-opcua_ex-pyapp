@@ -73,6 +73,13 @@ CLOSE_PRAGMAS: tuple[tuple[str, str], ...] = (("busy_timeout", str(RECORDING_CLO
 #: The sentinel that wakes the writer thread for a stop.
 _STOP = object()
 
+#: The samples INSERT, built once from the row's own column list so the two
+#: can never drift apart. The writer's all-samples fast path uses it directly.
+_SAMPLE_INSERT = (
+    f"INSERT INTO value_sample ({', '.join(ValueSampleRow.columns)})"
+    f" VALUES ({', '.join('?' for _ in ValueSampleRow.columns)})"
+)
+
 #: The only module allowed to open the writer connection (the fault-injection seam).
 ConnectionFactory = Callable[[str], sqlite3.Connection]
 
@@ -135,6 +142,15 @@ class RecordingStore:
     def is_active(self) -> bool:
         """True while the writer thread is alive and no stop has been requested."""
         return self._thread is not None and self._thread.is_alive() and not self._stop_requested.is_set()
+
+    def queue_depth(self) -> int:
+        """Rows accepted but not yet committed — a cheap in-memory count.
+
+        Unlike :meth:`status`, this opens no database connection, so a caller
+        (or a throughput harness) can poll it without contaminating the write
+        rate it is measuring.
+        """
+        return self._queue.qsize()
 
     def state(self) -> SegmentState:
         return self._state
@@ -396,37 +412,56 @@ class RecordingStore:
         return lost
 
     def _commit(self, connection: sqlite3.Connection, rows: list[RecordingRow]) -> None:
-        """Commit ``rows`` and their batch witness inside one transaction."""
+        """Commit ``rows`` and their batch witness inside one transaction.
+
+        Rows are inserted with one ``executemany`` per table (not one
+        ``execute`` per row): at the design rate the writer is statement-bound,
+        and the batch witness — not the statement count — is what a reader
+        verifies. ``first_id``/``last_id`` come from ``last_insert_rowid()``
+        because one ``executemany`` into a rowid table fills contiguous ids.
+
+        A monitored session's batches are all-samples, so that case takes a
+        fast path with a single pass per row; a mixed batch (samples, events,
+        connections, audits, gaps) takes the general one. Both write the same
+        witness and the same rows.
+        """
         pending = self._take_pending_gaps()
         if not rows and not pending:
             return
-        counts: dict[str, int] = {}
-        for row in rows:
-            counts[row.table] = counts.get(row.table, 0) + 1
-        if pending:
-            counts[GapRow.table] = counts.get(GapRow.table, 0) + len(pending)
+        if rows and not pending and all(type(row) is ValueSampleRow for row in rows):
+            self._commit_samples(connection, rows)  # type: ignore[arg-type]
+            return
+        self._commit_mixed(connection, rows, pending)
+
+    def _commit_samples(self, connection: sqlite3.Connection, rows: list[ValueSampleRow]) -> None:
+        """The all-samples fast path: one pass per row, fixed statement set."""
         committed_utc = iso_utc(utc_now()) or ""
+        segment_id = int(self._segment_id or 0)
         try:
             connection.execute("BEGIN IMMEDIATE")
-            self._assign_streams(connection, rows, committed_utc)
             cursor = connection.execute(
                 "INSERT INTO batch (segment_id, committed_utc, rows, counts_json) VALUES (?, ?, ?, ?)",
-                (self._segment_id, committed_utc, len(rows) + len(pending), json.dumps(counts, sort_keys=True)),
+                (
+                    segment_id,
+                    committed_utc,
+                    len(rows),
+                    json.dumps({ValueSampleRow.table: len(rows)}, sort_keys=True),
+                ),
             )
             batch_id = int(cursor.lastrowid or 0)
+            self._assign_streams(connection, rows, committed_utc)
+            params = []
+            for row in rows:
+                row.batch_id = batch_id
+                row.segment_id = segment_id
+                params.append(row.values())
+            connection.executemany(_SAMPLE_INSERT, params)
+            bounds = connection.execute("SELECT last_insert_rowid()").fetchone()
             first_id: int | None = None
             last_id: int | None = None
-            for row in [*rows, *pending]:
-                row.batch_id = batch_id
-                row.segment_id = int(self._segment_id or 0)
-                insert = (
-                    f"INSERT INTO {row.table} ({', '.join(row.columns)})"
-                    f" VALUES ({', '.join('?' for _ in row.columns)})"
-                )
-                inserted = connection.execute(insert, row.values())
-                if inserted.lastrowid is not None:
-                    first_id = inserted.lastrowid if first_id is None else first_id
-                    last_id = max(last_id or 0, int(inserted.lastrowid))
+            if bounds is not None and bounds[0] is not None:
+                last_id = int(bounds[0])
+                first_id = last_id - len(rows) + 1
             connection.execute(
                 "UPDATE batch SET first_id = ?, last_id = ? WHERE id = ?", (first_id, last_id, batch_id)
             )
@@ -436,47 +471,111 @@ class RecordingStore:
             connection.rollback()
             raise
         with self._counter_lock:
-            for row in rows:
-                if isinstance(row, ValueSampleRow):
-                    self._samples_written += 1
-                elif isinstance(row, EventRow):
-                    self._events_written += 1
+            self._samples_written += len(rows)
 
-    def _assign_streams(self, connection: sqlite3.Connection, rows: list[RecordingRow], now: str) -> None:
+    def _commit_mixed(
+        self, connection: sqlite3.Connection, rows: list[RecordingRow], pending: list[GapRow]
+    ) -> None:
+        """Commit a batch that mixes row kinds (or carries gap evidence)."""
+        counts: dict[str, int] = {}
+        for row in rows:
+            counts[row.table] = counts.get(row.table, 0) + 1
+        if pending:
+            counts[GapRow.table] = counts.get(GapRow.table, 0) + len(pending)
+        committed_utc = iso_utc(utc_now()) or ""
+        segment_id = int(self._segment_id or 0)
+        try:
+            connection.execute("BEGIN IMMEDIATE")
+            samples = [row for row in rows if isinstance(row, ValueSampleRow)]
+            self._assign_streams(connection, samples, committed_utc)
+            cursor = connection.execute(
+                "INSERT INTO batch (segment_id, committed_utc, rows, counts_json) VALUES (?, ?, ?, ?)",
+                (segment_id, committed_utc, len(rows) + len(pending), json.dumps(counts, sort_keys=True)),
+            )
+            batch_id = int(cursor.lastrowid or 0)
+            groups: dict[str, list[RecordingRow]] = {}
+            for row in [*rows, *pending]:
+                row.batch_id = batch_id
+                row.segment_id = segment_id
+                groups.setdefault(row.table, []).append(row)
+            first_id: int | None = None
+            last_id: int | None = None
+            for table, group in groups.items():
+                columns = group[0].columns
+                insert = (
+                    f"INSERT INTO {table} ({', '.join(columns)})"
+                    f" VALUES ({', '.join('?' for _ in columns)})"
+                )
+                connection.executemany(insert, [row.values() for row in group])
+                bounds = connection.execute("SELECT last_insert_rowid()").fetchone()
+                if bounds is not None and bounds[0] is not None:
+                    high = int(bounds[0])
+                    low = high - len(group) + 1
+                    first_id = low if first_id is None else min(first_id, low)
+                    last_id = high if last_id is None else max(last_id, high)
+            connection.execute(
+                "UPDATE batch SET first_id = ?, last_id = ? WHERE id = ?", (first_id, last_id, batch_id)
+            )
+            self._touch_streams(connection, samples)
+            connection.commit()
+        except sqlite3.Error:
+            connection.rollback()
+            raise
+        with self._counter_lock:
+            self._samples_written += len(samples)
+            self._events_written += sum(1 for row in rows if isinstance(row, EventRow))
+
+    def _assign_streams(
+        self, connection: sqlite3.Connection, samples: list[ValueSampleRow], now: str
+    ) -> None:
         """Create or reuse one stream row per sampled node, inside the batch.
 
         The writer thread owns stream bookkeeping so ``submit()`` stays free of
-        any database access: a caller only ever touches the queue.
+        any database access: a caller only ever touches the queue. The work is
+        **per distinct node**, not per row: one multi-row ``INSERT OR IGNORE``
+        and one ``IN`` lookup, so a 200-node batch costs two statements.
         """
-        for row in rows:
-            if not isinstance(row, ValueSampleRow):
-                continue
-            connection.execute(
-                "INSERT OR IGNORE INTO stream (segment_id, node_id, first_seen_utc, last_seen_utc)"
-                " VALUES (?, ?, ?, ?)",
-                (self._segment_id, row.node_id, now, now),
-            )
-            found = connection.execute(
-                "SELECT id FROM stream WHERE segment_id = ? AND node_id = ?",
-                (self._segment_id, row.node_id),
-            ).fetchone()
-            row.stream_id = int(found[0]) if found is not None else None
+        if not samples:
+            return
+        nodes = {row.node_id for row in samples}
+        placeholders = ", ".join("(?, ?, ?, ?)" for _ in nodes)
+        arguments: list[Any] = []
+        for node_id in nodes:
+            arguments.extend((self._segment_id, node_id, now, now))
+        connection.execute(
+            f"INSERT OR IGNORE INTO stream (segment_id, node_id, first_seen_utc, last_seen_utc)"
+            f" VALUES {placeholders}",
+            arguments,
+        )
+        found = connection.execute(
+            f"SELECT node_id, id FROM stream WHERE segment_id = ? AND node_id IN ({', '.join('?' for _ in nodes)})",
+            (self._segment_id, *nodes),
+        ).fetchall()
+        ids = {str(row[0]): int(row[1]) for row in found}
+        for row in samples:
+            row.stream_id = ids.get(row.node_id)
 
-    def _touch_streams(self, connection: sqlite3.Connection, rows: list[RecordingRow]) -> None:
-        """Refresh stream counters for every sampled node, inside the batch."""
+    def _touch_streams(self, connection: sqlite3.Connection, samples: list[ValueSampleRow]) -> None:
+        """Refresh stream counters for every sampled node, inside the batch.
+
+        One ``executemany`` for all touched streams — at the design rate a
+        batch spans 200 nodes, and one statement per stream would make the
+        writer statement-bound again.
+        """
         counts: dict[int, int] = {}
         last_seen: dict[int, str] = {}
-        for row in rows:
-            if isinstance(row, ValueSampleRow) and row.stream_id is not None:
-                counts[row.stream_id] = counts.get(row.stream_id, 0) + 1
-                last_seen[row.stream_id] = max(last_seen.get(row.stream_id, ""), row.received_utc)
-        for stream_id, count in counts.items():
-            seen = last_seen.get(stream_id, "")
-            connection.execute(
-                "UPDATE stream SET sample_count = sample_count + ?,"
-                " first_seen_utc = COALESCE(first_seen_utc, ?), last_seen_utc = ? WHERE id = ?",
-                (count, seen, seen, stream_id),
-            )
+        for row in samples:
+            stream_id = row.stream_id
+            if stream_id is not None:
+                counts[stream_id] = counts.get(stream_id, 0) + 1
+                last_seen[stream_id] = max(last_seen.get(stream_id, ""), row.received_utc)
+        if not counts:
+            return
+        connection.executemany(
+            "UPDATE stream SET sample_count = sample_count + ?,"
+            " first_seen_utc = COALESCE(first_seen_utc, ?), last_seen_utc = ? WHERE id = ?",
+            [(count, last_seen[stream_id], last_seen[stream_id], stream_id) for stream_id, count in counts.items()],
+        )
 
     # -- drops and gaps ----------------------------------------------------
     def _record_drop(

@@ -402,6 +402,44 @@ Used only by the dormant `write_service` / `history_service` send paths; unit-te
 * Only trust-store **entries** (approved fingerprints) authorise a connection; an anchor
   or CRL never makes a certificate acceptable.
 
+## Recording storage (stdlib `sqlite3`, `recording/`)
+
+Verified against the installed CPython 3.12 `sqlite3` module and the
+`tests/integration/test_recording_durability.py` / `test_recording_replay_isolation.py`
+suites:
+
+* `sqlite3.connect("file:<path>?mode=ro", uri=True)` plus `PRAGMA query_only=ON`
+  is the only reader path; a WAL database is readable while its writer runs.
+* **A connection belongs to the thread that opened it** (`check_same_thread`
+  is left on): every reader (catalog query, status, replay construction) opens
+  its own short-lived connection inside the executor closure it runs in.
+* `journal_mode=WAL` + `synchronous=NORMAL` survives a **process kill**
+  (SIGKILL): committed batches read back intact — verified by the durability
+  suite. No power-loss guarantee is claimed anywhere.
+* `executemany` into a rowid table fills **contiguous rowids**, so one
+  `SELECT last_insert_rowid()` after the batch gives `last_id` and
+  `last_id - n + 1` gives `first_id` — O(1) batch-witness bounds, no scan.
+* The default `wal_autocheckpoint=1000` folds the WAL inside a commit every
+  ~1000 pages and was measured stalling single commits **30–47 ms** on the
+  development host; `wal_autocheckpoint=10000` removes the stall from the
+  measured batches. This changes throughput only, never durability: committed
+  rows live in the WAL either way and `close()` runs
+  `wal_checkpoint(TRUNCATE)`.
+* Measured on the development host: raw SQLite with the recording schema does
+  ~1.6M rows/s (batch 2000); the full Python writer path sustains ~15.6–18.7k
+  rows/s (19.5–23.4 % of the 80k/s target) on an idle host and ~7.6–9.2k
+  (9.5–11.5 %) under host load, across four GIL-bound writer threads (the gap
+  is Python and the GIL, not the database; the rate is GIL/CPU-bound and scales
+  with load).
+  `tests/unit/test_recording_throughput.py` guards an order-of-magnitude
+  sustained-writer-rate floor at 5 % of target (operator-approved; measured
+  over the best of several gated drains); `scripts/benchmark_recording.py`
+  measures paced arrival on the target machine.
+* `sqlite3.Connection.execute`/`executemany` are the only statement seams the
+  fault-injection tests hook (a subclass of `sqlite3.Connection` injected via the
+  store's `connection_factory`); the writer bulk-inserts via `executemany`, so
+  a seam that hooks only `execute` misses the sample path.
+
 ## Qt stability: the PySide6 pin
 
 * **PySide6 6.12.0 aborts the interpreter** (`none_dealloc: deallocating None`) after a few
@@ -415,7 +453,7 @@ Used only by the dormant `write_service` / `history_service` send paths; unit-te
 
 The following capabilities are **not implemented yet** and have no verified API here;
 each must be verified against the installed package (and recorded in this document)
-before it is coded: recording storage (Phase 4), guarded interactive writes and method
+before it is coded: guarded interactive writes and method
 calls with preview/authority/read-back and the guarded CLIs (Phase 5), metadata attribute
 writes (Phase 5), AddNodes/DeleteNodes (Phase 5), device files (Phase 5), sequences
 (Phase 5). `history_service`'s HistoryUpdate and `write_service`'s send paths are already

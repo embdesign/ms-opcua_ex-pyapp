@@ -89,6 +89,12 @@ def _stalling_factory(
                 release.wait(30.0)
             return super().execute(sql, *args)
 
+        def executemany(self, sql, *args):  # type: ignore[no-untyped-def]
+            if needle in sql and threading.current_thread().name == WRITER_THREAD and not release.is_set():
+                block.set()
+                release.wait(30.0)
+            return super().executemany(sql, *args)
+
     def factory(file: str) -> sqlite3.Connection:
         connection = Stalling(file, timeout=5.0)
         connection.row_factory = sqlite3.Row
@@ -105,6 +111,11 @@ def _failing_factory(needle: str, message: str) -> Callable[[str], sqlite3.Conne
             if needle in sql and threading.current_thread().name == WRITER_THREAD:
                 raise sqlite3.OperationalError(message)
             return super().execute(sql, *args)
+
+        def executemany(self, sql, *args):  # type: ignore[no-untyped-def]
+            if needle in sql and threading.current_thread().name == WRITER_THREAD:
+                raise sqlite3.OperationalError(message)
+            return super().executemany(sql, *args)
 
     def factory(file: str) -> sqlite3.Connection:
         connection = Failing(file, timeout=5.0)

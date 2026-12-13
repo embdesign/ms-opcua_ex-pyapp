@@ -304,3 +304,129 @@ the installed distribution metadata (`pyproject.toml` is the only place to bump 
   every activity button/dock/chip/label/table carries a non-empty accessible
   name, a window parked on a vanished monitor is moved back and a window on a
   live screen is left alone).
+
+### Added — Phase 4, Increment 1 (recording storage core)
+- Pure SQLite storage layer (`recording/`): imports neither `asyncua`, Qt nor
+  asyncio, so it can never contact a device (architecture-enforced).
+  `models/recording.py` owns the vocabulary — `RECORDING_FORMAT`
+  (`opcua-workbench-recording`), `SegmentState`, `CloseReason`, `GapKind`,
+  `AUDIT_KINDS`.
+- `recording/schema.py`: nine tables — `meta` (format/version identity),
+  `segment`, `stream`, `value_sample`, `event_record`, `connection_record`,
+  `audit_record`, `gap_record` and the **batch durability witness** — with
+  writer PRAGMAs (`WAL`, `synchronous=NORMAL`) and a read-only reader set.
+- `recording/records.py`: five row dataclasses (value/event/connection/audit/
+  gap) that know their own table, columns and values; `SegmentInfo` and
+  `RecordingStatus`.
+- `recording/store.py`: `RecordingStore` — one file, one writer thread, one
+  bounded queue. `submit()` never blocks and never raises: a full queue drops
+  the **newest** row, counts it, and persists the loss as gap evidence, so
+  `committed + dropped == offered` always holds. `start()`/`close()` are the
+  only lifecycle; a close timeout leaves an honest `partial` segment.
+
+### Added — Phase 4, Increment 2 (durability and failure honesty)
+- `tests/support_recording.py`: the subprocess driver and
+  `verify_recording_file()` — the read-only witness proof (every row carries
+  its batch, every witness's `counts_json` matches the rows it committed,
+  stream counts match reality, a closed segment has a stop time).
+- `tests/integration/test_recording_durability.py`: a SIGKILL after committed
+  batches keeps the witness consistent and the killed segment never reads as
+  closed; kills at three moments mid-transaction never expose a partial batch;
+  a clean close marks `closed`, records a stop time and checkpoints the WAL.
+- The store's close-path writes use a bounded busy timeout (750 ms) so a
+  writer parked inside its transaction cannot stall `close()`, and a
+  close-path write that still cannot proceed names itself in
+  `status().problems` instead of losing the evidence silently.
+
+### Added — Phase 4, Increment 3 (offline query, export, retention)
+- `recording/query.py`: `RecordingCatalog` is the **only** reader — a
+  read-only URI connection, the document identity gate (a foreign format or a
+  newer version is refused, never half-read), bounded `LIMIT`/`OFFSET` paging
+  over every table with node and time-window filters, and `trend()`, which
+  reuses `trend.py::build_trend_series` over stored values (no second series
+  path).
+- `recording/export.py`: streamed JSON/CSV export of one segment through the
+  catalog only — a versioned document with a `coverage` block naming
+  `rows_requested`/`rows_written`/`dropped`/`gaps`/`truncated`, written to a
+  temp file and renamed, so a failed export never leaves a half-written target.
+- `recording/retention.py`: manual-by-default retention. `prune(enabled=False)`
+  — the shipped default — returns its report **without opening the file for
+  writing**; when enabled only stopped segments are eligible, and
+  `freed_bytes` are bytes the file actually gave back.
+- `redact_row`: `RecordingStore.submit()` passes every free-text field through
+  the shared secret redactor **before the row is queued**, so a registered
+  secret never reaches the database, the WAL sidecars or an export
+  (secret-sentinel test covers all five surfaces).
+
+### Added — Phase 4, Increment 4 (offline replay)
+- `recording/replay.py`: `ReplayController` is pull-based and clock-free — the
+  timeline (samples + events merged by time then sequence, normalised to 0 ms)
+  is materialised in the constructor, and `advance`/`step`/`seek`/`set_speed`
+  are pure state transitions; the GUI owns the timer. Speed clamped to
+  [0.1, 50]; a bounded timeline that had to cut says so in
+  `ReplayStatus.summary_text()`.
+- `tests/integration/test_recording_replay_isolation.py` poisons the socket
+  routes and blocks the `asyncua` import, then replays a committed recording
+  end to end: replay never constructs a client and never contacts a device.
+  The UI labels it *"from the recording, not the device"*.
+
+### Added — Phase 4, Increment 5 (capture tap, connection and audit records)
+- `session.py`: the one composition root builds each session's
+  `RecordingStore` (`build_recording_store`, `default_recording_path`);
+  constructing a session touches no disk and performs no device activity.
+- `recording/tap.py`: `RecordingTap` tees monitor/event notifications on the
+  asyncio thread before they are marshalled to Qt. A non-Good subscription
+  status becomes an `overflow` gap (the server said it dropped notifications);
+  an unknown payload is counted, never raised; a failing GUI callback never
+  loses the row and a failing store never loses the GUI callback.
+- The connection page's lost/reconnect/restore signals and the test-run and
+  ConditionRefresh results become `connection_record` and `audit_record` rows.
+  Hiding a page never stops a recording; a closed tab flushes its recorder,
+  and window shutdown flushes every recorder before the worker loop dies.
+
+### Added — Phase 4, Increment 6 (recording pages, commands, settings)
+- The session's **Recording** page (`gui/tabs/recording_tab.py`, last page,
+  `Alt+9`): start/stop drive the store on the executor; the status line names
+  the drop counter and the gap count; the options row names every non-default;
+  a disconnect never stops a recording (deliberately not a `_session_pages`
+  shutdown member).
+- The window's **Recordings** library (`gui/tabs/recordings_tab.py`, owns no
+  client): folder listing, open by path, segment/kind/node-filter queries,
+  replay (play/pause/step/rewind/speed/seek), trend, JSON/CSV export,
+  delete-segment and prune. Every SQLite read opens its own short-lived
+  catalog on the executor thread.
+- `recording.start` / `recording.stop` / `recording.open` join the command
+  registry (menus, palette and the conflict report consume them); a Recording
+  menu was added; the ripple is 9 session pages, 4 window pages, 13 activity
+  buttons.
+- Eight persisted settings (`recording_directory`, queue/batch/flush, the
+  prune trio, `last_recording_path`) with registry specs;
+  `recording_directory` is honoured end-to-end by the composition root.
+  Operator sentences live in `operator_text.py`.
+
+### Added — Phase 4, Increment 7 (format doc, benchmark, throughput guard)
+- `docs/recording-format.md`: the on-disk contract — identity and refusal
+  rules, the honesty contract (observation log, no lossless/power-loss/
+  encryption/historian claim), PRAGMAs, every table and vocabulary, the
+  secrets path, the export documents, retention, replay and the measured
+  throughput story.
+- `scripts/benchmark_recording.py`: the operator-run paced-arrival benchmark
+  (4 stores × 200 nodes × 100 Hz). It reports offered/committed/dropped per
+  store, asserts conservation, and prints the honest context (synthetic rows,
+  no device; producers share the GIL with the writers as the real client does).
+- `tests/unit/test_recording_throughput.py`: offers the design volume to four
+  real stores and asserts conservation always, a read-back of every committed
+  row from the reopened file, and a sustained-writer-rate floor — an
+  order-of-magnitude guard at 5 % of target (operator-approved; the writers are
+  GIL/CPU-bound so the rate scales with host load: the development host measures
+  15.6–18.7k rows/s idle, 7.6–9.2k while busy). Measured over the best of
+  several gated drains where only the writer threads run — a single timed
+  window inside the full suite can be preempted by unrelated host work, and
+  every round must still satisfy conservation and read-back.
+- Writer performance, measured not guessed: the all-samples batch takes a
+  fast path (one pass per row, `executemany` with a pre-built statement,
+  per-distinct-node stream statements, `last_insert_rowid()` for the witness
+  bounds), and `wal_autocheckpoint` is raised to 10000 after the default 1000
+  was measured stalling single commits 30–47 ms. `RecordingStore.queue_depth()`
+  is the new cheap in-memory introspection so a drain can be measured without
+  opening a database connection.

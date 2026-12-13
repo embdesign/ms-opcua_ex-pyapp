@@ -29,6 +29,13 @@ META_VERSION_KEY = "version"
 #: is deliberate: WAL + NORMAL still guarantees that a committed batch survives
 #: a *process* kill (which is what the durability test proves); it does not
 #: promise survival of a power loss, and no such claim is made anywhere.
+#: ``wal_autocheckpoint`` is raised well above SQLite's 1000-page default: the
+#: default folds the WAL back into the main file every ~1000 pages, and on this
+#: host each such checkpoint stalls a commit for 30–47 ms, which drags the
+#: writer's sustained rate below the design target. Committed rows always live
+#: in the WAL (that is the process-kill guarantee), so deferring the checkpoint
+#: changes throughput only, never durability; ``close()`` still runs an
+#: explicit ``wal_checkpoint(TRUNCATE)``.
 WRITER_PRAGMAS: tuple[tuple[str, str], ...] = (
     ("journal_mode", "WAL"),
     ("synchronous", "NORMAL"),
@@ -37,6 +44,7 @@ WRITER_PRAGMAS: tuple[tuple[str, str], ...] = (
     ("temp_store", "MEMORY"),
     ("journal_size_limit", "4194304"),
     ("cache_size", "-8192"),
+    ("wal_autocheckpoint", "10000"),
 )
 
 #: PRAGMAs applied to a read-only connection opened through ``open_recording``.

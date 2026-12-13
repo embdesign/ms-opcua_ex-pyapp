@@ -101,3 +101,38 @@ def test_one_session_alone_reports_that_there_is_nothing_to_switch(qapp, tmp_pat
         assert len(manager.sessions) == 1
     finally:
         _close(qapp, runner, manager, window)
+
+
+def test_each_session_has_its_own_pages_and_tool_editors(qapp, tmp_path) -> None:
+    runner, manager, window = _window(qapp, tmp_path)
+    try:
+        first = manager.active
+        address_one = window._open_activity("address_space")
+        window._on_monitor_requested("ns=2;s=Temperature")
+        monitor_one = window.monitor_page
+        assert monitor_one is not None
+
+        window.run_command("file.new_session")
+        second = manager.active
+        address_two = window._open_activity("address_space")
+        window._on_monitor_requested("ns=2;s=Speed")
+        monitor_two = window.monitor_page
+        assert monitor_two is not None
+
+        # Two sessions, two page sets, two tool editors — never shared.
+        assert address_one is not address_two
+        assert monitor_one is not monitor_two
+        assert monitor_one.node_ids() == ["ns=2;s=Temperature"]
+        assert monitor_two.node_ids() == ["ns=2;s=Speed"]
+        assert window.editor_grid.has_editor(f"session:{first.session_id}:address_space")
+        assert window.editor_grid.has_editor(f"session:{second.session_id}:address_space")
+        assert window.editor_grid.has_editor(window._tool_key("monitor"))
+
+        # Switching back reaches the first session's pages again, unchanged.
+        window.run_command("view.next_session")
+        assert manager.active is first
+        assert window._open_activity("address_space") is address_one
+        assert window.monitor_page is monitor_one
+        assert monitor_one.node_ids() == ["ns=2;s=Temperature"]
+    finally:
+        _close(qapp, runner, manager, window)

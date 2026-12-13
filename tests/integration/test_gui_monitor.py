@@ -47,7 +47,7 @@ def test_monitor_starts_streams_and_stops(qapp, tmp_path) -> None:
         window._on_monitor_requested("ns=2;s=Temperature")
         page = window.monitor_page
         assert isinstance(page, MonitorPage)
-        assert window.editor_grid.has_editor("tool:monitor")
+        assert window.editor_grid.has_editor(window._tool_key("monitor"))
         assert page.node_ids() == ["ns=2;s=Temperature"]
 
         page.start()

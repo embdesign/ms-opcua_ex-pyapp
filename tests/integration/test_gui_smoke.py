@@ -58,7 +58,7 @@ def test_window_navigation_docks_and_clean_shutdown(qapp, tmp_path) -> None:
         window._on_export_requested("i=85")
         export_page = window.export_page
         assert isinstance(export_page, ExportPage)
-        assert window.editor_grid.has_editor("tool:export")
+        assert window.editor_grid.has_editor(window._tool_key("export"))
         export_page.values_check.setChecked(True)
         assert "values" in export_page.options.active_summary()
         export_page.values_check.setChecked(False)

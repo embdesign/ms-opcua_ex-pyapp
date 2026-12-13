@@ -48,7 +48,7 @@ def test_events_subscribe_stream_and_stop(qapp, tmp_path) -> None:
         sessions.events_button.click()
         page = window.events_page
         assert isinstance(page, EventsPage)
-        assert window.editor_grid.has_editor("tool:events")
+        assert window.editor_grid.has_editor(window._tool_key("events"))
         assert page.source_node_id() == "i=2253"
 
         page.start()

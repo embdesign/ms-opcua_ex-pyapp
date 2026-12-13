@@ -4,10 +4,11 @@ A desktop OPC UA client for engineering work, built with Python, PySide6 and `as
 It opens a dockable workbench, browses an address space lazily, and shows every attribute with its
 own status instead of pretending an unreadable fact is empty.
 
-**Status: Phase 2 in progress** — Phase 1's vertical slice (connect → browse → inspect → disconnect)
-works against the bundled demo server, and a bounded address-space download can be written as
-versioned JSON or CSV. Nothing in this build writes to a device; activities whose phase has not
-landed say exactly what is missing.
+**Status: Phase 3 complete** — connect → browse → inspect works against the bundled demo server, and
+the read-only engineering workflows (bounded download, JSON/CSV/NodeSet2 export/import, comparison,
+diagnostics, live monitor, live events, condition state, history, trends, checks and reports) are in
+place. Nothing in this build writes to a device; activities whose phase has not landed (Recordings,
+Sequences) say exactly what is missing. Recording and guarded writes are Phase 4 and 5.
 
 ## Requirements
 
@@ -164,10 +165,10 @@ previous session** moves between them, and every page then acts on the active se
 switching a session connects nothing — press **Connect** on the Sessions page for the session you
 want to use.
 
-Each session has **its own Sessions editor** (tab), so a split pane can hold two connection forms at
-once, and switching to a session reopens that session's form. The inspection pages (address space,
-monitor, events, condition state, history, checks) are shared and follow the active session; a full
-page set per pane is not built yet.
+Each session gets **its own page set**: the Sessions editor, the Address space page and every tool
+editor (server status, export, monitor, events, condition state, history, checks) belong to that
+session and are keyed by it, so a split pane can show two sessions side by side without sharing state.
+Switching the active session switches which page set the window pages reach.
 
 ### Projects
 

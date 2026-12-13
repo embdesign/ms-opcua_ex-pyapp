@@ -59,6 +59,9 @@ _logger = logging.getLogger(__name__)
 
 EDITOR_KEY_PREFIX = "activity:"
 
+#: Activities whose pages belong to one session and are never shared between panes.
+SESSION_BOUND_PAGES = frozenset({"sessions", "address_space"})
+
 
 class WorkbenchWindow(QMainWindow):
     """Activity bar, editor grid, Inspector and Log docks."""
@@ -80,6 +83,7 @@ class WorkbenchWindow(QMainWindow):
         self._layouts = layouts
         self._log_bus = log_bus
         self._pages: dict[str, object] = {}
+        self._session_pages: dict[str, dict[str, object]] = {}
         self._session_editors: dict[str, SessionsPage] = {}
         self._activity_actions: dict[str, QAction] = {}
         self._command_actions: dict[str, QAction] = {}
@@ -317,12 +321,10 @@ class WorkbenchWindow(QMainWindow):
         return page
 
     def _editor_key(self, spec: ActivitySpec) -> str:
-        """A session's Sessions editor is its own tab; other pages are shared."""
-        if spec.id != "sessions":
+        """A session-bound page gets its own tab per session; window pages do not."""
+        if spec.id not in SESSION_BOUND_PAGES:
             return f"{EDITOR_KEY_PREFIX}{spec.id}"
-        context = self._manager.active
-        session_id = context.session_id if context is not None else "none"
-        return f"session:{session_id}:sessions"
+        return f"session:{self._session_id()}:{spec.id}"
 
     def session_editor(self, session_id: str) -> SessionsPage | None:
         return self._session_editors.get(session_id)
@@ -330,6 +332,8 @@ class WorkbenchWindow(QMainWindow):
     def _page_for(self, spec: ActivitySpec):
         if spec.id == "sessions":
             return self._sessions_editor()
+        if spec.id in SESSION_BOUND_PAGES:
+            return self._session_activity_page(spec)
 
         existing = self._pages.get(spec.id)
         if existing is not None:
@@ -354,6 +358,31 @@ class WorkbenchWindow(QMainWindow):
             page.status_changed.connect(self._set_status)
         else:
             page = NotBuiltPage(spec, self)
+        self._pages[spec.id] = page
+        return page
+
+    def _session_activity_page(self, spec: ActivitySpec):
+        """One address-space/export page per session, bound to that session."""
+        session_id = self._session_id()
+        pages = self._session_pages.setdefault(session_id, {})
+        existing = pages.get(spec.id)
+        if existing is not None:
+            self._pages[spec.id] = existing
+            return existing
+        context = self._manager.active
+        page: object
+        if spec.id == "address_space":
+            address_space = AddressSpacePage(self._runner, self._manager, self, context=context)
+            address_space.status_changed.connect(self._set_status)
+            address_space.details_requested.connect(self._on_details_requested)
+            address_space.export_requested.connect(self._on_export_requested)
+            address_space.monitor_requested.connect(self._on_monitor_requested)
+            address_space.condition_requested.connect(self._on_condition_requested)
+            address_space.history_requested.connect(self._on_history_requested)
+            page = address_space
+        else:  # pragma: no cover - SESSION_BOUND_PAGES lists what exists
+            page = NotBuiltPage(spec, self)
+        pages[spec.id] = page
         self._pages[spec.id] = page
         return page
 
@@ -389,6 +418,11 @@ class WorkbenchWindow(QMainWindow):
         if context is not None:
             context.connection_changed.connect(self._on_connection_changed)
         self._refresh_session_label()
+        # The window-level page keys always name the active session's instances.
+        for key in SESSION_BOUND_PAGES:
+            page = self._session_pages.get(self._session_id(), {}).get(key)
+            if page is not None:
+                self._pages[key] = page
         settings_page = self._pages.get("settings")
         if isinstance(settings_page, SettingsPage):
             settings_page.refresh()
@@ -402,93 +436,125 @@ class WorkbenchWindow(QMainWindow):
         context = self._manager.active
         self.session_label.setText(context.label() if context is not None else "No session")
 
-    # -- inspector --------------------------------------------------------
+    # -- per-session tool editors -----------------------------------------
+    def _session_id(self) -> str:
+        context = self._manager.active
+        return context.session_id if context is not None else "none"
+
+    def _tool_page(self, kind: str, factory):
+        """One tool editor per session, kept apart from the other panes' pages."""
+        session_id = self._session_id()
+        pages = self._session_pages.setdefault(session_id, {})
+        existing = pages.get(kind)
+        if existing is not None:
+            return existing
+        page = factory()
+        pages[kind] = page
+        return page
+
+    def _active_tool_page(self, kind: str):
+        return self._session_pages.get(self._session_id(), {}).get(kind)
+
+    def _tool_key(self, kind: str) -> str:
+        return f"session:{self._session_id()}:tool:{kind}"
+
     @property
     def server_status_page(self) -> ServerStatusPage | None:
-        return self._server_page
+        page = self._active_tool_page("server")
+        return page if isinstance(page, ServerStatusPage) else None
 
     def _on_server_status_requested(self) -> None:
-        if self._server_page is None:
-            self._server_page = ServerStatusPage(self._runner, self._manager, self)
-            self._server_page.status_changed.connect(self._set_status)
-        self.editor_grid.open_editor("tool:server", "Server status", self._server_page)
-        self._server_page.set_context(self._manager.active)
-        self._server_page.refresh()
+        page = self._tool_page(
+            "server",
+            lambda: self._new_tool(ServerStatusPage(self._runner, self._manager, self)),
+        )
+        self.editor_grid.open_editor(self._tool_key("server"), "Server status", page)
+        page.refresh()
 
     @property
     def export_page(self) -> ExportPage | None:
-        return self._export_page
+        page = self._active_tool_page("export")
+        return page if isinstance(page, ExportPage) else None
 
     @property
     def monitor_page(self) -> MonitorPage | None:
-        return self._monitor_page
+        page = self._active_tool_page("monitor")
+        return page if isinstance(page, MonitorPage) else None
+
+    def _new_tool(self, page):
+        page.status_changed.connect(self._set_status)
+        return page
 
     def _on_monitor_requested(self, node_id: str) -> None:
-        if self._monitor_page is None:
-            self._monitor_page = MonitorPage(self._runner, self._manager, self)
-            self._monitor_page.status_changed.connect(self._set_status)
-        self.editor_grid.open_editor("tool:monitor", "Live monitor", self._monitor_page)
-        self._monitor_page.set_context(self._manager.active)
-        self._monitor_page.add_node(node_id)
+        page = self._tool_page(
+            "monitor",
+            lambda: self._new_tool(MonitorPage(self._runner, self._manager, self)),
+        )
+        self.editor_grid.open_editor(self._tool_key("monitor"), "Live monitor", page)
+        page.add_node(node_id)
         self._set_status(f"Live monitor opened for {node_id}. Press Start to subscribe.")
 
     @property
     def events_page(self) -> EventsPage | None:
-        return self._events_page
+        page = self._active_tool_page("events")
+        return page if isinstance(page, EventsPage) else None
 
     @property
     def condition_page(self) -> ConditionPage | None:
-        return self._condition_page
+        page = self._active_tool_page("condition")
+        return page if isinstance(page, ConditionPage) else None
 
     @property
     def history_page(self) -> HistoryPage | None:
-        return self._history_page
+        page = self._active_tool_page("history")
+        return page if isinstance(page, HistoryPage) else None
 
     @property
     def checks_page(self) -> ChecksPage | None:
-        return self._checks_page
+        page = self._active_tool_page("checks")
+        return page if isinstance(page, ChecksPage) else None
 
     def _on_checks_requested(self) -> None:
-        if self._checks_page is None:
-            self._checks_page = ChecksPage(self._runner, self._manager, self)
-            self._checks_page.status_changed.connect(self._set_status)
-        self.editor_grid.open_editor("tool:checks", "Checks", self._checks_page)
-        self._checks_page.set_context(self._manager.active)
-        self._checks_page.run()
+        page = self._tool_page(
+            "checks",
+            lambda: self._new_tool(ChecksPage(self._runner, self._manager, self)),
+        )
+        self.editor_grid.open_editor(self._tool_key("checks"), "Checks", page)
+        page.run()
 
     def _on_history_requested(self, node_id: str) -> None:
-        if self._history_page is None:
-            self._history_page = HistoryPage(self._runner, self._manager, self)
-            self._history_page.status_changed.connect(self._set_status)
-        self.editor_grid.open_editor("tool:history", "History", self._history_page)
-        self._history_page.set_context(self._manager.active)
-        self._history_page.set_node(node_id)
-        self._history_page.read()
+        page = self._tool_page(
+            "history",
+            lambda: self._new_tool(HistoryPage(self._runner, self._manager, self)),
+        )
+        self.editor_grid.open_editor(self._tool_key("history"), "History", page)
+        page.set_node(node_id)
+        page.read()
 
     def _on_condition_requested(self, node_id: str) -> None:
-        if self._condition_page is None:
-            self._condition_page = ConditionPage(self._runner, self._manager, self)
-            self._condition_page.status_changed.connect(self._set_status)
-        self.editor_grid.open_editor("tool:conditions", "Condition state", self._condition_page)
-        self._condition_page.set_context(self._manager.active)
-        self._condition_page.set_node(node_id)
-        self._condition_page.read()
+        page = self._tool_page(
+            "condition",
+            lambda: self._new_tool(ConditionPage(self._runner, self._manager, self)),
+        )
+        self.editor_grid.open_editor(self._tool_key("condition"), "Condition state", page)
+        page.set_node(node_id)
+        page.read()
 
     def _on_events_requested(self) -> None:
-        if self._events_page is None:
-            self._events_page = EventsPage(self._runner, self._manager, self)
-            self._events_page.status_changed.connect(self._set_status)
-        self.editor_grid.open_editor("tool:events", "Live events", self._events_page)
-        self._events_page.set_context(self._manager.active)
+        page = self._tool_page(
+            "events",
+            lambda: self._new_tool(EventsPage(self._runner, self._manager, self)),
+        )
+        self.editor_grid.open_editor(self._tool_key("events"), "Live events", page)
         self._set_status("Live events opened. Choose a notifier node and press Start.")
 
     def _on_export_requested(self, node_id: str) -> None:
-        if self._export_page is None:
-            self._export_page = ExportPage(self._runner, self._manager, self)
-            self._export_page.status_changed.connect(self._set_status)
-        self.editor_grid.open_editor("tool:export", "Download & export", self._export_page)
-        self._export_page.set_context(self._manager.active)
-        self._export_page.set_start_node(node_id)
+        page = self._tool_page(
+            "export",
+            lambda: self._new_tool(ExportPage(self._runner, self._manager, self)),
+        )
+        self.editor_grid.open_editor(self._tool_key("export"), "Download & export", page)
+        page.set_start_node(node_id)
         self._set_status(f"Download & export opened for {node_id}.")
 
     def _on_details_requested(self, node_id: str) -> None:
@@ -712,6 +778,11 @@ class WorkbenchWindow(QMainWindow):
         if self._shut_down:
             return
         self._shut_down = True
+        for pages in list(self._session_pages.values()):
+            for page in list(pages.values()):
+                close = getattr(page, "shutdown", None)
+                if callable(close):
+                    close()
         if self._export_page is not None:
             self._export_page.shutdown()
         if self._server_page is not None:

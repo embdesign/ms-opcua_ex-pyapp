@@ -28,6 +28,7 @@ from ..session_context import SessionContext
 from ..session_manager import SessionManager
 from ..tab_notice import OptionsRow, TabNotice
 from ..table_clipboard import install_tree_copy
+from .binding import bind_context
 
 SUMMARY = "Browse the hierarchy from a start node; select a node to inspect its attributes and value."
 DETAIL = (
@@ -60,6 +61,8 @@ class AddressSpacePage(QWidget):
         runner: AsyncRunner,
         manager: SessionManager,
         parent: QWidget | None = None,
+        *,
+        context: SessionContext | None = None,
     ) -> None:
         super().__init__(parent)
         self._runner = runner
@@ -135,8 +138,7 @@ class AddressSpacePage(QWidget):
         layout.addWidget(self.status_label)
 
         self._refresh_options_summary()
-        manager.active_changed.connect(self.set_context)
-        self.set_context(manager.active)
+        bind_context(self, manager, context)
 
     # -- context ----------------------------------------------------------
     def set_context(self, context: SessionContext | None) -> None:

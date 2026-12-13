@@ -134,9 +134,11 @@ uv run opcua-wb-demo-server                   # local demo server on a free port
   `view.previous_session`) are the only window paths, and `SessionsPage.set_context` is how the page
   follows the active session. Creating or switching a session performs **no device activity**, and
   `manager.shutdown()` releases every session. One visible page set remains: pages read
-  `manager.active`. `SessionsPage` is the exception: `_sessions_editor()` creates one per session
-  (key `session:<id>:sessions`) bound to that context, so a second pane can hold a second connection
-  form; those editors are never rebound when the active session changes.
+  `manager.active`. Session-bound pages (`SESSION_BOUND_PAGES` plus every tool editor) are created
+  per session through `_session_pages`, keyed `session:<id>:<activity>` / `session:<id>:tool:<kind>`,
+  and are bound with `gui/pages/binding.py::bind_context(page, manager, context)`; those pages are
+  never rebound when the active session changes, and `window._pages` always aliases the active
+  session's instances. `shutdown()` closes every session's pages.
 - **Trends are views, never queries.** `trend.py` (pure) extracts the single numbers from a
   `HistoryResult` it is given, counts what it skipped (arrays, structures, unparsable text) and sets
   `time_based` only when every point has a timestamp; `gui/trend_chart.py` only paints that series.

@@ -51,7 +51,7 @@ def test_checks_run_and_export(qapp, tmp_path, monkeypatch) -> None:
         sessions.checks_button.click()
         page = window.checks_page
         assert isinstance(page, ChecksPage)
-        assert window.editor_grid.has_editor("tool:checks")
+        assert window.editor_grid.has_editor(window._tool_key("checks"))
 
         assert pump_until(qapp, lambda: page.model.rowCount() > 0, 30), page.status_label.text()
         results = page.results()

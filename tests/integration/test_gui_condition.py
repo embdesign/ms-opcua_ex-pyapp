@@ -47,7 +47,7 @@ def test_condition_state_is_read_on_demand(qapp, tmp_path) -> None:
         window._on_condition_requested("ns=2;s=DemoAlarm")
         page = window.condition_page
         assert isinstance(page, ConditionPage)
-        assert window.editor_grid.has_editor("tool:conditions")
+        assert window.editor_grid.has_editor(window._tool_key("condition"))
         assert page.node_id() == "ns=2;s=DemoAlarm"
 
         assert pump_until(qapp, lambda: page.model.rowCount() > 0, 30), page.status_label.text()

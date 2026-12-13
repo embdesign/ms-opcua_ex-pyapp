@@ -36,6 +36,7 @@ from ..async_runner import AsyncRunner, TaskHandle
 from ..session_context import SessionContext
 from ..session_manager import SessionManager
 from ..tab_notice import OptionsRow, TabNotice
+from .binding import bind_context
 
 SUMMARY = "Download a bounded snapshot of the address space and write it as JSON or CSV."
 DETAIL = (
@@ -56,6 +57,8 @@ class ExportPage(QWidget):
         runner: AsyncRunner,
         manager: SessionManager,
         parent: QWidget | None = None,
+        *,
+        context: SessionContext | None = None,
     ) -> None:
         super().__init__(parent)
         self._runner = runner
@@ -138,9 +141,8 @@ class ExportPage(QWidget):
         layout.addWidget(self.coverage_label)
         layout.addStretch(1)
 
-        manager.active_changed.connect(self.set_context)
         self._runner.cancelled.connect(self._on_cancelled)
-        self.set_context(manager.active)
+        bind_context(self, manager, context)
         self._refresh_options_summary()
         self._refresh_controls()
 

@@ -55,7 +55,7 @@ def test_download_and_export_through_the_window(qapp, tmp_path) -> None:
 
         page = window.export_page
         assert isinstance(page, ExportPage)
-        assert window.editor_grid.has_editor("tool:export")
+        assert window.editor_grid.has_editor(window._tool_key("export"))
         assert page.start_edit.text() == "i=85"
 
         page.values_check.setChecked(True)

@@ -233,9 +233,9 @@ src/opcua_workbench/
 
 - **Phase 2**: complete — bounded download, JSON/CSV/NodeSet2 export/import, comparison,
   diagnostics, live monitoring, events, condition state, history, trends, checks and reports.
-- **Phase 3**: settings registry and searchable editor, command palette and shortcut report,
-  projects, model/view logs, focus/accessibility, system theme, switchable sessions and a Sessions
-  editor per session (all landed), a full page set per pane.
+- **Phase 3**: complete — settings registry and searchable editor, command palette and shortcut
+  report, projects, model/view logs, focus/accessibility, system theme, switchable sessions, a full
+  page set per session (multi-monitor behaviour unverified on this host).
 - **Phase 4**: SQLite WAL recording, drop-newest backpressure with gap evidence, offline replay.
 - **Phase 5**: guarded writes/calls, sequences, Qt-free CLIs, architecture tests.
 - **Phase 6**: full gates, Windows tests, bundles, release workflow, native checks.
@@ -319,3 +319,15 @@ src/opcua_workbench/
   inspection pages still act on the active session. A full page set per pane remains open.
 - Tests: 164 unit + 72 integration (236 total), including two editors with distinct contexts, the
   reopen-on-switch behaviour and the release of both sessions on shutdown.
+
+**Phase 3 — ninth increment (2026-12-13, phase complete)**
+
+- A full page set per session: every session-bound page (Sessions, Address space) and every tool
+  editor (server status, export, monitor, events, condition state, history, checks) is created per
+  session and bound with `gui/pages/binding.py::bind_context`, so two panes can show two sessions
+  side by side. Editor keys are `session:<id>:<activity>` / `session:<id>:tool:<kind>`;
+  `window._pages` aliases the active session's pages and `shutdown()` closes them all.
+- Tests: 164 unit + 73 integration (237 total), including two page sets and two monitor editors with
+  isolated node lists and the switch back to the first session.
+- Not exercised on this host: native multi-monitor behaviour (single-display Linux); everything else
+  in the Phase 3 contract is covered.

@@ -26,6 +26,7 @@ from ..session_context import SessionContext
 from ..session_manager import SessionManager
 from ..tab_notice import TabNotice
 from ..table_clipboard import install_table_copy
+from .binding import bind_context
 
 SUMMARY = "Read ServerStatus, BuildInfo and OperationLimits once, and export the observation."
 DETAIL = (
@@ -45,6 +46,8 @@ class ServerStatusPage(QWidget):
         runner: AsyncRunner,
         manager: SessionManager,
         parent: QWidget | None = None,
+        *,
+        context: SessionContext | None = None,
     ) -> None:
         super().__init__(parent)
         self._runner = runner
@@ -112,8 +115,7 @@ class ServerStatusPage(QWidget):
         layout.addWidget(self.notes_label)
         layout.addWidget(self.status_label)
 
-        manager.active_changed.connect(self.set_context)
-        self.set_context(manager.active)
+        bind_context(self, manager, context)
         self._refresh_controls()
 
     # -- facts ------------------------------------------------------------

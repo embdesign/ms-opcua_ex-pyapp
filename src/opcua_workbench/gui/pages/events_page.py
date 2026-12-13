@@ -39,6 +39,7 @@ from ..session_context import SessionContext
 from ..session_manager import SessionManager
 from ..tab_notice import OptionsRow, TabNotice
 from ..table_clipboard import install_table_copy
+from .binding import bind_context
 
 SUMMARY = "Subscribe to the events of one notifier node and read every field the server sends."
 DETAIL = (
@@ -131,6 +132,8 @@ class EventsPage(QWidget):
         runner: AsyncRunner,
         manager: SessionManager,
         parent: QWidget | None = None,
+        *,
+        context: SessionContext | None = None,
     ) -> None:
         super().__init__(parent)
         self._runner = runner
@@ -214,8 +217,7 @@ class EventsPage(QWidget):
         layout.addWidget(self.items_label)
         layout.addWidget(self.status_label)
 
-        manager.active_changed.connect(self.set_context)
-        self.set_context(manager.active)
+        bind_context(self, manager, context)
         self._refresh_options_summary()
         self._refresh_controls()
 

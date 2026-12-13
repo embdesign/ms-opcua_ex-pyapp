@@ -28,6 +28,7 @@ from ..session_context import SessionContext
 from ..session_manager import SessionManager
 from ..tab_notice import TabNotice
 from ..table_clipboard import install_table_copy
+from .binding import bind_context
 
 SUMMARY = "Read the acknowledged/confirmed/enabled state of a condition node once."
 DETAIL = (
@@ -90,6 +91,8 @@ class ConditionPage(QWidget):
         runner: AsyncRunner,
         manager: SessionManager,
         parent: QWidget | None = None,
+        *,
+        context: SessionContext | None = None,
     ) -> None:
         super().__init__(parent)
         self._runner = runner
@@ -138,8 +141,7 @@ class ConditionPage(QWidget):
         layout.addWidget(self.problems_label)
         layout.addWidget(self.status_label)
 
-        manager.active_changed.connect(self.set_context)
-        self.set_context(manager.active)
+        bind_context(self, manager, context)
 
     # -- facts ------------------------------------------------------------
     @property

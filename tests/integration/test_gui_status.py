@@ -53,7 +53,7 @@ def test_server_status_page_reads_and_exports(qapp, tmp_path) -> None:
         sessions.server_status_button.click()
         page = window.server_status_page
         assert isinstance(page, ServerStatusPage)
-        assert window.editor_grid.has_editor("tool:server")
+        assert window.editor_grid.has_editor(window._tool_key("server"))
         assert pump_until(qapp, lambda: page.snapshot is not None, 60), page.status_label.text()
 
         snapshot = page.snapshot

@@ -7,6 +7,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Phase 3 (ninth increment, phase complete): a **full page set per session** — Sessions, Address
+  space and every tool editor (server status, export, monitor, events, condition state, history,
+  checks) are created per session through `gui/pages/binding.py::bind_context` and keyed
+  `session:<id>:…`; two panes can show two sessions side by side, and shutdown closes every page.
 - Phase 3 (eighth increment): each session owns its **Sessions editor** (tab keyed
   `session:<id>:sessions`), so a split pane can show two connection forms; the editor keeps its own
   context when another session becomes active, and the inspection pages keep following the active
@@ -110,11 +114,11 @@ All notable changes to this project are documented here. The format follows
 - Demo server with `opcua-wb-demo-server`, plus `--version` and `--self-check` flags on the GUI.
 - CI workflow (ruff, mypy, validator, unit matrix 3.11–3.13, offscreen Linux suite, Windows unit)
   and the Qt runtime composite action.
-- 236 unit and integration tests (164 unit, 72 integration), including the end-to-end GUI slices,
+- 237 unit and integration tests (164 unit, 73 integration), including the end-to-end GUI slices,
   the streaming monitor and event cases, the condition-state and history reads, the trend view, the
   functional checks, the NodeSet2 round-trip, the settings editor, the command palette, the project
   round trip, the log bound, focus cycling, the accessible names, the theme resolution, session
-  creation/switching, plus the Qt stability guard.
+  creation/switching, per-session page isolation, plus the Qt stability guard.
 ### Security
 
 - Passwords and private-key passwords are memory-only, redacted in logs, and refused by every

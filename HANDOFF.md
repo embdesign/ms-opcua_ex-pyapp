@@ -17,11 +17,12 @@ Phase 0, Phase 1 and **Phase 2 are complete** (ten increments: bounded download 
   read; a bounded raw history read; a trend view of the values already read; read-only functional
   checks with versioned JSON/HTML reports; NodeSet2 export/import). **Phase 3 is in progress**: the
   settings registry with its searchable editor, the command registry with its palette and the
-  File-menu project save/open, the bounded Log dock, focus/accessibility, the system theme,
-  switchable sessions and a Sessions editor per session have landed; a full page set per pane is
-  next.
+  Phase 3 is **complete**: settings registry and editor, command registry and palette, projects,
+  the bounded Log dock, focus/accessibility, the system theme, switchable sessions and a full page
+  set per session. Native multi-monitor behaviour is the only Phase 3 item this host cannot
+  exercise. Phase 4 (SQLite WAL recording and offline analysis) is next.
 
-- 236 tests pass (164 unit, 72 integration) in ~96 s; ruff and mypy are clean; the customization
+- 237 tests pass (164 unit, 73 integration) in ~141 s; ruff and mypy are clean; the customization
   validator exits 0.
 - `uv run opcua-workbench --version` prints `0.1.0`.
 - `QT_QPA_PLATFORM=offscreen uv run opcua-workbench --self-check` starts and exits cleanly.
@@ -52,7 +53,7 @@ Phase 0, Phase 1 and **Phase 2 are complete** (ten increments: bounded download 
 | `uv run ruff check src tests scripts` | All checks passed |
 | `uv run mypy` | Success, 24 source files |
 | `uv run pytest tests/unit -q` | 164 passed |
-| `QT_QPA_PLATFORM=offscreen uv run pytest -q` | 236 passed |
+| `QT_QPA_PLATFORM=offscreen uv run pytest -q` | 237 passed |
 | `python3 scripts/validate_customizations.py` | customizations ok |
 | `uv run opcua-workbench --version` | `0.1.0` |
 | `QT_QPA_PLATFORM=offscreen uv run opcua-workbench --self-check` | exit 0 |
@@ -73,10 +74,10 @@ Phase 0, Phase 1 and **Phase 2 are complete** (ten increments: bounded download 
 
 ## Next actions
 
-1. Phase 3 continued: a full page set per editor pane (the Sessions editor is already per session;
-   the inspection pages still read `manager.active`, so each session needs its own instances) —
+1. Phase 4 (recording): `recording/` storage core first (schema, records, one writer thread,
+   drop-newest backpressure with gap evidence), then the recording page, then replay and export —
    following the module map in `PLAN.md`.
-2. Then Phase 4 (recording) and Phase 5 (guarded writes and the Qt-free CLIs).
+2. Then Phase 5 (guarded writes, sequences and the Qt-free CLIs).
 3. Add the certificate-approval flow before claiming any secure workflow.
 4. Keep the layering tests growing with every new pure module.
 

@@ -47,7 +47,7 @@ def test_history_reads_the_window_and_names_the_outcome(qapp, tmp_path) -> None:
         window._on_history_requested("ns=2;s=HistoryValue")
         page = window.history_page
         assert isinstance(page, HistoryPage)
-        assert window.editor_grid.has_editor("tool:history")
+        assert window.editor_grid.has_editor(window._tool_key("history"))
         assert page.node_id() == "ns=2;s=HistoryValue"
 
         assert pump_until(qapp, lambda: page.model.rowCount() > 0, 30), page.status_label.text()

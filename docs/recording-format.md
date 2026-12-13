@@ -52,6 +52,24 @@ keys removed by `records.redact_row()`.
   idle writer flushes). `RecordingStore.flush()` waits for the queue to drain and
   the last batch to commit.
 
+## Conversion (the tap)
+
+`recording/tap.py` is the only place a domain object becomes a row:
+
+| from | row | notes |
+|---|---|---|
+| `models.MonitorSample` | `value_samples` | value text as the producer stringified it, its own status, source/server/received timestamps as nanoseconds |
+| `models.EventRecord` | `events` | every field, JSON, credential-shaped keys removed |
+| a connection transition | `transitions` | state text and endpoint, never a credential |
+| an operator action | `audits` | operation, outcome and detail |
+
+`ns_from_datetime()` keeps a missing timestamp missing (`NULL`), never zero.
+`RecordingSession` wires one store to one tap and records the start/stop
+transitions itself.
+
+Nothing attaches a tap yet: the recording page that starts a recording is the next
+increment, so **no GUI action writes a recording in this build**.
+
 ## What this core does not claim
 
 No lossless recording, no power-loss durability, no encryption at rest and no

@@ -20,10 +20,10 @@ Phase 0, Phase 1 and **Phase 2 are complete** (ten increments: bounded download 
   Phase 3 is **complete** (settings registry, command palette, projects, bounded Log dock,
   focus/accessibility, system theme, switchable sessions, a full page set per session; native
   multi-monitor behaviour is the only untested item). **Phase 4 has started**: the `recording/`
-  storage core is in place (`docs/recording-format.md`); the live tap, recording page, replay and
-  export are next.
+  storage core and the tap are in place (`docs/recording-format.md`); the recording page, replay,
+  retention and export are next.
 
-- 244 tests pass (171 unit, 73 integration) in ~168 s; ruff and mypy are clean; the customization
+- 250 tests pass (177 unit, 73 integration) in ~109 s; ruff and mypy are clean; the customization
   validator exits 0.
 - `uv run opcua-workbench --version` prints `0.1.0`.
 - `QT_QPA_PLATFORM=offscreen uv run opcua-workbench --self-check` starts and exits cleanly.
@@ -52,9 +52,9 @@ Phase 0, Phase 1 and **Phase 2 are complete** (ten increments: bounded download 
 | Command | Result |
 |---|---|
 | `uv run ruff check src tests scripts` | All checks passed |
-| `uv run mypy` | Success, 28 source files |
-| `uv run pytest tests/unit -q` | 171 passed |
-| `QT_QPA_PLATFORM=offscreen uv run pytest -q` | 244 passed |
+| `uv run mypy` | Success, 29 source files |
+| `uv run pytest tests/unit -q` | 177 passed |
+| `QT_QPA_PLATFORM=offscreen uv run pytest -q` | 250 passed |
 | `python3 scripts/validate_customizations.py` | customizations ok |
 | `uv run opcua-workbench --version` | `0.1.0` |
 | `QT_QPA_PLATFORM=offscreen uv run opcua-workbench --self-check` | exit 0 |
@@ -75,8 +75,8 @@ Phase 0, Phase 1 and **Phase 2 are complete** (ten increments: bounded download 
 
 ## Next actions
 
-1. Phase 4 continued: the live tap (a monitor subscription tee that feeds `RecordingStore`), the
-   recording page, then replay, retention and streamed JSON/CSV export.
+1. Phase 4 continued: the recording page (start/stop, attach `RecordingSession` to the session's
+   monitor and events, show rows and gaps), then replay, retention and streamed JSON/CSV export.
 2. Then Phase 5 (guarded writes, sequences and the Qt-free CLIs).
 3. Add the certificate-approval flow before claiming any secure workflow.
 4. Keep the layering tests growing with every new pure module.

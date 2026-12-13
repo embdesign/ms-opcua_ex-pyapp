@@ -18,6 +18,7 @@ from .records import (
 )
 from .schema import FORMAT, SCHEMA_VERSION, VERSION, check_document, connect, meta
 from .store import RecordingStore, StoreStats
+from .tap import RecordingSession, RecordingTap, ns_from_datetime
 
 __all__ = [
     "COLUMNS",
@@ -27,12 +28,15 @@ __all__ = [
     "AuditRow",
     "EventRow",
     "GapRow",
+    "RecordingSession",
     "RecordingStore",
+    "RecordingTap",
     "StoreStats",
     "TransitionRow",
     "ValueRow",
     "check_document",
     "connect",
     "meta",
+    "ns_from_datetime",
     "redact_row",
 ]

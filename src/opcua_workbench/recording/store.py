@@ -59,6 +59,15 @@ class RecordingStore:
         self._gaps = 0
         self._dropped_since_gap = 0
 
+    # -- facts ------------------------------------------------------------
+    @property
+    def path(self) -> Path:
+        return self._path
+
+    @property
+    def running(self) -> bool:
+        return self._thread is not None
+
     # -- lifecycle --------------------------------------------------------
     def start(self) -> None:
         if self._thread is not None:

@@ -26,6 +26,7 @@ import io
 import json
 import logging
 import os
+import threading
 from pathlib import Path
 
 import pytest
@@ -44,6 +45,11 @@ from opcua_workbench.recording import (
     export_recording_json,
     open_recording,
 )
+
+# The writer-park idiom the store tests already use: a connection class that
+# stalls the writer once, at its first batch-witness INSERT, so a bounded queue
+# deterministically overflows behind it. Reused here rather than duplicated.
+from .test_recording_store import _stalling_factory
 
 UTC = "2026-01-01T00:00:00.000Z"
 SENTINEL = "SENTINEL-sup3r-s3cr3t-value"
@@ -164,15 +170,33 @@ def test_a_row_cut_is_reported_as_truncated_never_silent(tmp_path: Path) -> None
 
 
 def test_coverage_names_drops_and_gaps_the_store_persisted(tmp_path: Path) -> None:
-    """The coverage block reports the drops and gaps the store actually persisted."""
+    """The coverage block reports the drops and gaps the store actually persisted.
+
+    The writer is parked at its first batch commit (the shared stalling connection
+    factory, the same idiom the store tests use) so the bounded queue
+    deterministically overflows while the writer is stuck. Without the park, a
+    writer on a fast host drains the queue faster than the loop fills it and no
+    drop happens at all, so the drops this test is about would never exist.
+    """
     path = str(tmp_path / "recording.db")
-    # A queue the writer cannot keep up with: the drops become gap evidence.
+    release = threading.Event()
+    block = threading.Event()
+    factory = _stalling_factory("INSERT INTO batch", block, release)
+    # A small batch so the writer reaches its first commit (and the park) before
+    # it can drain the queue; a queue the parked writer cannot keep up with.
     store = RecordingStore(
-        path, session_name="S1", queue_capacity=1_000, batch_size=5_000, flush_interval_ms=10_000
+        path,
+        session_name="S1",
+        queue_capacity=1_000,
+        batch_size=200,
+        flush_interval_ms=10_000,
+        connection_factory=factory,
     )
     store.start(name="shift-A")
     accepted = sum(1 for i in range(3_000) if store.submit(_sample(i)))
-    info = store.close()
+    assert block.wait(5.0), "the writer never reached its first batch"
+    release.set()
+    info = store.close(timeout=15.0)
     assert accepted < 3_000, "the queue must have overflowed for this test to mean anything"
     assert info.dropped_total == 3_000 - accepted
 

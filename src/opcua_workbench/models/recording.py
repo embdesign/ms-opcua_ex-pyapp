@@ -43,5 +43,5 @@ class GapKind(StrEnum):
 
 
 #: The audit ``kind`` values the recording layer accepts. ``guarded-operation``
-#: is defined now and stays dormant until Phase 5 wires the guarded senders.
+#: is accepted now; the guarded pages start emitting it when they land (Phase 5).
 AUDIT_KINDS = ("functional-tests", "condition-refresh", "guarded-operation")

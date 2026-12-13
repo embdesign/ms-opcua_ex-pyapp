@@ -22,7 +22,7 @@ patterns from it, never import it, never edit it. The DCP project is likewise un
   guards that every `cli*.py` module, entry point and doc mention stay in step.
   The version is read from the installed distribution metadata; `pyproject.toml` +
   `uv sync` is the only place to bump it.
-- Status: **Phase 4 complete (Increments 1–7 landed)** — Phase 2 is complete:
+- Status: **Phase 5 in progress (guarded operations)** — Phase 2 is complete:
   the pure domain, protocol layer, composition root, demo server and the
   read-only engineering services are implemented and tested (bounded downloads,
   JSON/CSV/NodeSet2 export/import, comparison, server diagnostics, live
@@ -53,13 +53,21 @@ patterns from it, never import it, never edit it. The DCP project is likewise un
   `opcua-wb-history`, `opcua-wb-status` and `opcua-wb-check` are thin front ends
   over the same services. `cli_events.py` is the read-only twin (live events,
   stored events, unguarded ConditionRefresh); its guarded A&C calls and the
-  guarded CLIs (`write`, `nodes`, `file`, `sequence`) arrive with Phase 5,
-  together with `write_service`'s send paths (`HistoryUpdate`, `condition_action`).
+  guarded CLIs (`write`, `nodes`, `file`, `sequence`) arrive with later Phase 5
+  increments.
   The Events page exposes only the **unguarded** ConditionRefresh; the guarded
   condition method buttons (Acknowledge/Confirm/Enable/Disable/AddComment) arrive
-  with Phase 5. `history_service`'s HistoryUpdate and `write_service`'s write/call
-  send paths are implemented and unit-tested but **dormant** — `client_service`
-  exposes no guarded method, so no Phase-2 page or CLI can reach them. Phase 4
+  with a later Phase 5 increment. `history_service`'s HistoryUpdate and
+  `write_service`'s write/call send paths, `node_management`'s
+  AddNodes/DeleteNodes, `file_transfer`'s FileType transfers and
+  `sequence_runner`'s device-neutral runner are implemented, unit-tested and
+  reachable through the guarded `client_service` façade
+  (`write_preview`/`write_node_value`, `call_preview`/`invoke_method`,
+  `attribute_write_preview`/`write_attribute_value`,
+  `node_create_preview`/`create_node`/`delete_node`,
+  `read_device_file`/`write_device_file`, `history_update_preview`/`write_history`,
+  `condition_action`, `run_sequence`/`release_sequence_gate`); the guarded pages
+  and CLIs that consume them arrive with later Phase 5 increments. Phase 4
   is complete: `recording/` (pure, no asyncua/Qt/asyncio) owns the SQLite WAL
   storage core — `schema.py` (9 tables incl. the batch durability witness +
   versioned `meta` identity), `records.py` (row dataclasses + `redact_row`),

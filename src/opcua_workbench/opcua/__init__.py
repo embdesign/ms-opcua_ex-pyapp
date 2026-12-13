@@ -14,6 +14,7 @@ __all__ = [
     "client_service",
     "engineering",
     "node_ids",
+    "node_management",
     "node_reader",
     "path_support",
     "security",

@@ -124,8 +124,8 @@ never recorded here (a non-Good monitor status becomes a `gap_record`).
 ### `audit_record` — one operator-run operation
 `id, batch_id, segment_id, kind, operation, target, outcome, detail,
 authority, requested_utc`. `kind` ∈ `functional-tests | condition-refresh |
-guarded-operation` (`AUDIT_KINDS`; the guarded kind is defined now and stays
-dormant until Phase 5 wires the guarded senders). `outcome` uses the shared
+guarded-operation` (`AUDIT_KINDS`; the guarded kind is accepted now and the
+guarded pages emit it when they land, Phase 5). `outcome` uses the shared
 status vocabulary (`passed/failed/skipped/cancelled/outcome_unknown`).
 
 ### `gap_record` — persisted evidence of missing rows

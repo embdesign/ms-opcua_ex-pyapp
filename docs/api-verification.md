@@ -223,11 +223,10 @@ UaSession.read(ua.ReadParameters)          -> list[ua.DataValue]
   (`historize_node_event`); the in-memory store returns **newest-first** and never a
   continuation point.
 
-## HistoryUpdate (`history_service`, dormant until Phase 5)
+## HistoryUpdate (`history_service`)
 
-Implemented and unit-tested (`tests/unit/test_history_update.py`) but **not reachable**
-from any Phase-2 page or CLI: `client_service` exposes no HistoryUpdate method until the
-guarded surface arrives.
+Implemented and unit-tested (`tests/unit/test_history_update.py`); reachable through
+`client_service.history_update_preview` / `write_history` (the guarded surface).
 
 * `Session.history_update(params)` takes `ua.HistoryUpdateParameters` and returns one
   `ua.HistoryUpdateResult` per detail. There is no `Client.history_update` beyond the
@@ -357,10 +356,10 @@ guarded surface arrives.
 * The loader refuses any document containing `<!DOCTYPE` or `<!ENTITY` rather than
   relying on parser defaults (`xml.etree` expands internal entities).
 
-## Server-driven write typing (`opcua/type_support.py`, dormant until Phase 5)
+## Server-driven write typing (`opcua/type_support.py`)
 
-Used only by the dormant `write_service` / `history_service` send paths; unit-tested in
-`tests/unit/test_type_support.py`.
+Used by the `write_service` / `history_service` / `node_management` / `sequence_runner`
+send paths; unit-tested in `tests/unit/test_type_support.py`.
 
 * `ua.AttributeIds.DataTypeDefinition` (value `23`) reads a **decoded**
   `ua.EnumDefinition` or `ua.StructureDefinition`. `ua.EnumDefinition.Fields` is a list of
@@ -449,12 +448,117 @@ suites:
   runs the same churn in a subprocess, so an upgrade fails a test instead of crashing the
   GUI in production.
 
+## Node management (`opcua/node_management.py`)
+
+* `UaClient.add_nodes(items: list[ua.AddNodesItem]) -> list[ua.AddNodesResult]` and
+  `UaClient.delete_nodes(params: ua.DeleteNodesParameters) -> list[ua.StatusCode]`. There is **no**
+  `Client.add_nodes`/`Client.delete_nodes`; the calls go through `client.uaclient`.
+* `ua.AddNodesItem` fields: `ParentNodeId`, `ReferenceTypeId`, `RequestedNewNodeId`, `BrowseName`,
+  `NodeClass`, `NodeAttributes`, `TypeDefinition`. `ua.AddNodesResult.AddedNodeId` is the NodeId the
+  server assigned.
+* **Leave `TypeDefinition` at its default.** Assigning `None` breaks request encoding
+  (`AttributeError: 'NoneType' object has no attribute 'NodeIdType'`); an unset field serialises as
+  a null NodeId.
+* A `RequestedNewNodeId` with a **null identifier** (`ua.NodeId(0, namespace_index)`) asks asyncua's
+  server to generate an id in that namespace — the project's only way of choosing an id.
+* `ua.DeleteNodesParameters.NodesToDelete` is a list of **`ua.DeleteNodesItem`** (`NodeId`,
+  `DeleteTargetReferences`), not of NodeIds; the `DeleteTargetReferences` flag lives on the item.
+* asyncua's server implements both services for `UserRole.Admin` **only** (`NodeManagementService`);
+  any other role is answered with a **ServiceFault** `BadUserAccessDenied`, which surfaces as a
+  raised `ua.UaStatusCodeError` rather than a per-node StatusCode.
+* After a good delete, reading the node raises `BadNodeIdUnknown` — the project uses that as the
+  verification.
+
+## Metadata attribute writes (`write_service.prepare_attribute_write`)
+
+* `Node.write_attribute(attr, ua.DataValue(ua.Variant(ua.LocalizedText(Text=..., Locale=...),
+  ua.VariantType.LocalizedText)))` sends one `WriteRequest`; a Bad result raises `ua.UaStatusCodeError`.
+* `Node.read_attribute(attr, indexrange=None, raise_on_bad_status=False)` is the read-back path: with
+  `raise_on_bad_status=False` the StatusCode is returned instead of raised.
+* **asyncua's server permits non-Value attribute writes for `UserRole.Admin` only**
+  (`asyncua/server/address_space.py::AttributeService.write`: any other role gets
+  `BadUserAccessDenied` for `AttributeId != Value`). The demo server's users are `UserRole.User`, so
+  metadata writes are refused there by design; a test that wants the positive path must start its own
+  server with an Admin user manager.
+* `ua.LocalizedText(Text, Locale)` — text first; passing `None` as the first argument sets `Text = None`.
+* Writing `BrowseName`/`DisplayName` also renames the server-side reference descriptions — a client
+  should not assume the old name survives anywhere in the address space.
+
+## Interactive write and method call (`write_service`)
+
+* `Node.write_value(ua.DataValue(ua.Variant(value, variant_type)))` sends one `WriteRequest`; a Bad
+  result raises `ua.UaStatusCodeError` whose `.code` can be turned into a StatusCode name. Reading the
+  previous value uses `Node.read_data_value()` (StatusCode + Variant + timestamps).
+* `ObjectNode.call_method(method_node, *args)` returns the method result. **asyncua unwraps a single
+  output argument** (a plain value, not a list) while multi-output methods return a list; the caller
+  must normalise both (the project stores `CallOutcome.output_values`).
+* `read_input_arguments()` returns `uaprotocol_auto.Argument` objects (not `ua.Argument`) with `Name`,
+  `DataType`, `ValueRank` and `Description` (`LocalizedText` with `Text` first in its constructor).
+* `Node.get_child(["InputArguments"])` raises when the property is absent — a method without arguments
+  — so an empty signature is a normal result, not an error.
+* A Good service result is not proof of effect: the project always reads the value back and compares
+  it, and reports a differing read-back as a failure.
+
+## Guarded write and method call (`write_service`)
+
+* `Node.read_data_type()` returns a `ua.NodeId` whose `NodeIdType` is **not** necessarily `Numeric`:
+  built-in DataTypes such as `Double` (`i=11`) come back as `NodeIdType.TwoByte`. Compare
+  `NamespaceIndex == 0` and `isinstance(identifier, int)`, never the NodeIdType.
+* `ua.datatype_to_varianttype(node_id)` accepts a `NodeId`, uses `int_type.Identifier` and returns
+  `VariantType` for identifiers ≤ 25, `VariantTypeCustom` above that. Use it to pass an explicit
+  variant type to `write_value` instead of letting `ua.Variant` infer (a Python `int` becomes `Int64`).
+* `Node.write_value(ua.DataValue(ua.Variant(value, variant_type)))` raises `ua.UaStatusCodeError` on
+  rejection (`BadNotWritable`, `BadTypeMismatch`, `BadUserAccessDenied`, …); the code is `exc.code`,
+  not `exc.args[0]`.
+* `Node.read_attribute(ua.AttributeIds.ValueRank)` returns the raw `Int32` **ValueRank**: `Temperature`
+  reports `-1`, while the array variable `Samples` reports **`0`**, because asyncua's `add_variable`
+  never sets the attribute. Per OPC UA Part 3 `0` means "one or more dimensions", so `0` and `1` are a
+  one-dimensional array, `-1` is a scalar, and the ambiguous `-2`/`-3` must be decided from the entered
+  text. Matrices (`>1`) are refused instead of being flattened.
+* A decoded `InputArguments` value contains **`asyncua.ua.uaprotocol_auto.Argument`** objects, while
+  `ua.Argument` is the hand-written `uaprotocol_hand.Argument` class — `isinstance(value[0], ua.Argument)`
+  is `False`. Duck-type on `Name`/`DataType`/`ValueRank` instead.
+* `object_node.call_method(method, *args)` expects a **Node** (or NodeId), not the NodeId *string*;
+  passing a string yields `BadNoMatch` from the server.
+* The server passes method arguments to the Python implementation as `ua.Variant` objects, so a
+  demo/test implementation must unwrap `variant.Value` before using the value.
+* `Node.read_attribute(ua.AttributeIds.UserAccessLevel)` / `Executable` return `DataValue`s whose
+  `StatusCode` must be checked before trusting `Value.Value`.
+
+## Device files (OPC UA Part 20 `FileType`, `opcua/file_transfer.py`)
+
+* `ua.ObjectIds.FileType` is `i=11575`; the standard method ids exist (`FileType_Open`,
+  `FileType_Read`, `FileType_Write`, `FileType_Close`, `FileType_GetPosition`,
+  `FileType_SetPosition`) — but an **instance** gets its own method NodeIds, so the client resolves
+  `Open`/`Read`/`Write`/`Close` from the object's components by BrowseName (namespace 0) and never
+  assumes the standard ids.
+* `ua.OpenFileMode` is an `IntEnum`: `Read=1`, `Write=2`, `EraseExisting=4`, `Append=8`. A write that
+  should not leave the old tail behind opens with `Write | EraseExisting` (6).
+* Method signatures (Part 20): `Open(Mode: Byte) -> FileHandle: UInt32`; `Close(FileHandle: UInt32)`;
+  `Read(FileHandle: UInt32, Length: Int32) -> Data: ByteString`; `Write(FileHandle: UInt32,
+  Data: ByteString)`; `GetPosition(FileHandle) -> UInt64`; `SetPosition(FileHandle, Position: UInt64)`.
+  `Size` is **UInt64** and `OpenCount` is **UInt16** — writing a plain Python `int` into either is
+  encoded as `Int64` and refused with `BadTypeMismatch` (the demo server writes them as
+  `ua.Variant(value, VariantType.UInt64/UInt16)`).
+* `Node.call_method` returns the raw `OutputArguments`: `None` for no output, **the `ua.Variant`
+  itself** for one output, a list for several — so a single output must be unwrapped with `.Value`.
+* `call_method(parent, methodid, *args)` accepts `ua.Variant` arguments as they are; plain Python
+  values are converted by inference, which is why `write_service.prepare_call` builds
+  `ua.Variant(value, declared_variant_type)` (`PreparedCall.variants`) and `send_prepared_call` sends
+  those.
+* Server side (demo/tests only): instantiating `FileType` with `add_object(..., objecttype=ua.ObjectIds.FileType)`
+  creates the mandatory children (all six methods plus `Size`/`Writable`/`UserWritable`/`OpenCount`/`MimeType`/…)
+  **without** callbacks, with NodeIds derived from the parent (`ns=2;s=DeviceConfig.Open`) and
+  BrowseNames in namespace 0; `Server.link_method(node, callback)` binds a Python callback afterwards.
+  `add_method` on the same object fails with `BadNodeIdExists` because instantiation already created
+  those children.
+
 ## Sections to add with their phases
 
 The following capabilities are **not implemented yet** and have no verified API here;
 each must be verified against the installed package (and recorded in this document)
-before it is coded: guarded interactive writes and method
-calls with preview/authority/read-back and the guarded CLIs (Phase 5), metadata attribute
-writes (Phase 5), AddNodes/DeleteNodes (Phase 5), device files (Phase 5), sequences
-(Phase 5). `history_service`'s HistoryUpdate and `write_service`'s send paths are already
-verified above but stay dormant (no reachable caller) until Phase 5 wires them.
+before it is coded: the guarded headless CLIs (Phase 5) reuse the guarded service
+methods verified above and add no new asyncua surface. `history_service`'s HistoryUpdate
+and `write_service`'s write/call/attribute/condition send paths, `node_management`'s
+AddNodes/DeleteNodes and `file_transfer`'s FileType transfers are implemented, unit-tested
+and reachable through the `client_service` guarded façade.

@@ -22,7 +22,7 @@ from pathlib import Path
 
 import pytest
 
-from opcua_workbench.opcua import history_service, write_service
+from opcua_workbench.opcua import file_transfer, history_service, node_management, write_service
 
 #: Modules documented as importing neither asyncua nor Qt (AGENTS.md, docs/architecture.md).
 _PURE_MODULES = (
@@ -63,12 +63,30 @@ _CLIENT_MODULE = "opcua/session_setup.py"
 _ASYNC_BRIDGE = "gui/async_runner.py"
 #: The only module that may send a write or a method call (Phase 5).
 _SEND_MODULE = "opcua/write_service.py"
+#: The only module that may send AddNodes/DeleteNodes.
+_STRUCTURE_MODULE = "opcua/node_management.py"
 #: The only module that may send a HistoryUpdate.
 _HISTORY_UPDATE_MODULE = "opcua/history_service.py"
+#: The only module that may build a FileType open mode (a transfer is one sequence of calls).
+_FILE_TRANSFER_MODULE = "opcua/file_transfer.py"
 #: The demo server writes its own local model and is never a client.
 _SEND_EXEMPT_PREFIXES = ("demo/",)
 _SEND_ATTRIBUTES = ("write_value", "call_method")
+_STRUCTURE_ATTRIBUTES = ("add_nodes", "delete_nodes")
 _HISTORY_UPDATE_ATTRIBUTES = ("history_update",)
+#: The Qt-free headless CLIs that exist today; the guarded CLIs join this list
+#: with their modules (``tests/unit/test_cli_registration.py`` keeps them in step).
+_CLI_FRONT_ENDS = (
+    "cli.py",
+    "cli_check.py",
+    "cli_compare.py",
+    "cli_conditions.py",
+    "cli_events.py",
+    "cli_history.py",
+    "cli_monitor.py",
+    "cli_read.py",
+    "cli_status.py",
+)
 #: Calls the read-only condition-state reader must never make.
 _MUTATING_ATTRIBUTES = (
     "write_value",
@@ -188,6 +206,12 @@ def test_only_write_service_sends_writes_and_calls() -> None:
     assert filtered == {}, f"send a write/call through {_SEND_MODULE} instead: {filtered}"
 
 
+def test_only_node_management_sends_add_or_delete_nodes() -> None:
+    """There is exactly one AddNodes/DeleteNodes implementation."""
+    sites = _call_sites(_STRUCTURE_ATTRIBUTES, skip=(_STRUCTURE_MODULE,))
+    assert sites == {}, f"send AddNodes/DeleteNodes through {_STRUCTURE_MODULE} instead: {sites}"
+
+
 def _attribute_call_sites(attributes: tuple[str, ...]) -> dict[str, list[int]]:
     """Every call to one of ``attributes`` as a method, keyed by relative path."""
     sites: dict[str, list[int]] = {}
@@ -217,6 +241,76 @@ def test_condition_state_reader_is_read_only() -> None:
         "opcua/condition_state.py must only browse and read: "
         f"{sites.get('opcua/condition_state.py')}"
     )
+
+
+def test_node_management_requires_an_authority() -> None:
+    """The structural senders state their authority: keyword-only, no default."""
+    for name in ("create_node", "delete_node"):
+        parameter = inspect.signature(getattr(node_management, name)).parameters.get("authorization")
+        assert parameter is not None, f"{name} must state the authority it sends under"
+        assert parameter.kind is inspect.Parameter.KEYWORD_ONLY, f"{name}: authorization must be keyword-only"
+        assert parameter.default is inspect.Parameter.empty, f"{name}: authorization must not have a default"
+
+
+def test_only_file_transfer_builds_file_open_modes() -> None:
+    """A FileType transfer is one sequence of calls; only one module may build its open modes."""
+    sites: dict[str, list[int]] = {}
+    for path in sorted(_PACKAGE_ROOT.rglob("*.py")):
+        relative = path.relative_to(_PACKAGE_ROOT).as_posix()
+        if relative == _FILE_TRANSFER_MODULE or relative.startswith(_SEND_EXEMPT_PREFIXES):
+            continue
+        tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Attribute) and node.attr == "OpenFileMode":
+                sites.setdefault(relative, []).append(node.lineno)
+    assert sites == {}, f"build FileType open modes in {_FILE_TRANSFER_MODULE} instead: {sites}"
+
+
+def test_file_transfer_sends_only_through_the_write_service() -> None:
+    """Reuse the one send implementation: no method call assembled inside file_transfer."""
+    tree = ast.parse((_PACKAGE_ROOT / _FILE_TRANSFER_MODULE).read_text(encoding="utf-8"))
+    called = {
+        node.func.attr
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
+    }
+    assert "call_method" not in called
+    assert {"prepare_call", "send_prepared_call"} <= called
+    parameter = inspect.signature(file_transfer.upload_file).parameters.get("authorization")
+    assert parameter is not None and parameter.kind is inspect.Parameter.KEYWORD_ONLY
+    assert parameter.default is inspect.Parameter.empty
+
+
+def test_write_service_stays_transport_neutral() -> None:
+    """The one send implementation imports neither Qt, the GUI nor the defaults module."""
+    tree = ast.parse((_PACKAGE_ROOT / _SEND_MODULE).read_text(encoding="utf-8"))
+    imported: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom):
+            imported.add(node.module or "")
+        elif isinstance(node, ast.Import):
+            imported.update(alias.name for alias in node.names)
+    segments = {part for name in imported for part in name.split(".") if part}
+    forbidden = segments & {"gui", "defaults", "PySide6", "PySide2", "shiboken6"}
+    assert forbidden == set(), f"write_service must stay Qt-free and default-free: {sorted(forbidden)}"
+
+
+def test_cli_front_ends_do_not_import_asyncua() -> None:
+    """The headless CLIs are adapters over the services, never a second protocol layer."""
+    for front_end in _CLI_FRONT_ENDS:
+        path = _PACKAGE_ROOT / front_end
+        if not path.exists():
+            continue  # a CLI that has not landed yet; test_cli_registration owns the list
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        imported: set[str] = set()
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                imported.update(alias.name for alias in node.names)
+            elif isinstance(node, ast.ImportFrom) and node.module:
+                imported.add(node.module)
+        assert not any(name == "asyncua" or name.startswith("asyncua.") for name in imported), (
+            f"{front_end} must stay a Qt-free adapter over OpcUaService, not touch asyncua"
+        )
 
 
 #: Modules a file under recording/ may never import: recording is offline-only,

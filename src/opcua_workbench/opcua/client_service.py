@@ -18,8 +18,11 @@ Design notes
   weaker configuration.
 
 This façade is deliberately narrow: it carries the read-only vertical slice
-(discovery, connect, browse, inspect, read). Every later capability arrives as a
-delegation to its own collaborator module, never as a second implementation here.
+(discovery, connect, browse, inspect, read) and the guarded operations (writes,
+method calls, metadata writes, node management, device files, HistoryUpdate,
+condition methods, sequences). Every capability is a delegation to its own
+collaborator module, never a second implementation here; every guarded send
+states its authority and the pages/CLIs own the confirmation.
 """
 
 from __future__ import annotations
@@ -33,15 +36,18 @@ from typing import Any
 from asyncua import Client
 
 from ..config import ConnectionSettings, TrustStore, normalize_fingerprint
+from ..defaults import DEFAULT_FILE_CHUNK_BYTES, DEFAULT_FILE_TRANSFER_BYTES
 from ..errors import (
     CertificateApprovalRequiredError,
     CertificateRejectedError,
     ConnectionFailedError,
     InvalidNodeIdError,
     NotConnectedError,
+    OpcUaWorkbenchError,
 )
 from ..logging_setup import register_secret
 from ..models import (
+    AUTHORITY_OPERATOR_DIALOG,
     AddressSpace,
     BrowseOptions,
     ChildEntry,
@@ -54,13 +60,21 @@ from ..models import (
     EventHistoryResult,
     EventSourceInfo,
     EventStart,
+    FileTransfer,
     HistoryConfig,
     HistoryResult,
+    HistoryUpdateConfig,
+    HistoryUpdateOutcome,
     MonitorConfig,
     MonitoredItemInfo,
     MonitorStart,
     NamespaceEntry,
+    NodeCreateOutcome,
+    NodeCreateRequest,
+    NodeDeleteOutcome,
     NodeDetails,
+    Sequence,
+    SequenceRun,
     ServerDiscoveryResult,
     ServerStatusSnapshot,
     TestConfig,
@@ -71,17 +85,29 @@ from ..models import (
     ValueReadOptions,
     ValueReadResult,
     ValueSnapshot,
+    WriteAuthority,
+    condition_action_label,
 )
 from .condition_state import read_condition_states as read_condition_states_impl
+from .event_service import event_id_bytes
 from .event_service import read_event_history as read_event_history_impl
 from .event_session import EventSession
+from .file_transfer import download_file as read_device_file_impl
+from .file_transfer import upload_file as write_device_file_impl
+from .history_service import PrepareHistoryError
+from .history_service import history_update as history_update_impl
+from .history_service import prepare_history_update as history_update_prepare_impl
 from .history_service import read_history as read_history_impl
 from .monitor_session import MonitorSession
 from .node_ids import normalise_node_id as _normalise_node_id
+from .node_management import build_add_node_item as build_add_node_item_impl
+from .node_management import create_node as create_node_impl
+from .node_management import delete_node as delete_node_impl
 from .node_reader import NodeReader
 from .nodeset2 import NodeSet2Config, NodeSet2Result, export_nodeset2
 from .path_support import PathRequest, PathResolution
 from .security import default_application_uri, select_endpoint
+from .sequence_runner import SequenceRunner
 from .server_diagnostics import read_server_status
 from .session_setup import discover as discover_impl
 from .session_setup import discover_servers as discover_servers_impl
@@ -89,6 +115,15 @@ from .session_setup import load_namespaces, open_session, safe_disconnect
 from .session_setup import normalise_url as _normalise_url
 from .test_runner import run_functional_tests
 from .traversal import download_address_space
+from .write_service import AttributeWriteOutcome, CallOutcome, Inspection, PrepareError, WriteResult
+from .write_service import call_method as invoke_method_impl
+from .write_service import condition_action as condition_action_impl
+from .write_service import inspect_call as call_preview_impl
+from .write_service import inspect_write as write_preview_impl
+from .write_service import prepare_attribute_write as attribute_write_prepare_impl
+from .write_service import read_method_signature as read_method_signature_impl
+from .write_service import write_and_restore as write_node_value_impl
+from .write_service import write_attribute_value as write_attribute_impl
 
 _logger = logging.getLogger(__name__)
 
@@ -111,6 +146,7 @@ class OpcUaService:
         self._reader = NodeReader(self._require_session, lambda: self._namespace_index)
         self._monitor = MonitorSession()
         self._events = EventSession()
+        self._sequence_runner: SequenceRunner | None = None
         self._endpoint_url: str = ""
 
     # -- state -------------------------------------------------------------
@@ -274,6 +310,7 @@ class OpcUaService:
         self._connection = None
         self._namespaces = []
         self._namespace_index = {}
+        self._sequence_runner = None
         if client is None:
             return
         await safe_disconnect(client)
@@ -320,11 +357,53 @@ class OpcUaService:
         session = self._require_session()
         return await read_server_status(session, monitor=self._monitor)
 
-    # -- raw history (read-only; HistoryUpdate arrives with Phase 5) --------
+    # -- raw history -------------------------------------------------------
     async def read_history(self, node_id: Any, config: HistoryConfig) -> HistoryResult:
         """Read raw or one aggregate of one variable; no update and no retry."""
         session = self._require_session()
         return await read_history_impl(session, node_id, config)
+
+    async def history_update_preview(self, config: HistoryUpdateConfig) -> Inspection:
+        """Resolve the node's type and parse the values without sending anything."""
+        client = self._require_client()
+        try:
+            prepared = await history_update_prepare_impl(client, config)
+        except PrepareHistoryError as exc:
+            return Inspection(ok=False, detail=str(exc))
+        if prepared.config.action == "delete":
+            detail = (
+                f"would delete the stored values of {prepared.node_id} between "
+                f"{prepared.config.start} and {prepared.config.end}"
+            )
+            return Inspection(ok=True, detail=detail)
+        label = prepared.value_type.label() if prepared.value_type is not None else "value"
+        detail = (
+            f"would {prepared.config.action} {prepared.sent_value_count} value(s) in "
+            f"{prepared.node_id} ({label}) and read the range back"
+        )
+        return Inspection(
+            ok=True,
+            detail=detail,
+            preview=prepared.config.describe_entries(),
+            data_type_label=label,
+            value_rank=int(getattr(prepared.value_type, "value_rank", -1)),
+        )
+
+    async def write_history(
+        self, config: HistoryUpdateConfig, *, reference: str = ""
+    ) -> HistoryUpdateOutcome:
+        """Send one confirmed ``HistoryUpdate`` and read the affected range back.
+
+        One node, one request, never retried. The operator dialog is the
+        authority; a cancelled or refused preparation sends nothing.
+        """
+        client = self._require_client()
+        self._require_session()
+        authorization = WriteAuthority(
+            AUTHORITY_OPERATOR_DIALOG,
+            reference or f"history {config.action} {config.node_id}".strip(),
+        )
+        return await history_update_impl(client, config, authorization=authorization)
 
     # -- stored events and condition state ---------------------------------
     async def read_event_history(self, node_id: Any, config: EventHistoryConfig) -> EventHistoryResult:
@@ -449,6 +528,226 @@ class OpcUaService:
         self._require_session()
         return await self._events.refresh_conditions(reference=reference)
 
+    async def condition_action(
+        self,
+        condition_node_id: str,
+        event_id_hex: str,
+        comment: str,
+        *,
+        action: str = "acknowledge",
+        reference: str = "",
+    ) -> CallOutcome:
+        """Call one A&C method on one condition event: exactly once, never retried.
+
+        ``action`` selects the standard method (``acknowledge``, ``confirm``,
+        ``enable``, ``disable`` or ``comment``); all of them take the event's
+        EventId and the operator's comment. The operator dialog is the authority;
+        one action per call, no second method, no automatic comment and no retry.
+        """
+        client = self._require_client()
+        self._require_session()
+        event_id = event_id_bytes(event_id_hex)
+        if event_id is None:
+            raise OpcUaWorkbenchError(
+                "The event has no usable EventId; no condition method was called."
+            )
+        label = condition_action_label(action)
+        authorization = WriteAuthority(
+            AUTHORITY_OPERATOR_DIALOG,
+            reference or f"{label.lower()} {condition_node_id}",
+        )
+        return await condition_action_impl(
+            client,
+            condition_node_id,
+            event_id,
+            comment,
+            action=action,
+            authorization=authorization,
+        )
+
+    # -- interactive write / call ------------------------------------------
+    async def method_signature(self, method_node_id: Any) -> list[dict[str, Any]]:
+        """``InputArguments`` of one method as plain rows; nothing is called."""
+        client = self._require_client()
+        target = _normalise_node_id(method_node_id)
+        return await read_method_signature_impl(client, target)
+
+    async def write_preview(self, node_id: Any, value_text: str) -> Inspection:
+        """Validate one write without sending it (type, ValueRank, parsed preview)."""
+        client = self._require_client()
+        return await write_preview_impl(client, _normalise_node_id(node_id), value_text)
+
+    async def call_preview(
+        self, object_node_id: Any, method_node_id: Any, argument_texts: list[str]
+    ) -> Inspection:
+        """Validate one method call without calling it."""
+        client = self._require_client()
+        return await call_preview_impl(
+            client,
+            _normalise_node_id(object_node_id),
+            _normalise_node_id(method_node_id),
+            [str(text) for text in argument_texts],
+        )
+
+    async def write_node_value(
+        self,
+        node_id: Any,
+        value_text: str,
+        *,
+        restore_previous: bool = False,
+        reference: str = "",
+    ) -> WriteResult:
+        """One operator-requested write of one variable, read back and optionally restored.
+
+        The operator dialog is the authority. Exactly one write is sent, then read
+        back; a restore is one further verified write and happens only when asked.
+        """
+        client = self._require_client()
+        self._require_session()
+        target = _normalise_node_id(node_id)
+        authorization = WriteAuthority(AUTHORITY_OPERATOR_DIALOG, reference or f"write {target}")
+        return await write_node_value_impl(
+            client,
+            target,
+            value_text,
+            authorization=authorization,
+            restore_previous=restore_previous,
+        )
+
+    async def invoke_method(
+        self,
+        object_node_id: Any,
+        method_node_id: Any,
+        argument_texts: list[str],
+        *,
+        reference: str = "",
+    ) -> CallOutcome:
+        """One operator-requested method call on one object node; exactly once."""
+        client = self._require_client()
+        self._require_session()
+        owner = _normalise_node_id(object_node_id)
+        method = _normalise_node_id(method_node_id)
+        authorization = WriteAuthority(AUTHORITY_OPERATOR_DIALOG, reference or f"call {method}")
+        return await invoke_method_impl(
+            client,
+            owner,
+            method,
+            [str(text) for text in argument_texts],
+            authorization=authorization,
+        )
+
+    async def attribute_write_preview(self, node_id: Any, attribute_name: str, text: str) -> Inspection:
+        """Validate one DisplayName/Description write without sending it."""
+        client = self._require_client()
+        target = _normalise_node_id(node_id)
+        try:
+            prepared = await attribute_write_prepare_impl(client, target, attribute_name, text)
+        except PrepareError as exc:
+            return Inspection(ok=False, detail=str(exc))
+        return Inspection(
+            ok=True,
+            detail=(
+                f"would write {prepared.attribute_name} {prepared.text!r} to {target} "
+                f"(currently {prepared.previous_text!r}) and read it back"
+            ),
+            preview=prepared.text,
+        )
+
+    async def write_attribute_value(
+        self,
+        node_id: Any,
+        attribute_name: str,
+        text: str,
+        *,
+        reference: str = "",
+    ) -> AttributeWriteOutcome:
+        """One operator-requested DisplayName/Description write, read back and compared."""
+        client = self._require_client()
+        self._require_session()
+        target = _normalise_node_id(node_id)
+        authorization = WriteAuthority(
+            AUTHORITY_OPERATOR_DIALOG, reference or f"write {attribute_name} of {target}"
+        )
+        return await write_attribute_impl(
+            client, target, attribute_name, text, authorization=authorization
+        )
+
+    # -- node management ---------------------------------------------------
+    async def node_create_preview(self, request: NodeCreateRequest) -> Inspection:
+        """Validate one AddNodes request without sending it."""
+        client = self._require_client()
+        try:
+            item = await build_add_node_item_impl(client, request.normalised())
+        except OpcUaWorkbenchError as exc:
+            return Inspection(ok=False, detail=str(exc))
+        normalised = request.normalised()
+        return Inspection(
+            ok=True,
+            detail=(
+                f"would create {normalised.label()} in namespace {item.BrowseName.NamespaceIndex} "
+                "and read the new node back"
+            ),
+            preview=normalised.browse_name,
+        )
+
+    async def create_node(self, request: NodeCreateRequest, *, reference: str = "") -> NodeCreateOutcome:
+        """One operator-requested AddNodes call; the server assigns the NodeId."""
+        client = self._require_client()
+        self._require_session()
+        normalised = request.normalised()
+        authorization = WriteAuthority(
+            AUTHORITY_OPERATOR_DIALOG,
+            reference or f"create {normalised.node_class} {normalised.browse_name}",
+        )
+        return await create_node_impl(client, normalised, authorization=authorization)
+
+    async def delete_node(self, node_id: Any, *, reference: str = "") -> NodeDeleteOutcome:
+        """One operator-requested DeleteNodes call, verified by reading the node afterwards."""
+        client = self._require_client()
+        self._require_session()
+        target = _normalise_node_id(node_id)
+        authorization = WriteAuthority(AUTHORITY_OPERATOR_DIALOG, reference or f"delete {target}")
+        return await delete_node_impl(client, target, authorization=authorization)
+
+    # -- device files ------------------------------------------------------
+    async def read_device_file(
+        self,
+        object_node_id: Any,
+        *,
+        max_bytes: int = DEFAULT_FILE_TRANSFER_BYTES,
+        chunk_bytes: int = DEFAULT_FILE_CHUNK_BYTES,
+        reference: str = "",
+    ) -> FileTransfer:
+        """Read one ``FileType`` file as a bounded, prepared sequence of method calls."""
+        client = self._require_client()
+        self._require_session()
+        return await read_device_file_impl(
+            client,
+            _normalise_node_id(object_node_id),
+            max_bytes=max_bytes,
+            chunk_bytes=chunk_bytes,
+            reference=reference,
+        )
+
+    async def write_device_file(
+        self,
+        object_node_id: Any,
+        data: bytes,
+        *,
+        reference: str = "",
+        chunk_bytes: int = DEFAULT_FILE_CHUNK_BYTES,
+    ) -> FileTransfer:
+        """Write one file to a ``FileType`` object, then read a bounded prefix back."""
+        client = self._require_client()
+        self._require_session()
+        target = _normalise_node_id(object_node_id)
+        authorization = WriteAuthority(
+            AUTHORITY_OPERATOR_DIALOG, reference or f"write device file {target}"
+        )
+        return await write_device_file_impl(
+            client, target, data, authorization=authorization, chunk_bytes=chunk_bytes
+        )
+
     # -- download ----------------------------------------------------------
     async def download(
         self,
@@ -529,6 +828,47 @@ class OpcUaService:
             discover=discover_now,
             progress=progress,
         )
+
+    # -- operator-written sequences ---------------------------------------
+    def _sequence_runner_for_session(self) -> SequenceRunner:
+        """One runner per session, so a second sequence cannot interleave with the first."""
+        if self._sequence_runner is None:
+            self._sequence_runner = SequenceRunner(self._require_client())
+        return self._sequence_runner
+
+    async def run_sequence(
+        self,
+        sequence: Sequence,
+        *,
+        inputs: dict[str, str] | None = None,
+        dry_run: bool = False,
+        on_step: Any = None,
+    ) -> SequenceRun:
+        """Run one operator-written sequence on this session.
+
+        Nothing here is device-specific: the sequence document owns the steps. A dry run
+        resolves every target and type and sends nothing.
+        """
+        self._require_session()
+        runner = self._sequence_runner_for_session()
+        return await runner.run(sequence, inputs=inputs, dry_run=dry_run, on_step=on_step)
+
+    async def release_sequence_gate(
+        self,
+        sequence: Sequence,
+        *,
+        inputs: dict[str, str] | None = None,
+    ) -> SequenceRun:
+        """Execute only the sequence's gate release steps (operator-triggered)."""
+        self._require_session()
+        runner = self._sequence_runner_for_session()
+        return await runner.release_gate(sequence, inputs=inputs)
+
+    @property
+    def last_sequence_run(self) -> SequenceRun | None:
+        """The most recent run of this session, including a cancelled one."""
+        runner = self._sequence_runner
+        return runner.last_run if runner is not None else None
 
     # -- helpers -----------------------------------------------------------
     @staticmethod

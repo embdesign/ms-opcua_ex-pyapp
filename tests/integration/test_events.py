@@ -6,12 +6,16 @@ import asyncio
 
 import pytest
 import pytest_asyncio
+from asyncua import ua
 
 from opcua_workbench.config import ConnectionSettings, TrustStore
 from opcua_workbench.demo.demo_server import start_demo_server, stop_demo_server
-from opcua_workbench.errors import MonitorNotActiveError
+from opcua_workbench.errors import MonitorNotActiveError, OpcUaWorkbenchError
 from opcua_workbench.models import (
+    AUTHORITY_OPERATOR_DIALOG,
+    STATUS_FAILED,
     STATUS_PASSED,
+    STATUS_SKIPPED,
     EventConfig,
     EventNotification,
 )
@@ -125,6 +129,184 @@ async def test_a_source_that_cannot_publish_events_is_reported(events_service) -
 
     await service.event_monitor_stop()
     assert service.is_monitoring_events is False
+
+
+async def _add_condition(
+    model, calls: list[tuple[object, object]], method_name: str = "Acknowledge"
+) -> object:
+    """Create a condition-like object with one real method of a standard browse name."""
+    objects = model.server.get_objects_node()
+    condition = await objects.add_object(
+        ua.NodeId(f"Condition{method_name}", 2), ua.QualifiedName(f"Condition{method_name}", 2)
+    )
+
+    async def method(parent, event_id, comment):
+        calls.append((event_id, comment))
+        return []
+
+    await condition.add_method(
+        ua.NodeId(f"Condition{method_name}Method", 2),
+        ua.QualifiedName(method_name),  # standard methods live in namespace 0
+        method,
+        [ua.VariantType.ByteString, ua.VariantType.LocalizedText],
+        [],
+    )
+    return condition
+
+
+async def test_acknowledge_calls_the_condition_method_once(events_service) -> None:
+    service, model = events_service
+    calls: list[tuple[object, object]] = []
+    condition = await _add_condition(model, calls)
+
+    outcome = await service.condition_action(
+        condition.nodeid.to_string(),
+        "0102ff",
+        "checked by operator",
+        action="acknowledge",
+        reference="test-ack",
+    )
+
+    assert outcome.status == STATUS_PASSED
+    assert outcome.sent is True
+    assert outcome.authorization is not None
+    assert outcome.authorization.source == AUTHORITY_OPERATOR_DIALOG
+    assert outcome.authorization.reference == "test-ack"
+    # Exactly one call, with the EventId and Comment as typed arguments.
+    assert len(calls) == 1
+    event_id, comment = calls[0]
+    assert event_id.Value == b"\x01\x02\xff"
+    assert comment.Value.Text == "checked by operator"
+
+
+@pytest.mark.parametrize(
+    "action, method_name",
+    [
+        ("acknowledge", "Acknowledge"),
+        ("confirm", "Confirm"),
+        ("enable", "Enable"),
+        ("disable", "Disable"),
+        ("comment", "AddComment"),
+    ],
+)
+async def test_each_condition_action_calls_its_own_method_once(
+    events_service, action: str, method_name: str
+) -> None:
+    """One action -> one standard method, resolved below the condition, never retried."""
+    service, model = events_service
+    calls: list[tuple[object, object]] = []
+    condition = await _add_condition(model, calls, method_name)
+
+    outcome = await service.condition_action(
+        condition.nodeid.to_string(), "01", "operator text", action=action, reference=f"test-{action}"
+    )
+
+    assert outcome.status == STATUS_PASSED, outcome.detail
+    assert outcome.sent is True
+    assert outcome.method_node_id
+    assert len(calls) == 1
+    event_id, comment = calls[0]
+    assert event_id.Value == b"\x01"
+    assert comment.Value.Text == "operator text"
+    assert outcome.authorization is not None
+    assert outcome.authorization.reference == f"test-{action}"
+
+
+async def test_a_condition_without_the_method_is_refused(events_service) -> None:
+    """A ConditionType has no Confirm; the client reports that and sends nothing."""
+    service, model = events_service
+    calls: list[tuple[object, object]] = []
+    condition = await _add_condition(model, calls, "Acknowledge")
+
+    outcome = await service.condition_action(
+        condition.nodeid.to_string(), "01", "", action="confirm"
+    )
+
+    assert outcome.status == STATUS_SKIPPED
+    assert outcome.sent is False
+    assert "Confirm" in outcome.detail
+    assert calls == []
+
+
+async def test_an_unknown_condition_action_sends_nothing(events_service) -> None:
+    service, model = events_service
+    calls: list[tuple[object, object]] = []
+    condition = await _add_condition(model, calls)
+
+    outcome = await service.condition_action(
+        condition.nodeid.to_string(), "01", "", action="restart"
+    )
+
+    assert outcome.status == STATUS_SKIPPED
+    assert outcome.sent is False
+    assert "not a condition action" in outcome.detail
+    assert calls == []
+
+
+async def test_acknowledge_refuses_a_method_with_the_wrong_signature(events_service) -> None:
+    service, model = events_service
+    calls: list[tuple[object, object]] = []
+
+    objects = model.server.get_objects_node()
+    wrong = await objects.add_object(ua.NodeId("WrongCondition", 2), ua.QualifiedName("WrongCondition", 2))
+
+    async def acknowledge(parent, text):
+        calls.append((text, text))
+        return []
+
+    await wrong.add_method(
+        ua.NodeId("WrongAcknowledge", 2),
+        ua.QualifiedName("Acknowledge"),
+        acknowledge,
+        [ua.VariantType.String],
+        [],
+    )
+
+    outcome = await service.condition_action(
+        wrong.nodeid.to_string(), "0102", "", action="acknowledge"
+    )
+
+    assert outcome.status == STATUS_SKIPPED
+    assert outcome.sent is False
+    assert "not called" in outcome.detail
+    assert calls == []
+
+
+async def test_acknowledge_refuses_an_event_without_an_event_id(events_service) -> None:
+    service, _model = events_service
+
+    with pytest.raises(OpcUaWorkbenchError):
+        await service.condition_action(SERVER_OBJECT_NODE_ID, "", "", action="acknowledge")
+
+
+async def test_a_bad_method_output_is_not_success(events_service) -> None:
+    """The A&C methods return a StatusCode as output; a bad one is not success."""
+    service, model = events_service
+    objects = model.server.get_objects_node()
+    condition = await objects.add_object(
+        ua.NodeId("BadResultCondition", 2), ua.QualifiedName("BadResultCondition", 2)
+    )
+
+    async def confirm(parent, event_id, comment):
+        return [ua.Variant(ua.StatusCode(ua.StatusCodes.BadEventIdUnknown), ua.VariantType.StatusCode)]
+
+    await condition.add_method(
+        ua.NodeId("BadResultConfirm", 2),
+        ua.QualifiedName("Confirm"),
+        confirm,
+        [ua.VariantType.ByteString, ua.VariantType.LocalizedText],
+        [ua.VariantType.StatusCode],
+    )
+
+    outcome = await service.condition_action(
+        condition.nodeid.to_string(), "0102", "", action="confirm"
+    )
+
+    assert outcome.sent is True
+    assert outcome.status == STATUS_FAILED
+    assert outcome.status_code == "BadEventIdUnknown"
+    assert "not accepted" in outcome.detail
+    assert "Confirm" in outcome.detail
 
 
 async def test_node_details_report_the_event_notifier(events_service) -> None:

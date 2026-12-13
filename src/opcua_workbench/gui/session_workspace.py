@@ -329,8 +329,8 @@ class SessionWorkspace(QWidget):
         self.tests_page.report_ready.connect(self._report)
         self.events_page.report_ready.connect(self._report)
         # Operation audits: what the operator ran and how it ended, stored once
-        # per press by the recording layer. The guarded-operation kind stays
-        # dormant until the guarded senders arrive with Phase 5.
+        # per press by the recording layer. The guarded-operation kind is
+        # emitted once the guarded pages (Write & call, Sequences) land.
         self.tests_page.run_finished.connect(self._on_test_run_finished)
         self.events_page.condition_refreshed.connect(self._on_condition_refreshed)
 

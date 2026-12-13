@@ -1,7 +1,7 @@
 """Headless events: the ``opcua-wb-events`` command.
 
 Creates one event subscription through the same
-:class:`~opcua_workbench.opcua.client_service.OpcUaService` the Events tab uses,
+:class:`~opcua_workbench.opcua.client_service.OpcUaService` the Events page uses,
 prints every event until ``--count`` is reached or ``--seconds`` elapse, and
 stops. ``--history`` reads one source's stored events instead (one bounded
 ``ReadEventDetails``, no subscription). It is the headless twin of that page:
@@ -9,9 +9,11 @@ stops. ``--history`` reads one source's stored events instead (one bounded
 * ``--refresh`` asks the server once to re-publish the conditions it already
   retains (``ConditionRefresh``) and reports whether ``RefreshStart``/
   ``RefreshEnd`` arrived.
-
-The guarded condition method calls (``Acknowledge`` and friends) arrive with
-Phase 5 together with the write path; this command never sends one.
+* ``--acknowledge EVENTID`` is the shortcut for one ``Acknowledge`` call, and
+  ``--condition-action ACTION --eventid HEX`` reaches the other condition methods
+  (``confirm``, ``enable``, ``disable``, ``comment``). Every one of them is a
+  guarded send: it needs ``--condition``, ``--confirm`` **and** the master enable
+  (Settings → 'Allow guarded operations'), and is sent once and never retried.
 
 Exit codes: ``0`` at least one event was received, ``1`` connection or
 subscription failure, ``2`` unusable arguments/configuration, ``3`` the run ended
@@ -22,6 +24,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import dataclasses
 import json
 import sys
 import time
@@ -42,7 +45,7 @@ from .cli import (
     parse_iso_time,
     settings_from_args,
 )
-from .config import TrustStore
+from .config import AppSettings, TrustStore
 from .defaults import (
     DEFAULT_EVENT_PUBLISHING_INTERVAL_MS,
     DEFAULT_HISTORY_MAX_VALUES,
@@ -51,15 +54,18 @@ from .defaults import (
 from .errors import OpcUaWorkbenchError
 from .exporters.observation_log import write_observation_log
 from .models import (
+    CONDITION_ACTIONS,
     STATUS_PASSED,
     ConditionRefreshResult,
     EventConfig,
     EventHistoryConfig,
     EventNotification,
+    condition_action_label,
 )
 from .opcua.client_service import OpcUaService
 from .opcua.event_service import SERVER_OBJECT_NODE_ID
 from .opcua.node_ids import normalise_node_id
+from .operator_text import condition_action_result_text
 
 HISTORY_FORMAT = "opcua-wb-event-history"
 
@@ -73,9 +79,13 @@ def build_parser() -> argparse.ArgumentParser:
             "  opcua-wb-events --endpoint opc.tcp://192.168.1.100:4840 --seconds 30\n"
             "  opcua-wb-events --endpoint opc.tcp://plc:4840 --event-type i=2782 --select Severity "
             "--min-severity 500 --refresh --json\n"
+            "  opcua-wb-events --endpoint opc.tcp://plc:4840 --acknowledge 0102ff "
+            "--condition ns=2;s=PumpCondition --comment checked --confirm\n"
             "  opcua-wb-events --endpoint opc.tcp://plc:4840 --history "
             "--from 2026-11-21T00:00:00Z --to 2026-11-21T12:00:00Z --json\n"
             "\n"
+            "A condition call is guarded: it needs --confirm and the master enable "
+            "(Settings → 'Allow guarded operations'); without either, nothing is sent.\n"
             "Passwords are read from --password-env or prompted on a terminal; they are never "
             "accepted as command-line arguments."
         ),
@@ -150,11 +160,28 @@ def build_parser() -> argparse.ArgumentParser:
         help=f"hard cap on stored events, at most {MAX_HISTORY_MAX_VALUES} (default: {DEFAULT_HISTORY_MAX_VALUES})",
     )
 
-    condition = parser.add_argument_group("condition refresh")
+    condition = parser.add_argument_group("condition actions")
     condition.add_argument(
         "--refresh",
         action="store_true",
         help="send one ConditionRefresh after the subscription starts and report its refresh events",
+    )
+    condition.add_argument("--acknowledge", metavar="EVENTID", help="EventId (hex) to acknowledge, sent once")
+    condition.add_argument(
+        "--condition-action",
+        choices=list(CONDITION_ACTIONS),
+        metavar="ACTION",
+        help="one condition method to send once: " + ", ".join(CONDITION_ACTIONS),
+    )
+    condition.add_argument(
+        "--eventid", metavar="HEX", help="EventId (hex) for --condition-action"
+    )
+    condition.add_argument("--condition", metavar="NODEID", help="condition node the call targets")
+    condition.add_argument("--comment", default="", metavar="TEXT", help="comment sent with the condition call")
+    condition.add_argument(
+        "--confirm",
+        action="store_true",
+        help="required for a condition call: without it nothing is sent",
     )
 
     add_connection_arguments(parser)
@@ -178,14 +205,92 @@ def _print_refresh(result: ConditionRefreshResult, *, as_json: bool) -> None:
     print(f"condition-refresh: {result.summary_text()}", file=sys.stderr, flush=True)
 
 
+def _condition_plan(args: argparse.Namespace) -> tuple[str, str, str] | None:
+    """The one condition call this invocation asks for: ``(action, event_id, condition)``.
+
+    Everything is validated *before* the command connects, so an incomplete or
+    unconfirmed request sends nothing. ``--acknowledge EVENTID`` stays the shortcut
+    for the acknowledge action; ``--condition-action`` covers the other four.
+    """
+    action = args.condition_action
+    if args.acknowledge and action:
+        raise CliError(
+            "--acknowledge and --condition-action both name a condition call; use one of them."
+        )
+    if action and action not in CONDITION_ACTIONS:
+        raise CliError(f"{action!r} is not a condition action; use one of {', '.join(CONDITION_ACTIONS)}.")
+    if not args.acknowledge and not action:
+        if args.condition or args.comment or args.eventid:
+            raise CliError(
+                "--condition, --comment and --eventid only apply together with --acknowledge "
+                "or --condition-action."
+            )
+        if args.confirm:
+            raise CliError(
+                "--confirm only applies together with a condition call; nothing was sent."
+            )
+        return None
+
+    label = "--acknowledge" if args.acknowledge else f"--condition-action {action}"
+    if not args.condition:
+        raise CliError(f"{label} needs --condition with the NodeId of the condition object.")
+    if args.acknowledge and args.eventid:
+        raise CliError("--eventid only applies to --condition-action; --acknowledge carries its own EventId.")
+    event_id = str(args.acknowledge or args.eventid or "")
+    if not event_id:
+        raise CliError(f"{label} needs --eventid with the EventId (hex) of the event to act on.")
+    if not args.confirm:
+        raise CliError(
+            f"{label} sends one condition method call; repeat the command with --confirm to allow it."
+        )
+    return str(action or "acknowledge"), event_id, str(args.condition)
+
+
+def _master_enabled() -> bool:
+    """The persisted master enable, read once per guarded call.
+
+    Seam for tests: a unit test flips this function instead of writing a real
+    settings file. The value itself lives in ``AppSettings`` — the same setting
+    the Events page's buttons follow.
+    """
+    return AppSettings.load().guarded_operations_enabled
+
+
+def _require_master_enable(action: str) -> None:
+    """Refuse a guarded condition call while the master enable is off.
+
+    The headless twin of the Events page's gate: a CLI send needs the setting
+    **in addition to** ``--confirm``. A refused call sends nothing and names the
+    setting that owns it.
+    """
+    if _master_enabled():
+        return
+    label = condition_action_label(action)
+    raise CliError(
+        f"{label} is a guarded operation: turn on Settings → 'Allow guarded operations' "
+        "(guarded_operations_enabled) to allow it; nothing was sent."
+    )
+
+
+def _check_condition_arguments(args: argparse.Namespace) -> None:
+    """Refuse an incomplete, unconfirmed or unauthorised condition call before anything connects."""
+    plan = _condition_plan(args)
+    if plan is not None:
+        _require_master_enable(plan[0])
+
+
 def _check_history_mode(args: argparse.Namespace) -> None:
     """Validate ``--history`` and its exclusive options before connecting."""
     if not args.history:
         if args.start or args.end or args.max_events != DEFAULT_HISTORY_MAX_VALUES:
             raise CliError("--from, --to and --max-events only apply together with --history.")
         return
-    if args.refresh:
-        raise CliError("--history reads stored events; it cannot also refresh conditions.")
+    if args.refresh or args.acknowledge or args.condition_action or args.confirm:
+        raise CliError(
+            "--history reads stored events; it cannot also refresh, acknowledge or call a condition method."
+        )
+    if args.condition or args.comment or args.eventid:
+        raise CliError("--condition, --comment and --eventid only apply to a condition action.")
     if args.count:
         raise CliError("--count applies to a live subscription; use --max-events with --history.")
     if len(args.source or [SERVER_OBJECT_NODE_ID]) != 1:
@@ -197,7 +302,41 @@ def _check_history_mode(args: argparse.Namespace) -> None:
             raise CliError("--from must not be after --to.")
 
 
+async def _condition_call(service: OpcUaService, args: argparse.Namespace) -> int:
+    """Send the one confirmed condition method call and return the exit code."""
+    plan = _condition_plan(args)
+    if plan is None:  # pragma: no cover - _run only calls this with a plan
+        return EXIT_OK
+    action, event_id, condition_node_id = plan
+    label = condition_action_label(action)
+    outcome = await service.condition_action(
+        condition_node_id,
+        event_id,
+        str(args.comment or ""),
+        action=action,
+        reference=f"opcua-wb-events {label.lower()} {condition_node_id}",
+    )
+    if args.json:
+        print(
+            json.dumps({action: dataclasses.asdict(outcome)}, ensure_ascii=False, default=str),
+            flush=True,
+        )
+    else:
+        print(f"{label.lower()}: {outcome.detail or outcome.status}", file=sys.stderr, flush=True)
+    # Safety-relevant, so it is printed even with --quiet: --quiet silences progress,
+    # not what was done.
+    print(
+        condition_action_result_text(
+            action=action, condition_node_id=condition_node_id, event_id=event_id
+        ),
+        file=sys.stderr,
+        flush=True,
+    )
+    return EXIT_OK if outcome.status == STATUS_PASSED else EXIT_INVALID_OUTPUT
+
+
 async def _run(args: argparse.Namespace) -> int:
+    _check_condition_arguments(args)
     _check_history_mode(args)
     if args.history:
         return await _run_history(args)
@@ -217,6 +356,8 @@ async def _run(args: argparse.Namespace) -> int:
     received = 0
     collected: list[EventNotification] = []
     refresh_result: ConditionRefreshResult | None = None
+    condition_plan = _condition_plan(args)
+    condition_code = EXIT_OK
 
     def emit(payload: Any) -> None:
         nonlocal received
@@ -247,6 +388,8 @@ async def _run(args: argparse.Namespace) -> int:
         if args.refresh:
             refresh_result = await service.refresh_event_conditions(reference="opcua-wb-events --refresh")
             _print_refresh(refresh_result, as_json=args.json)
+        if condition_plan is not None:
+            condition_code = await _condition_call(service, args)
 
         deadline = time.monotonic() + max(0.0, float(args.seconds))
         while time.monotonic() < deadline:
@@ -268,12 +411,20 @@ async def _run(args: argparse.Namespace) -> int:
             endpoint_url=settings.endpoint_url,
         )
         progress.note(f"{len(collected)} event(s) written to {written}")
-    # A run that asked for a refresh is judged by that call as well: the events
-    # themselves are the subscription's own output and may legitimately be empty
-    # (a server publishes on its own interval).
+    # A run that asked for a refresh or a condition call is judged by those calls
+    # as well: the events themselves are the subscription's own output and may
+    # legitimately be empty (a server publishes on its own interval).
+    codes: list[int] = []
     if refresh_result is not None:
-        return EXIT_OK if refresh_result.status == STATUS_PASSED else EXIT_INVALID_OUTPUT
-    return EXIT_OK if received > 0 else EXIT_INVALID_OUTPUT
+        codes.append(EXIT_OK if refresh_result.status == STATUS_PASSED else EXIT_INVALID_OUTPUT)
+    if condition_plan is not None:
+        codes.append(condition_code)
+    if not codes:
+        codes.append(EXIT_OK if received > 0 else EXIT_INVALID_OUTPUT)
+    for code in codes:
+        if code != EXIT_OK:
+            return code
+    return EXIT_OK
 
 
 async def _run_history(args: argparse.Namespace) -> int:

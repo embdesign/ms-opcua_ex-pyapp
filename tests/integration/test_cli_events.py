@@ -6,6 +6,7 @@ import asyncio
 import json
 
 import pytest_asyncio
+from asyncua import ua
 
 from opcua_workbench import cli_events
 from opcua_workbench.demo.demo_server import start_demo_server, stop_demo_server
@@ -69,6 +70,139 @@ async def test_cli_events_refreshes_the_conditions_it_subscribed_to(event_model,
     # The refresh events themselves are ordinary events and are printed too.
     types = {entry["event_type"] for entry in documents if "event_type" in entry}
     assert {"RefreshStartEventType", "RefreshEndEventType"} <= types
+
+
+async def test_cli_events_refuses_an_unconfirmed_acknowledgement(event_model, tmp_path, capsys) -> None:
+    code = await asyncio.to_thread(
+        cli_events.main,
+        _argv(event_model.endpoint, tmp_path, "--acknowledge", "0102ff", "--condition", "ns=2;s=Condition"),
+    )
+
+    captured = capsys.readouterr()
+    assert code == 2
+    assert "--confirm" in captured.err
+    assert captured.out.strip() == ""
+
+
+async def test_cli_events_refuses_a_condition_call_without_the_master_enable(
+    event_model, tmp_path, capsys, monkeypatch
+) -> None:
+    """A fully confirmed call still refuses to send while the master enable is off."""
+    monkeypatch.setattr(cli_events, "_master_enabled", lambda: False)
+    code = await asyncio.to_thread(
+        cli_events.main,
+        _argv(
+            event_model.endpoint,
+            tmp_path,
+            "--acknowledge",
+            "0102ff",
+            "--condition",
+            "ns=2;s=Condition",
+            "--confirm",
+        ),
+    )
+
+    captured = capsys.readouterr()
+    assert code == 2
+    assert "Allow guarded operations" in captured.err
+    assert captured.out.strip() == ""
+
+
+async def test_cli_events_acknowledges_a_condition_once(event_model, tmp_path, capsys, monkeypatch) -> None:
+    monkeypatch.setattr(cli_events, "_master_enabled", lambda: True)
+    calls: list[tuple[object, object]] = []
+    objects = event_model.server.get_objects_node()
+    condition = await objects.add_object(ua.NodeId("Condition", 2), ua.QualifiedName("Condition", 2))
+
+    async def acknowledge(parent, event_id, comment):
+        calls.append((event_id, comment))
+        return []
+
+    await condition.add_method(
+        ua.NodeId("ConditionAcknowledge", 2),
+        ua.QualifiedName("Acknowledge"),
+        acknowledge,
+        [ua.VariantType.ByteString, ua.VariantType.LocalizedText],
+        [],
+    )
+
+    code = await asyncio.to_thread(
+        cli_events.main,
+        _argv(
+            event_model.endpoint,
+            tmp_path,
+            "--acknowledge",
+            "0102ff",
+            "--condition",
+            condition.nodeid.to_string(),
+            "--comment",
+            "checked by operator",
+            "--confirm",
+            "--seconds",
+            "0.5",
+        ),
+    )
+
+    captured = capsys.readouterr()
+    assert code == 0, captured.err
+    # Exactly one call with the EventId and the comment the operator typed.
+    assert len(calls) == 1
+    event_id, comment = calls[0]
+    assert event_id.Value == b"\x01\x02\xff"
+    assert comment.Value.Text == "checked by operator"
+    assert "not proof" in captured.err
+
+
+async def test_cli_events_reaches_the_other_condition_methods(
+    event_model, tmp_path, capsys, monkeypatch
+) -> None:
+    """``--condition-action`` sends the named method once, with the same EventId/Comment shape."""
+    monkeypatch.setattr(cli_events, "_master_enabled", lambda: True)
+    calls: list[tuple[object, object]] = []
+    objects = event_model.server.get_objects_node()
+    condition = await objects.add_object(
+        ua.NodeId("CommentCondition", 2), ua.QualifiedName("CommentCondition", 2)
+    )
+
+    async def add_comment(parent, event_id, comment):
+        calls.append((event_id, comment))
+        return [ua.Variant(b"comment-id", ua.VariantType.ByteString)]
+
+    await condition.add_method(
+        ua.NodeId("CommentConditionAddComment", 2),
+        ua.QualifiedName("AddComment"),
+        add_comment,
+        [ua.VariantType.ByteString, ua.VariantType.LocalizedText],
+        [ua.VariantType.ByteString],
+    )
+
+    code = await asyncio.to_thread(
+        cli_events.main,
+        _argv(
+            event_model.endpoint,
+            tmp_path,
+            "--condition-action",
+            "comment",
+            "--eventid",
+            "0102ff",
+            "--condition",
+            condition.nodeid.to_string(),
+            "--comment",
+            "seen it",
+            "--confirm",
+            "--seconds",
+            "0.5",
+        ),
+    )
+
+    captured = capsys.readouterr()
+    assert code == 0, captured.err
+    assert len(calls) == 1
+    event_id, comment = calls[0]
+    assert event_id.Value == b"\x01\x02\xff"
+    assert comment.Value.Text == "seen it"
+    assert "Add comment on" in captured.err
+    assert "changes no condition state" in captured.err
 
 
 async def test_cli_events_reports_an_empty_run(event_model, tmp_path, capsys) -> None:

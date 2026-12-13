@@ -102,7 +102,9 @@ def test_history_tab_hides_the_aggregate_and_the_value_cap_by_default(qapp, tmp_
 
 def test_events_tab_names_the_server_side_filter_while_it_is_hidden(qapp, tmp_path) -> None:
     runner = AsyncRunner()
-    tab = EventsTab(runner, OpcUaService(trust_store=TrustStore(tmp_path / "trust.json")))
+    tab = EventsTab(
+        runner, OpcUaService(trust_store=TrustStore(tmp_path / "trust.json")), AppSettings()
+    )
     try:
         assert tab.options.toggle_text() == "Filter ▸"
 

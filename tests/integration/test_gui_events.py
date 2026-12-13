@@ -1,4 +1,5 @@
-"""Headless GUI events tab tests: event subscription, log, details and stop."""
+"""Headless GUI events page tests: subscription, log, details, stop, guarded
+condition methods and the master-enable gate."""
 
 from __future__ import annotations
 
@@ -7,13 +8,14 @@ import time
 from datetime import UTC, datetime
 from typing import Any
 
-from PySide6.QtWidgets import QMessageBox
+from PySide6.QtWidgets import QInputDialog, QMessageBox
 
 from opcua_workbench.config import AppSettings, TrustStore
 from opcua_workbench.gui.async_runner import AsyncRunner
 from opcua_workbench.gui.main_window import MainWindow
-from opcua_workbench.models import EventNotification
+from opcua_workbench.models import STATUS_PASSED, EventNotification
 from opcua_workbench.opcua.client_service import OpcUaService
+from opcua_workbench.opcua.write_service import CallOutcome
 
 from .gui_support import connect_window, free_port, start_demo_server, stop_demo_server
 
@@ -312,3 +314,193 @@ def test_events_tab_exports_the_rows_it_shows(qapp, tmp_path, monkeypatch) -> No
         window.shutdown()
         runner.run_until_complete(service.shutdown, timeout=8.0)
         runner.stop()
+
+
+def _condition_notification() -> EventNotification:
+    """A condition event with an EventId, as a ConditionType subscription delivers."""
+    return EventNotification(
+        sequence=1,
+        event_type="AcknowledgeableConditionType",
+        event_type_id="i=2881",
+        source_node="ns=2;s=Condition",
+        source_name="Condition",
+        severity=300,
+        message="Pump stopped",
+        event_id="0102ff",
+        condition_node_id="ns=2;s=Condition",
+    )
+
+
+def _wait(qapp, predicate, timeout: float = 20.0, message: str = "condition") -> bool:
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        qapp.processEvents()
+        if predicate():
+            return True
+        time.sleep(0.03)
+    return predicate()
+
+
+def test_events_page_condition_actions_need_a_confirmation(qapp, tmp_path, monkeypatch) -> None:
+    """Each condition method is one explicitly confirmed, single call from the selected event."""
+    port = free_port()
+    server = start_demo_server(port)
+    runner = AsyncRunner()
+    runner.start()
+    service = OpcUaService(trust_store=TrustStore(tmp_path / "trust.json"))
+    # The guarded condition methods need the master enable on.
+    window = MainWindow(runner, service, AppSettings(guarded_operations_enabled=True))
+    try:
+        connect_window(window, port, qapp)
+        tab = window.events_page
+        window.show_tab(tab)
+
+        # A condition event would normally arrive by a ConditionType subscription;
+        # the notification is injected so the UI flow is exercised in isolation.
+        reports: list[str] = []
+        tab.report_ready.connect(reports.append)
+
+        tab._on_event(_condition_notification())
+        tab.events_table.selectRow(0)
+        qapp.processEvents()
+        assert all(button.isEnabled() for button in tab.condition_buttons.values())
+        assert tab.condition_buttons["acknowledge"].isEnabled() is True
+
+        sent: list[tuple[tuple[Any, ...], dict[str, Any]]] = []
+
+        async def fake_condition_action(*args: Any, **kwargs: Any) -> CallOutcome:
+            sent.append((args, kwargs))
+            return CallOutcome(
+                object_node_id=args[0],
+                method_node_id="ns=2;s=ConditionAcknowledge",
+                status=STATUS_PASSED,
+                detail="called once",
+                sent=True,
+            )
+
+        monkeypatch.setattr(service, "condition_action", fake_condition_action)
+
+        # Cancelling the comment dialog sends nothing and asks no confirmation.
+        monkeypatch.setattr(QInputDialog, "getText", lambda *args, **kwargs: ("", False))
+        tab._on_condition_action("acknowledge")
+        qapp.processEvents()
+        assert sent == []
+        assert "cancelled" in tab.status_label.text().lower()
+
+        # Declining the confirmation also sends nothing.
+        monkeypatch.setattr(QInputDialog, "getText", lambda *args, **kwargs: ("checked", True))
+        monkeypatch.setattr(QMessageBox, "question", lambda *args, **kwargs: QMessageBox.No)
+        tab._on_condition_action("acknowledge")
+        qapp.processEvents()
+        assert sent == []
+        assert "cancelled" in tab.status_label.text().lower()
+
+        # Confirming submits exactly one Acknowledge call for the selected event.
+        monkeypatch.setattr(QMessageBox, "question", lambda *args, **kwargs: QMessageBox.Yes)
+        tab._on_condition_action("acknowledge")
+        assert _wait(qapp, lambda: bool(sent), message="acknowledge submitted")
+        assert len(sent) == 1
+        args, kwargs = sent[0]
+        assert args[0] == "ns=2;s=Condition"
+        assert args[1] == "0102ff"
+        assert args[2] == "checked"
+        assert kwargs["action"] == "acknowledge"
+        assert kwargs["reference"] == "events-tab acknowledge ns=2;s=Condition"
+
+        assert _wait(
+            qapp, lambda: "sent once" in tab.status_label.text().lower(), message="sent once"
+        ), tab.status_label.text()
+        assert tab.condition_buttons["acknowledge"].isEnabled() is True
+        # The guarded action is recorded for the shared log, not only in the status line.
+        assert len(reports) == 1, reports
+        assert "ns=2;s=Condition" in reports[0]
+        assert "0102ff" in reports[0]
+        assert "not proof" in reports[0]
+
+        # A different action goes through the same single path with its own method.
+        sent.clear()
+        tab._on_condition_action("confirm")
+        assert _wait(qapp, lambda: bool(sent), message="confirm submitted")
+        assert len(sent) == 1
+        assert sent[0][1]["action"] == "confirm"
+        assert sent[0][1]["reference"] == "events-tab confirm ns=2;s=Condition"
+        assert _wait(
+            qapp,
+            lambda: "confirm on condition" in tab.status_label.text().lower(),
+            message="confirm reported",
+        ), tab.status_label.text()
+
+        # AddComment without text is refused locally: an empty comment is pointless.
+        sent.clear()
+        monkeypatch.setattr(QInputDialog, "getText", lambda *args, **kwargs: ("", True))
+        tab._on_condition_action("comment")
+        qapp.processEvents()
+        assert sent == []
+        assert "cannot be empty" in tab.status_label.text().lower()
+    finally:
+        window.shutdown()
+        runner.run_until_complete(service.shutdown, timeout=8.0)
+        runner.stop()
+        stop_demo_server(server)
+
+
+def test_the_master_enable_gates_the_condition_methods_but_not_a_refresh(
+    qapp, tmp_path, monkeypatch
+) -> None:
+    """With the master enable off (the default) the five condition buttons are dead.
+
+    The read-only Refresh conditions / Read states controls stay available so an
+    operator can still inspect a condition, a banner names the setting that owns
+    the disabled buttons, and a programmatic call cannot send either — it refuses
+    and names the setting.
+    """
+    port = free_port()
+    server = start_demo_server(port, "--no-updates")
+    runner = AsyncRunner()
+    runner.start()
+    service = OpcUaService(trust_store=TrustStore(tmp_path / "trust.json"))
+    # The default AppSettings has the master enable off.
+    window = MainWindow(runner, service, AppSettings())
+    window.show()
+    try:
+        connect_window(window, port, qapp)
+        tab = window.events_page
+        window.show_tab(tab)
+
+        # A condition event with an identity would enable the buttons if the
+        # enable were on; the read-only controls must not depend on it.
+        tab._on_event(_condition_notification())
+        tab.events_table.selectRow(0)
+        qapp.processEvents()
+
+        # The five guarded condition methods are dead while the enable is off.
+        for button in tab.condition_buttons.values():
+            assert not button.isEnabled(), button.text()
+
+        # The banner names the setting that owns the disabled buttons.
+        assert not tab.disabled_banner.isHidden()
+        assert "Allow guarded operations" in tab.disabled_banner.text()
+
+        # A programmatic condition call cannot bypass the gate: it refuses and
+        # names the setting, and never reaches a comment or confirmation dialog.
+        def fail_dialog(*args: Any, **kwargs: Any) -> None:
+            raise AssertionError("a blocked condition call must not open a dialog")
+
+        monkeypatch.setattr(QInputDialog, "getText", fail_dialog)
+        monkeypatch.setattr(QMessageBox, "question", fail_dialog)
+        tab._on_condition_action("acknowledge")
+        assert _wait(
+            qapp, lambda: "Allow guarded operations" in tab.status_label.text(), message="refusal"
+        )
+
+        # Turning the enable on (as the settings dialog does) unlocks the buttons
+        # without a rebuild and hides the banner.
+        window._settings.guarded_operations_enabled = True
+        tab.refresh_master_enable()
+        assert all(button.isEnabled() for button in tab.condition_buttons.values())
+        assert tab.disabled_banner.isHidden()
+    finally:
+        window.shutdown()
+        runner.run_until_complete(service.shutdown, timeout=8.0)
+        runner.stop()
+        stop_demo_server(server)

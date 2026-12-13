@@ -1,8 +1,8 @@
 """Unit tests for the ``opcua-wb-events`` argument rules and line formatting (no server).
 
-The headless twin of the Events tab must refuse an incomplete history request
-*before* it connects, so these tests are about those rules and the text the
-command prints. The guarded condition calls arrive with Phase 5.
+The headless twin of the Events page must refuse an incomplete, unconfirmed or
+unauthorised condition call *before* it connects, so these tests are about those
+rules and the text the command prints.
 """
 
 from __future__ import annotations
@@ -13,6 +13,107 @@ from opcua_workbench import cli_events
 from opcua_workbench.cli import CliError
 from opcua_workbench.models import EventNotification
 from opcua_workbench.opcua.event_service import SERVER_OBJECT_NODE_ID
+
+
+def _args(**overrides):
+    base = {
+        "acknowledge": None,
+        "condition_action": None,
+        "eventid": None,
+        "condition": None,
+        "comment": "",
+        "confirm": False,
+    }
+    base.update(overrides)
+    return type("Args", (), base)()
+
+
+@pytest.fixture
+def master_on(monkeypatch):
+    """Pretend the master enable is on so the argument-rule tests isolate the rules."""
+    monkeypatch.setattr(cli_events, "_master_enabled", lambda: True)
+
+
+def test_acknowledge_needs_a_condition_and_a_confirmation(master_on) -> None:
+    with pytest.raises(CliError, match="needs --condition"):
+        cli_events._check_condition_arguments(_args(acknowledge="0102ff", confirm=True))
+    with pytest.raises(CliError, match="--confirm"):
+        cli_events._check_condition_arguments(_args(acknowledge="0102ff", condition="ns=2;s=Cond"))
+    # The complete triple is accepted and sends exactly one call later.
+    cli_events._check_condition_arguments(
+        _args(acknowledge="0102ff", condition="ns=2;s=Cond", comment="checked", confirm=True)
+    )
+
+
+def test_condition_options_do_not_apply_without_an_acknowledgement(master_on) -> None:
+    with pytest.raises(CliError, match="only apply together"):
+        cli_events._check_condition_arguments(_args(condition="ns=2;s=Cond"))
+    with pytest.raises(CliError, match="only apply together"):
+        cli_events._check_condition_arguments(_args(comment="checked"))
+    with pytest.raises(CliError, match="only apply together"):
+        cli_events._check_condition_arguments(_args(eventid="0102ff"))
+    # A bare --confirm never pretends to have confirmed anything.
+    with pytest.raises(CliError, match="--confirm only applies"):
+        cli_events._check_condition_arguments(_args(confirm=True))
+    cli_events._check_condition_arguments(_args())
+
+
+def test_the_general_condition_action_needs_an_event_id_and_a_confirmation(master_on) -> None:
+    with pytest.raises(CliError, match="needs --eventid"):
+        cli_events._check_condition_arguments(
+            _args(condition_action="confirm", condition="ns=2;s=Cond", confirm=True)
+        )
+    with pytest.raises(CliError, match="--confirm"):
+        cli_events._check_condition_arguments(
+            _args(condition_action="confirm", condition="ns=2;s=Cond", eventid="0102ff")
+        )
+    plan = cli_events._condition_plan(
+        _args(condition_action="confirm", condition="ns=2;s=Cond", eventid="0102ff", confirm=True)
+    )
+    assert plan == ("confirm", "0102ff", "ns=2;s=Cond")
+
+
+def test_acknowledge_and_condition_action_cannot_both_be_given(master_on) -> None:
+    with pytest.raises(CliError, match="both name a condition call"):
+        cli_events._check_condition_arguments(
+            _args(
+                acknowledge="0102ff",
+                condition_action="disable",
+                condition="ns=2;s=Cond",
+                eventid="0102ff",
+                confirm=True,
+            )
+        )
+
+
+def test_an_unknown_condition_action_is_refused_before_connecting() -> None:
+    with pytest.raises(CliError, match="not a condition action"):
+        cli_events._condition_plan(
+            _args(condition_action="restart", condition="ns=2;s=Cond", eventid="01", confirm=True)
+        )
+
+
+def test_eventid_belongs_to_the_general_action_only(master_on) -> None:
+    with pytest.raises(CliError, match="--eventid only applies to --condition-action"):
+        cli_events._check_condition_arguments(
+            _args(acknowledge="0102ff", eventid="0102ff", condition="ns=2;s=Cond", confirm=True)
+        )
+
+
+def test_a_condition_call_is_refused_while_the_master_enable_is_off(monkeypatch) -> None:
+    """The CLI gate is the master enable **in addition to** ``--confirm``.
+
+    A fully confirmed call still refuses to send while the setting is off, and the
+    refusal names the setting; the read-only ``--refresh`` is never gated.
+    """
+    monkeypatch.setattr(cli_events, "_master_enabled", lambda: False)
+    with pytest.raises(CliError, match="Allow guarded operations"):
+        cli_events._check_condition_arguments(
+            _args(acknowledge="0102ff", condition="ns=2;s=Cond", confirm=True)
+        )
+    # --refresh is read-only and needs neither --confirm nor the master enable.
+    args = cli_events.build_parser().parse_args(["--endpoint", "opc.tcp://x:4840", "--refresh"])
+    cli_events._check_condition_arguments(args)
 
 
 def test_parser_defaults_target_the_server_object_and_run_for_ten_seconds() -> None:

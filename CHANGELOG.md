@@ -430,3 +430,83 @@ the installed distribution metadata (`pyproject.toml` is the only place to bump 
   was measured stalling single commits 30–47 ms. `RecordingStore.queue_depth()`
   is the new cheap in-memory introspection so a drain can be measured without
   opening a database connection.
+
+### Added — Phase 5, Increment 1 (pure sequence-document layer)
+- `sequence_document.py` (pure: no asyncua, no Qt): the single validation point
+  for operator-written sequence documents (format `opcua-workbench-sequence` v1).
+  A document is validated once, before anything is executed: an unknown step kind,
+  a missing target, a write without a value, a non-read-only gate verify, a
+  keepalive without acquire steps or a newer version is refused with a message
+  naming the step. Atomic save, unknown keys filtered by the model round-trip, a
+  foreign format (e.g. the sibling Explorer's) is refused.
+- `examples/demo-01..03 .opcua-sequence.json`: write/read-back with tolerances,
+  the four ways to address a method call, `wait_until` plus an optional `ensure`
+  whose node does not exist — all against the demo server's own nodes.
+- `tests/unit/test_sequence_document.py`; the module joins `_PURE_MODULES` and
+  the mypy file list.
+
+### Added — Phase 5, Increment 2 (guarded protocol modules and façade)
+- `opcua/node_management.py`: the only AddNodes/DeleteNodes sender; one node per
+  request, keyword-only authorization, read-back verification, no batch/retry.
+- `opcua/file_transfer.py`: the only FileType transfer path; Open/Read/Write/Close
+  sequences resolved by BrowseName, bounded bytes and chunks, `Close` in `finally`,
+  upload read-back reported as evidence, never proof.
+- `opcua/sequence_runner.py`: device-neutral runner; preconditions, gate on/verify,
+  keepalive, bounded steps, gate release in `finally`, cancellation semantics,
+  `outcome_unknown` for a cancelled in-flight send.
+- `opcua/client_service.py`: the guarded façade (write/call/attribute previews and
+  sends, node create/delete, device file read/write, HistoryUpdate preview/send,
+  `condition_action`, `run_sequence`/`release_sequence_gate`); every send states
+  its keyword-only authority.
+- Boundary rules for AddNodes/DeleteNodes and file-transfer ownership,
+  write-service transport neutrality and the Qt-free CLI front ends; new unit and
+  demo-server integration tests; `docs/api-verification.md` gains the verified
+  sections for node management, metadata writes, guarded write/call and FileType
+  transfers.
+
+### Added — Phase 5, Increment 3 (Write & call page, guarded-operations master enable)
+- `gui/tabs/write_tab.py`: `WriteCallTab` — value, metadata attribute, node
+  create/delete, method call and device-file sends, each behind its own
+  confirmation; the method-args table is a `ModelTable` with a single editable
+  Value column.
+- The **guarded-operations master enable** (`AppSettings.guarded_operations_enabled`,
+  default **off**, described once in `settings_registry.py` as "Allow guarded
+  operations"). While off the send controls are disabled, a banner names the
+  setting, a programmatic send handler still refuses and records a
+  `guarded-operation`/`skipped` audit row, and the read-only previews keep
+  working; the settings dialog unlocks the page live via `refresh_master_enable`.
+- `gui/models_table.py`: declared `editable_columns` (the honest single exception
+  to the read-only table). The page joins the ten session pages (`Alt+7`).
+
+### Added — Phase 5, Increment 4 (Sequences page, project sequence state)
+- `gui/tabs/sequences_tab.py`: `SequencesPage` — loads an operator-written
+  `opcua-workbench-sequence` document, edits its `${name}` inputs, and runs,
+  dry-runs or stops it. The inputs, document-steps and run-timeline tables are
+  `ModelTable`s; a run or gate release records a `guarded-operation` audit row on
+  the session recording. **Run** and **Release gate now** sit behind the master
+  enable; a **Dry run** always stays available and sends nothing.
+- The workspace captures/restores the document path and inputs through the
+  project (`sequence_state`/`apply_sequence_state` — loading a project never runs
+  one). The page joins the eleven session pages (`Alt+9`).
+
+### Added — Phase 5, Increment 5 (Events guarded condition methods, guarded CLI calls)
+- The Events page (`gui/tabs/events_tab.py`, `Alt+5`) gains the five **guarded**
+  condition method buttons — Acknowledge, Confirm, Enable, Disable and AddComment
+  — on the one selected event. Each is a single confirmed
+  `client_service.condition_action` call of the condition's own method (resolved
+  below the condition node by its standard browse name, never a NodeId the client
+  invents), sent once and never retried; the comment is asked first and an empty
+  AddComment is refused locally. Like the other guarded surfaces they sit behind
+  the master enable: while it is off the buttons are disabled, a banner names the
+  setting, a programmatic call still refuses and records a
+  `guarded-operation`/`skipped` audit row, and the **unguarded** ConditionRefresh
+  and on-demand condition-state reads keep working. The settings dialog unlocks
+  the page live via `EventsTab.refresh_master_enable`.
+- `cli_events.py` (`opcua-wb-events`) is no longer read-only-only: `--acknowledge
+  EVENTID` and `--condition-action ACTION --eventid HEX --condition NODEID
+  [--comment TEXT]` send one condition method call, and every one of them needs
+  `--condition`, `--confirm` **and** the master enable (read from the persisted
+  `AppSettings` through the `_master_enabled()` seam) — without either, nothing is
+  sent and the refusal names the setting. `--refresh` stays unguarded. The
+  result line is the safety-relevant `condition_action_result_text`, printed even
+  with `--quiet`.

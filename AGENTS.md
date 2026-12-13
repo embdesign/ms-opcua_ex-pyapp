@@ -51,13 +51,17 @@ patterns from it, never import it, never edit it. The DCP project is likewise un
   `project_state`/`open_project`). The Qt-free CLIs `opcua-wb-export`, `opcua-wb-compare`,
   `opcua-wb-read`, `opcua-wb-monitor`, `opcua-wb-events`, `opcua-wb-conditions`,
   `opcua-wb-history`, `opcua-wb-status` and `opcua-wb-check` are thin front ends
-  over the same services. `cli_events.py` is the read-only twin (live events,
-  stored events, unguarded ConditionRefresh); its guarded A&C calls and the
-  guarded CLIs (`write`, `nodes`, `file`, `sequence`) arrive with later Phase 5
-  increments.
-  The Events page exposes only the **unguarded** ConditionRefresh; the guarded
-  condition method buttons (Acknowledge/Confirm/Enable/Disable/AddComment) arrive
-  with a later Phase 5 increment. `history_service`'s HistoryUpdate and
+  over the same services. `cli_events.py` is the Events twin (live events, stored
+  events, unguarded ConditionRefresh, and the guarded condition calls
+  `--acknowledge`/`--condition-action` which need `--condition`, `--confirm` **and**
+  the master enable); the guarded CLIs (`write`, `nodes`, `file`, `sequence`)
+  arrive with later Phase 5 increments.
+  The Events page (`gui/tabs/events_tab.py`, `Alt+5`) exposes the **unguarded**
+  ConditionRefresh and on-demand condition-state reads, plus the five **guarded**
+  condition method buttons (Acknowledge/Confirm/Enable/Disable/AddComment) on the
+  one selected event — each a single confirmed `client_service.condition_action`
+  call resolved by standard browse name, gated behind the same master enable.
+  `history_service`'s HistoryUpdate and
   `write_service`'s write/call send paths, `node_management`'s
   AddNodes/DeleteNodes, `file_transfer`'s FileType transfers and
   `sequence_runner`'s device-neutral runner are implemented, unit-tested and
@@ -85,9 +89,8 @@ patterns from it, never import it, never edit it. The DCP project is likewise un
   a run or release records a `guarded-operation` audit row on the session recording
   and the page restores only its document path and inputs through the project
   (`sequence_state`/`apply_sequence_state` — loading a project never runs a
-  sequence). The remaining guarded pages (the Events condition buttons,
-  HistoryUpdate, the guarded check boxes) and the guarded CLIs arrive with later
-  Phase 5 increments. Phase 4
+  sequence). The remaining guarded pages (HistoryUpdate, the guarded check boxes)
+  and the guarded CLIs arrive with later Phase 5 increments. Phase 4
   is complete: `recording/` (pure, no asyncua/Qt/asyncio) owns the SQLite WAL
   storage core — `schema.py` (9 tables incl. the batch durability witness +
   versioned `meta` identity), `records.py` (row dataclasses + `redact_row`),
@@ -97,7 +100,7 @@ patterns from it, never import it, never edit it. The DCP project is likewise un
   JSON/CSV with a coverage block), `retention.py` (manual by default),
   `replay.py` (`ReplayController`, pull-based and clock-free) and `tap.py`
   (`RecordingTap`, tees notifications on the asyncio thread). The session's
-  **Recording** page (`Alt+9`) and the window's **Recordings** library
+  **Recording** page (beyond `Alt+9`) and the window's **Recordings** library
   (`gui/tabs/recordings_tab.py`, owns no client) sit behind the
   `recording.start`/`stop`/`open` commands; the composition root builds each
   session's store. The format is documented in `docs/recording-format.md`;
@@ -127,7 +130,7 @@ uv run opcua-wb-export --help                 # headless NodeSet2/JSON/CSV expor
 uv run opcua-wb-compare --help                # headless comparison of two servers
 uv run opcua-wb-read --help                   # headless attribute read
 uv run opcua-wb-monitor --help                # headless live data-change monitor
-uv run opcua-wb-events --help                 # headless live/stored events (read-only)
+uv run opcua-wb-events --help                 # headless live/stored events, guarded condition calls
 uv run opcua-wb-conditions --help             # headless alarm summary (read-only)
 uv run opcua-wb-history --help                # headless history read
 uv run opcua-wb-status --help                 # headless ServerStatus/diagnostics read

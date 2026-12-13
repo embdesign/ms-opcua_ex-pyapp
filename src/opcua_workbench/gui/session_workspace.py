@@ -137,6 +137,7 @@ class SessionWorkspace(QWidget):
         self.events_page = EventsTab(
             runner,
             service,
+            settings,
             selection_provider=self.browser_page.current_node_id,
             recording_tap=self._recording_tap,
             parent=self,

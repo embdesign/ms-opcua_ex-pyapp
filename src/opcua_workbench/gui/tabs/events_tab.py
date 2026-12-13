@@ -6,12 +6,21 @@ server publishes as a bounded log. Every selected event can be inspected field
 by field. The same page can read a source's stored events (``ReadEventDetails``)
 and read the state of the conditions it has seen on demand.
 
-The tab never writes a variable. Its only send is a ``ConditionRefresh`` call on
-the running subscription that asks the server to publish its retained conditions
-again; it stores, acknowledges and changes nothing, so it needs no confirmation.
-Condition state is read from the condition object's own variables and never
-inferred from an event. The guarded condition method calls (Acknowledge, Confirm,
-Enable, Disable, AddComment) arrive with the write phase.
+The tab never writes a variable. Its read-only sends are the ``ConditionRefresh``
+call on the running subscription (which asks the server to publish its retained
+conditions again, storing and acknowledging nothing, so it needs no confirmation)
+and the on-demand condition-state reads. Condition state is read from the
+condition object's own variables and never inferred from an event.
+
+The five guarded condition method calls — Acknowledge, Confirm, Enable, Disable
+and AddComment — act on the one selected event: each is a single confirmed call
+of that condition's own method (resolved below the condition node by its standard
+browse name, never a NodeId the client invents), sent once and never retried. Like
+every guarded surface they sit behind the master enable (Settings → 'Allow guarded
+operations'): while it is off the buttons are disabled, a banner names the setting,
+a programmatic call still refuses and records an audit row, and the read-only
+Refresh/Read-states controls keep working. Each send then asks for its own
+confirmation.
 """
 
 from __future__ import annotations
@@ -32,8 +41,10 @@ from PySide6.QtWidgets import (
     QFileDialog,
     QHBoxLayout,
     QHeaderView,
+    QInputDialog,
     QLabel,
     QLineEdit,
+    QMessageBox,
     QPlainTextEdit,
     QPushButton,
     QSpinBox,
@@ -42,6 +53,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from ...config import AppSettings
 from ...defaults import (
     DEFAULT_EVENT_KEEP_ROWS,
     DEFAULT_EVENT_PUBLISHING_INTERVAL_MS,
@@ -55,6 +67,11 @@ from ...defaults import (
 from ...errors import InvalidNodeIdError
 from ...exporters.observation_log import write_observation_log
 from ...models import (
+    CONDITION_ACTION_LABELS,
+    CONDITION_ACTIONS,
+    STATUS_OUTCOME_UNKNOWN,
+    STATUS_PASSED,
+    STATUS_SKIPPED,
     ConditionStateSnapshot,
     EventConfig,
     EventHistoryConfig,
@@ -67,10 +84,14 @@ from ...models import (
 )
 from ...opcua.browse import parse_node_id
 from ...opcua.client_service import OpcUaService
-from ...opcua.event_service import SERVER_OBJECT_NODE_ID
+from ...opcua.event_service import SERVER_OBJECT_NODE_ID, event_id_bytes
+from ...opcua.write_service import CallOutcome
 from ...operator_text import (
+    condition_action_confirmation,
+    condition_action_result_text,
     condition_refresh_text,
     condition_state_text,
+    guarded_operations_disabled_text,
 )
 from ...recording import RecordingTap
 from ..async_runner import AsyncRunner
@@ -81,6 +102,18 @@ from ..theme import ERROR, mono_font
 from .base import WorkbenchPage
 
 _logger = logging.getLogger(__name__)
+
+
+def ask_confirmation(parent: QWidget, title: str, text: str) -> bool:
+    """Modal yes/no with the exact operation text; kept as a function so tests can stub it."""
+    answer = QMessageBox.question(
+        parent,
+        title,
+        text,
+        QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+        QMessageBox.StandardButton.No,
+    )
+    return answer == QMessageBox.StandardButton.Yes
 
 SOURCE_NODE_ID = Qt.UserRole + 11
 SOURCE_HANDLE = Qt.UserRole + 12
@@ -109,6 +142,7 @@ class EventsTab(WorkbenchPage):
         self,
         runner: AsyncRunner,
         service: OpcUaService,
+        settings: AppSettings,
         *,
         selection_provider: Callable[[], str | None] | None = None,
         recording_tap: RecordingTap | None = None,
@@ -117,6 +151,9 @@ class EventsTab(WorkbenchPage):
         super().__init__(parent)
         self._runner = runner
         self._service = service
+        #: The persisted settings; only ``guarded_operations_enabled`` is read here,
+        #: as the master gate over the five condition-method buttons.
+        self._settings = settings
         #: The capture tee installed in front of the runner's progress callback.
         #: None keeps this tab recording-free (tests, standalone use).
         self._recording_tap = recording_tap
@@ -133,6 +170,8 @@ class EventsTab(WorkbenchPage):
         self._selected_notification: EventNotification | None = None
         self._condition_busy = False
         self._stored_events = 0
+        #: The five guarded condition-method buttons, filled by ``_build_ui``.
+        self.condition_buttons: dict[str, QPushButton] = {}
 
         self._build_ui()
         self.set_connected(False)
@@ -148,17 +187,29 @@ class EventsTab(WorkbenchPage):
         layout.addWidget(title)
         layout.addWidget(
             TabNotice(
-                "One event subscription on the sources you add, stored events and an on-demand alarm "
-                "summary.",
+                "One event subscription on the sources you add, stored events, an on-demand alarm "
+                "summary and five guarded condition methods.",
                 "One event subscription on the source nodes you add explicitly (usually the Server object). The "
                 "server decides what it publishes; the fields come from the selected event type. For condition "
                 "events choose an event type such as ConditionType (i=2782) or AcknowledgeableConditionType "
                 "(i=2881). Refresh conditions asks the server once to publish the conditions it already retains "
                 "for this subscription. 'Event history' reads stored events; 'Read states' reads each condition "
                 "object's AckedState/ConfirmedState/EnabledState/Retain on demand, never inferred from an event. "
-                "No variable is written and no condition method is called.",
+                "No variable is ever written. The five condition methods (Acknowledge, Confirm, Enable, Disable, "
+                "AddComment) act on the one selected event, each as one confirmed call sent once and never "
+                "retried, and sit behind Settings → 'Allow guarded operations'.",
             )
         )
+
+        # The master-enable banner: while 'Allow guarded operations' is off, the
+        # five condition-method buttons are disabled and this line names the
+        # setting that owns them. Refresh conditions and Read states are read-only
+        # and stay available.
+        self.disabled_banner = QLabel("")
+        self.disabled_banner.setObjectName("errorLabel")
+        self.disabled_banner.setWordWrap(True)
+        self.disabled_banner.setVisible(False)
+        layout.addWidget(self.disabled_banner)
 
         source_row = QHBoxLayout()
         self.source_edit = QLineEdit(SERVER_OBJECT_NODE_ID)
@@ -353,6 +404,36 @@ class EventsTab(WorkbenchPage):
         self.refresh_conditions_btn.setEnabled(False)
         details_header.addWidget(self.refresh_conditions_btn)
         details_layout.addLayout(details_header)
+
+        # The five guarded condition methods of the one selected event. Each is a
+        # single confirmed call of the condition's own method on the same EventId;
+        # the method is resolved below the condition node by its standard browse
+        # name, so a condition that does not expose one simply refuses. They sit
+        # behind the master enable (see ``_update_condition_buttons``).
+        condition_row = QHBoxLayout()
+        condition_row.addWidget(QLabel("Condition actions:"))
+        condition_tooltips = {
+            "acknowledge": "Calls the condition's Acknowledge method once, after an explicit confirmation.",
+            "confirm": "Calls the condition's Confirm method once: confirms an acknowledged condition event.",
+            "enable": "Calls the condition's Enable method once so the server may report its events again.",
+            "disable": "Calls the condition's Disable method once; the condition stops reporting events.",
+            "comment": "Calls the condition's AddComment method once with the text you enter.",
+        }
+        for action in CONDITION_ACTIONS:
+            button = QPushButton(f"{CONDITION_ACTION_LABELS[action]}…")
+            button.setToolTip(
+                condition_tooltips[action]
+                + " Needs an event subscription whose event type selects condition fields "
+                "(ConditionType or a subtype), and Settings → 'Allow guarded operations'."
+            )
+            button.clicked.connect(
+                lambda _checked=False, selected=action: self._on_condition_action(selected)
+            )
+            button.setEnabled(False)
+            self.condition_buttons[action] = button
+            condition_row.addWidget(button)
+        condition_row.addStretch(1)
+        details_layout.addLayout(condition_row)
 
         self.details_view = QPlainTextEdit()
         self.details_view.setReadOnly(True)
@@ -1011,6 +1092,21 @@ class EventsTab(WorkbenchPage):
 
     # -- condition methods and refresh -------------------------------------
     def _update_condition_buttons(self) -> None:
+        notification = self._selected_notification
+        has_identity = (
+            notification is not None
+            and bool(notification.condition_node_id)
+            and event_id_bytes(notification.event_id) is not None
+        )
+        # The five condition methods are guarded sends: they follow the master
+        # enable as well as the selection. Refresh conditions and Read states are
+        # read-only and stay available while the enable is off.
+        guarded = bool(self._settings.guarded_operations_enabled)
+        can_call = (
+            has_identity and self._connected and guarded and not self._condition_busy and not self._busy
+        )
+        for button in self.condition_buttons.values():
+            button.setEnabled(can_call)
         self.refresh_conditions_btn.setEnabled(
             self._connected and self._running and not self._condition_busy and not self._busy
         )
@@ -1020,6 +1116,159 @@ class EventsTab(WorkbenchPage):
             and not self._busy
             and bool(self._condition_node_ids())
         )
+        # A disabled send must always say which setting owns it (see
+        # operator_text.guarded_operations_disabled_text).
+        show_banner = self._connected and not guarded
+        self.disabled_banner.setVisible(show_banner)
+        if show_banner:
+            self.disabled_banner.setText(
+                guarded_operations_disabled_text("Condition Acknowledge, Confirm, Enable, Disable and AddComment")
+            )
+
+    def refresh_master_enable(self) -> None:
+        """Re-read the master enable after a settings change.
+
+        The window calls this when Settings → "Allow guarded operations" is
+        toggled, so the five condition-method buttons and the disabled banner
+        follow the shared ``AppSettings`` object without a rebuild. The read-only
+        Refresh/Read-states controls are unaffected.
+        """
+        self._update_condition_buttons()
+
+    def _master_enable_off(self, action: str) -> bool:
+        """Refuse a guarded condition call while the master enable is off.
+
+        The buttons are already disabled in that state; this is the second half
+        of the gate so a programmatic call cannot send either. It names the
+        setting and records the refusal as audit evidence — a blocked send is
+        never silent.
+        """
+        if bool(self._settings.guarded_operations_enabled):
+            return False
+        text = guarded_operations_disabled_text(action)
+        self._set_status(text, error=True)
+        self._note_audit(action, STATUS_SKIPPED, detail=text)
+        return True
+
+    def _note_audit(self, operation: str, outcome: str, *, target: str = "", detail: str = "") -> None:
+        """Record one guarded-operation outcome on the session recording.
+
+        The page owns no recorder: the workspace injects the tap (the same tee
+        the monitor and write pages use). A page without one (a bare unit test)
+        simply keeps no audit row.
+        """
+        tap = getattr(self, "_recording_tap", None)
+        if tap is None:
+            return
+        tap.note_audit(
+            "guarded-operation",
+            operation,
+            outcome,
+            target=target,
+            detail=detail,
+            authority="operator-dialog",
+        )
+
+    def _on_condition_action(self, action: str) -> None:
+        """Ask for a comment and a confirmation, then send exactly one condition method call."""
+        label = CONDITION_ACTION_LABELS.get(action, action)
+        if self._master_enable_off(f"Condition {label}"):
+            return
+        if self._condition_busy or self._busy:
+            return
+        notification = self._selected_notification
+        if notification is None:
+            self._set_status("Select an event first.", error=True)
+            return
+        if not notification.condition_node_id or event_id_bytes(notification.event_id) is None:
+            self._set_status(
+                f"This event carries no condition identity or EventId; {label} cannot be called. "
+                "Use an event type such as ConditionType when starting the subscription.",
+                error=True,
+            )
+            return
+
+        comment = self._ask_condition_comment(label)
+        if comment is None:
+            self._set_status(f"{label} was cancelled; nothing was sent.")
+            return
+        if action == "comment" and not comment.strip():
+            self._set_status("A comment cannot be empty; nothing was sent.", error=True)
+            return
+        text = condition_action_confirmation(
+            action=action,
+            endpoint_url=self._endpoint_url,
+            condition_node_id=notification.condition_node_id,
+            event_id=notification.event_id,
+            comment=comment,
+        )
+        if not ask_confirmation(self, f"Confirm {label.lower()} condition", text):
+            self._set_status(f"{label} was cancelled; nothing was sent.")
+            return
+
+        self._condition_busy = True
+        self._update_condition_buttons()
+        condition_node_id = notification.condition_node_id
+        event_id = notification.event_id
+        self._set_status(f"Calling {label} on {condition_node_id}…")
+
+        def done(outcome: CallOutcome) -> None:
+            self._condition_busy = False
+            self._update_condition_buttons()
+            if self._closed:
+                return
+            self._note_audit(
+                f"Condition {label}",
+                outcome.status,
+                target=condition_node_id,
+                detail=outcome.detail or "",
+            )
+            if outcome.status == STATUS_PASSED:
+                self._set_status(f"{label} on condition {condition_node_id} was sent once.")
+                self.report_ready.emit(
+                    condition_action_result_text(
+                        action=action, condition_node_id=condition_node_id, event_id=event_id
+                    )
+                )
+                return
+            self._set_status(f"{label} was not accepted: {outcome.detail or outcome.status}", error=True)
+            self.report_ready.emit(
+                f"{label} on {condition_node_id} was not accepted ({outcome.status}): "
+                f"{outcome.detail or 'no detail'}."
+            )
+
+        def failed(message: str) -> None:
+            self._condition_busy = False
+            self._update_condition_buttons()
+            if self._closed:
+                return
+            self._note_audit(
+                f"Condition {label}", STATUS_OUTCOME_UNKNOWN, target=condition_node_id, detail=message
+            )
+            self._set_status(f"{label} failed: {message}", error=True)
+            self.report_ready.emit(f"{label} on {condition_node_id} failed: {message}.")
+
+        self._submit(
+            lambda: self._service.condition_action(
+                condition_node_id,
+                event_id,
+                comment,
+                action=action,
+                reference=f"events-tab {label.lower()} {condition_node_id}",
+            ),
+            on_done=done,
+            on_error=failed,
+        )
+
+    def _ask_condition_comment(self, label: str) -> str | None:
+        """Ask for the comment argument; ``None`` means the operator cancelled."""
+        required = " (required for AddComment)" if label == "Add comment" else " (optional)"
+        text, accepted = QInputDialog.getText(
+            self,
+            f"{label} condition",
+            f"Comment{required}, sent as the LocalizedText argument:",
+        )
+        return str(text) if accepted else None
 
     def _on_refresh_conditions(self) -> None:
         """Call ConditionRefresh once on the running subscription; no dialog, no retry."""

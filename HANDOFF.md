@@ -17,10 +17,11 @@ Phase 0, Phase 1 and **Phase 2 are complete** (ten increments: bounded download 
   read; a bounded raw history read; a trend view of the values already read; read-only functional
   checks with versioned JSON/HTML reports; NodeSet2 export/import). **Phase 3 is in progress**: the
   settings registry with its searchable editor, the command registry with its palette and the
-  File-menu project save/open, the bounded Log dock, focus/accessibility and the system theme have
-  landed; side-by-side sessions are next.
+  File-menu project save/open, the bounded Log dock, focus/accessibility, the system theme and
+  multiple switchable sessions have landed; one page set per session (true side-by-side panes) is
+  next.
 
-- 233 tests pass (164 unit, 69 integration) in ~107 s; ruff and mypy are clean; the customization
+- 236 tests pass (164 unit, 72 integration) in ~96 s; ruff and mypy are clean; the customization
   validator exits 0.
 - `uv run opcua-workbench --version` prints `0.1.0`.
 - `QT_QPA_PLATFORM=offscreen uv run opcua-workbench --self-check` starts and exits cleanly.
@@ -51,7 +52,7 @@ Phase 0, Phase 1 and **Phase 2 are complete** (ten increments: bounded download 
 | `uv run ruff check src tests scripts` | All checks passed |
 | `uv run mypy` | Success, 24 source files |
 | `uv run pytest tests/unit -q` | 164 passed |
-| `QT_QPA_PLATFORM=offscreen uv run pytest -q` | 233 passed |
+| `QT_QPA_PLATFORM=offscreen uv run pytest -q` | 236 passed |
 | `python3 scripts/validate_customizations.py` | customizations ok |
 | `uv run opcua-workbench --version` | `0.1.0` |
 | `QT_QPA_PLATFORM=offscreen uv run opcua-workbench --self-check` | exit 0 |
@@ -72,8 +73,9 @@ Phase 0, Phase 1 and **Phase 2 are complete** (ten increments: bounded download 
 
 ## Next actions
 
-1. Phase 3 continued: side-by-side sessions (the editor grid already supports split panes; the
-   window still opens one session) — following the module map in `PLAN.md`.
+1. Phase 3 continued: a session per editor pane (the grid and the session list support it; the pages
+   still read `manager.active`, so each session needs its own page set) — following the module map
+   in `PLAN.md`.
 2. Then Phase 4 (recording) and Phase 5 (guarded writes and the Qt-free CLIs).
 3. Add the certificate-approval flow before claiming any secure workflow.
 4. Keep the layering tests growing with every new pure module.

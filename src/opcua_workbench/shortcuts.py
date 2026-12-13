@@ -90,6 +90,7 @@ def standard_registry() -> CommandRegistry:
     return CommandRegistry(
         (
             CommandSpec("help.command_palette", "Show all commands…", "Help", "Ctrl+Shift+P"),
+            CommandSpec("file.new_session", "New session", "File", "Ctrl+N"),
             CommandSpec("file.open_project", "Open a project…", "File", "Ctrl+O"),
             CommandSpec("file.save_project", "Save the project", "File", "Ctrl+S"),
             CommandSpec("file.save_project_as", "Save the project as…", "File"),
@@ -100,6 +101,8 @@ def standard_registry() -> CommandRegistry:
             CommandSpec("view.toggle_log", "Toggle the Log dock", "View"),
             CommandSpec("view.focus_cycle", "Move focus to the next region", "View", "F6"),
             CommandSpec("view.focus_cycle_back", "Move focus to the previous region", "View", "Shift+F6"),
+            CommandSpec("view.next_session", "Switch to the next session", "View"),
+            CommandSpec("view.previous_session", "Switch to the previous session", "View"),
             CommandSpec(f"{GOTO_PREFIX}sessions", "Go to Sessions", "Go", "Alt+1"),
             CommandSpec(f"{GOTO_PREFIX}address_space", "Go to Address space", "Go", "Alt+2"),
             CommandSpec(f"{GOTO_PREFIX}compare", "Go to Compare", "Go", "Alt+3"),

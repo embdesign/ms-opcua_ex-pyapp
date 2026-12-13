@@ -7,6 +7,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Phase 3 (seventh increment): several sessions in one window — **File → New session** (`Ctrl+N`)
+  creates and activates one, **View → Switch to the next/previous session** moves between them, and
+  the Sessions page follows the active session. Creating or switching connects nothing and shutdown
+  releases every session. One page set is shown at a time.
 - Phase 3 (sixth increment): a **System** theme choice that follows the OS colour scheme through
   `QStyleHints.colorScheme()` (dark when the platform says nothing) and re-applies when the platform
   reports a change. `apply_theme` records both the applied palette and the setting.
@@ -102,11 +106,11 @@ All notable changes to this project are documented here. The format follows
 - Demo server with `opcua-wb-demo-server`, plus `--version` and `--self-check` flags on the GUI.
 - CI workflow (ruff, mypy, validator, unit matrix 3.11–3.13, offscreen Linux suite, Windows unit)
   and the Qt runtime composite action.
-- 233 unit and integration tests (164 unit, 69 integration), including the end-to-end GUI slices,
+- 236 unit and integration tests (164 unit, 72 integration), including the end-to-end GUI slices,
   the streaming monitor and event cases, the condition-state and history reads, the trend view, the
   functional checks, the NodeSet2 round-trip, the settings editor, the command palette, the project
-  round trip, the log bound, focus cycling, the accessible names, the theme resolution, plus the Qt
-  stability guard.
+  round trip, the log bound, focus cycling, the accessible names, the theme resolution, session
+  creation/switching, plus the Qt stability guard.
 ### Security
 
 - Passwords and private-key passwords are memory-only, redacted in logs, and refused by every

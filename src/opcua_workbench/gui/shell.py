@@ -174,6 +174,8 @@ class WorkbenchWindow(QMainWindow):
 
     def _build_menus(self) -> None:
         file_menu = self.menuBar().addMenu("&File")
+        file_menu.addAction(self._command_actions["file.new_session"])
+        file_menu.addSeparator()
         for command_id in (
             "file.open_project",
             "file.save_project",
@@ -191,6 +193,9 @@ class WorkbenchWindow(QMainWindow):
         view_menu.addAction(self._docks[LOG_DOCK_ID].toggleViewAction())
         view_menu.addSeparator()
         for command_id in ("view.focus_cycle", "view.focus_cycle_back"):
+            view_menu.addAction(self._command_actions[command_id])
+        view_menu.addSeparator()
+        for command_id in ("view.next_session", "view.previous_session"):
             view_menu.addAction(self._command_actions[command_id])
 
         go_menu = self.menuBar().addMenu("&Go")
@@ -228,6 +233,15 @@ class WorkbenchWindow(QMainWindow):
             return False
         if command_id == "file.quit":
             self.close()
+            return True
+        if command_id == "file.new_session":
+            self.new_session()
+            return True
+        if command_id == "view.next_session":
+            self.cycle_session(1)
+            return True
+        if command_id == "view.previous_session":
+            self.cycle_session(-1)
             return True
         if command_id == "file.open_project":
             self.choose_open_project()
@@ -348,6 +362,9 @@ class WorkbenchWindow(QMainWindow):
         if context is not None:
             context.connection_changed.connect(self._on_connection_changed)
         self._refresh_session_label()
+        sessions_page = self._pages.get("sessions")
+        if isinstance(sessions_page, SessionsPage):
+            sessions_page.set_context(context)
         settings_page = self._pages.get("settings")
         if isinstance(settings_page, SettingsPage):
             settings_page.refresh()
@@ -474,6 +491,28 @@ class WorkbenchWindow(QMainWindow):
     def _on_details_error(self, node_id: str, message: str) -> None:
         self.inspector.show_error(node_id, message)
         self._set_status(f"Reading {node_id} failed: {message}")
+
+    # -- sessions ---------------------------------------------------------
+    def new_session(self) -> SessionContext:
+        """Create and activate a session; a new session is never connected."""
+        context = self._manager.create_session()
+        self._manager.activate(context)
+        self._set_status(
+            f"Session {context.session_id} created and active. Nothing was connected."
+        )
+        return context
+
+    def cycle_session(self, step: int) -> SessionContext | None:
+        sessions = self._manager.sessions
+        if len(sessions) < 2:
+            self._set_status("Only one session is open; create another with New session.")
+            return self._manager.active
+        active = self._manager.active
+        index = sessions.index(active) if active in sessions else 0
+        target = sessions[(index + step) % len(sessions)]
+        self._manager.activate(target)
+        self._set_status(f"Active session {target.session_id}. Nothing was connected by the switch.")
+        return target
 
     # -- project ----------------------------------------------------------
     @property

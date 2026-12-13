@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import functools
 import logging
+from contextlib import suppress
 
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
@@ -139,6 +140,17 @@ class SessionsPage(QWidget):
     @property
     def session_context(self) -> SessionContext:
         return self._context
+
+    def set_context(self, context: SessionContext | None) -> None:
+        """Follow the window's active session; switching never connects or sends."""
+        if context is None or context is self._context:
+            return
+        with suppress(RuntimeError, TypeError):
+            self._context.connection_changed.disconnect(self._on_connection_changed)
+        self._context = context
+        context.connection_changed.connect(self._on_connection_changed)
+        self._refresh()
+        self._set_status(f"Active session {context.session_id}. Nothing was connected by the switch.")
 
     def _url(self) -> str:
         return self.endpoint_edit.text().strip()

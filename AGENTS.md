@@ -30,9 +30,11 @@ it, never import it, never edit it. The DCP project is likewise untouched. The s
   (endpoint, start node and page only — no credentials, no geometry, and a load connects nothing).
   The Log dock is a bounded model-backed view whose dropped rows are counted and named. `F6`/`Shift+F6`
   cycle focus across the visible regions and the main regions carry accessible names, and the
-  `system` theme follows the OS colour scheme while the window runs. 164 unit and 69 integration
-  tests pass, ruff and mypy are clean and the customization validator exits 0. Side-by-side sessions
-  are next; do not advertise a later phase as done before its gates are green.
+  `system` theme follows the OS colour scheme while the window runs, and a window can hold several
+  sessions (New session, switch next/previous) with the active one followed by every page. 164 unit
+  and 72 integration tests pass, ruff and mypy are clean and the customization validator exits 0.
+  True side-by-side panes per session are next; do not advertise a later phase as done before its
+  gates are green.
 
 ## Commands (verified)
 
@@ -127,6 +129,12 @@ uv run opcua-wb-demo-server                   # local demo server on a free port
   `QStyleHints.colorScheme()` (dark when the platform states nothing) and `apply_theme` records both
   the applied palette (`workbench_theme`) and the setting (`workbench_theme_setting`). No behaviour,
   layout or text may depend on a theme.
+- **Sessions are created and switched in one place.** `SessionManager` owns the list;
+  `WorkbenchWindow.new_session`/`cycle_session` (commands `file.new_session`, `view.next_session`,
+  `view.previous_session`) are the only window paths, and `SessionsPage.set_context` is how the page
+  follows the active session. Creating or switching a session performs **no device activity**, and
+  `manager.shutdown()` releases every session. One visible page set remains: pages read
+  `manager.active`, so a session per pane is still to come.
 - **Trends are views, never queries.** `trend.py` (pure) extracts the single numbers from a
   `HistoryResult` it is given, counts what it skipped (arrays, structures, unparsable text) and sets
   `time_based` only when every point has a timestamp; `gui/trend_chart.py` only paints that series.

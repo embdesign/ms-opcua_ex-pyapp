@@ -157,6 +157,13 @@ dock geometry only. A project document records endpoints, start nodes and the op
 credentials and never geometry. **Hiding a panel, loading a layout or opening a project never
 connects, disconnects or subscribes.**
 
+### Several sessions
+
+**File → New session** (`Ctrl+N`) adds a session and makes it active; **View → Switch to the next /
+previous session** moves between them, and every page then acts on the active session. Creating or
+switching a session connects nothing — press **Connect** on the Sessions page for the session you
+want to use. (One page set is shown at a time; a session per pane is not built yet.)
+
 ### Projects
 
 **File → Save the project** (or `Ctrl+S`) writes a small JSON document with the session's endpoint,

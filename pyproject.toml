@@ -115,6 +115,7 @@ files = [
     "src/opcua_workbench/layouts.py",
     "src/opcua_workbench/settings_registry.py",
     "src/opcua_workbench/shortcuts.py",
+    "src/opcua_workbench/sequence_document.py",
 ]
 check_untyped_defs = true
 ignore_missing_imports = true

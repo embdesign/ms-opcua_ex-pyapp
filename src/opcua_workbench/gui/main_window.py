@@ -82,6 +82,7 @@ _GLYPHS = {
     "history": "🕒",
     "write": "✎",
     "tests": "✔",
+    "sequences": "⛓",
     "export": "⤓",
     "recording": "⏺",
     "monitors": "☰",
@@ -445,11 +446,12 @@ class MainWindow(QMainWindow):
         if "show_tab_descriptions" in changed:
             self._apply_show_descriptions()
         if "guarded_operations_enabled" in changed:
-            # The Write & call pages follow the master enable live: the shared
+            # The guarded pages follow the master enable live: the shared
             # AppSettings object already holds the new value, each page only has
             # to re-apply it to its buttons and its banner.
             for workspace in self.workspaces:
                 workspace.write_page.refresh_master_enable()
+                workspace.sequences_page.refresh_master_enable()
         if "log_level" in changed:
             self._on_message(
                 f"Log level '{self._settings.log_level}' takes effect on the next start.", 6000
@@ -985,6 +987,10 @@ class MainWindow(QMainWindow):
     @property
     def tests_page(self):
         return self.workspaces[0].tests_page
+
+    @property
+    def sequences_page(self):
+        return self.workspaces[0].sequences_page
 
     @property
     def export_page(self):

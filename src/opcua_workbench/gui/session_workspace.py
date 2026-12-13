@@ -1,4 +1,4 @@
-"""One OPC UA session: its own service, connection state and ten pages.
+"""One OPC UA session: its own service, connection state and eleven pages.
 
 The window shell (:class:`~opcua_workbench.gui.main_window.MainWindow`) hosts any
 number of these workspaces. Each workspace owns an independent
@@ -44,6 +44,7 @@ from .tabs.export_tab import ExportTab
 from .tabs.history_tab import HistoryTab
 from .tabs.monitor_tab import MonitorTab
 from .tabs.recording_tab import RecordingTab
+from .tabs.sequences_tab import SequencesPage
 from .tabs.server_tab import ServerTab
 from .tabs.tests_tab import TestsTab
 from .tabs.write_tab import WriteCallTab
@@ -53,7 +54,8 @@ _logger = logging.getLogger(__name__)
 #: (page id, tooltip) in activity-bar order for the session pages. The window
 #: shell adds the window-level pages (all monitors, compare, logs) around these.
 #: The order follows an on-site walk of the device: connect, check the server,
-#: browse, observe, events, history, act (write & call), verify, report.
+#: browse, observe, events, history, act (write & call), verify, run (sequences),
+#: report.
 SESSION_PAGES: tuple[tuple[str, str], ...] = (
     ("connection", "Connection"),
     ("server", "Server"),
@@ -63,6 +65,7 @@ SESSION_PAGES: tuple[tuple[str, str], ...] = (
     ("history", "History"),
     ("write", "Write & call"),
     ("tests", "Tests"),
+    ("sequences", "Sequences"),
     ("export", "Export"),
     ("recording", "Recording"),
 )
@@ -155,6 +158,12 @@ class SessionWorkspace(QWidget):
         self.tests_page = TestsTab(
             runner, service, settings, self, selection_provider=self.browser_page.current_node_id
         )
+        # The second guarded page: a run or a gate release sits behind the master
+        # enable; a dry run always stays available and sends nothing. It tees its
+        # runs to the session recording and builds/sends nothing on construction.
+        self.sequences_page = SequencesPage(
+            runner, service, settings, recording_tap=self._recording_tap, parent=self
+        )
         self.export_page = ExportTab(
             runner, service, settings, self, selection_provider=self.browser_page.current_node_id
         )
@@ -178,6 +187,7 @@ class SessionWorkspace(QWidget):
             "history": self.history_page,
             "write": self.write_page,
             "tests": self.tests_page,
+            "sequences": self.sequences_page,
             "export": self.export_page,
             "recording": self.recording_page,
         }
@@ -342,6 +352,7 @@ class SessionWorkspace(QWidget):
         self.export_page.export_finished.connect(self._report)
         self.tests_page.report_ready.connect(self._report)
         self.events_page.report_ready.connect(self._report)
+        self.sequences_page.report_ready.connect(self._report)
         # Operation audits: what the operator ran and how it ended, stored once
         # per press by the recording layer. The guarded-operation kind is
         # emitted once the guarded pages (Write & call, Sequences) land.
@@ -454,8 +465,9 @@ class SessionWorkspace(QWidget):
         """Capture this session's configuration and editor state for a project file.
 
         The Events and History pages are deliberately absent: their rows are live
-        session state, like the monitor log itself. The sequence state stays default
-        until the guarded write surfaces exist (Phase 5).
+        session state, like the monitor log itself. The sequence state records only
+        the document path and the operator's inputs — opening a project never loads
+        or runs a sequence.
         """
         return ProjectSession(
             name=(name or self._title).strip() or self._title,
@@ -465,6 +477,7 @@ class SessionWorkspace(QWidget):
             export=self.export_page.export_state(),
             monitor=self.monitor_page.monitor_state(),
             tests=self.tests_page.tests_state(),
+            sequence=self.sequences_page.sequence_state(),
         )
 
     def apply_project_state(self, session: ProjectSession) -> None:
@@ -474,6 +487,7 @@ class SessionWorkspace(QWidget):
         self.export_page.apply_export_state(session.export)
         self.monitor_page.apply_monitor_state(session.monitor)
         self.tests_page.apply_tests_state(session.tests)
+        self.sequences_page.apply_sequence_state(session.sequence)
         if not self.show_page(session.active_page):
             self.show_page("connection")
 
@@ -496,6 +510,7 @@ class SessionWorkspace(QWidget):
             self.history_page,
             self.write_page,
             self.tests_page,
+            self.sequences_page,
             self.export_page,
         )
 

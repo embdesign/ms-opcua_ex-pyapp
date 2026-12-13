@@ -66,11 +66,14 @@ def test_every_page_has_a_bound_jump_command_and_the_bar_shows_it(qapp, tmp_path
                 assert command is None
         # The View menu's page rows carry the same shortcut the registry holds.
         assert window._page_jump_actions["connection"].shortcut().toString() == "Alt+1"
-        # Write & call is the seventh session page; Export is the ninth and takes
-        # the last number key. Recording now sits beyond Alt+9: it keeps a plain
-        # View-menu row and an activity-bar button, but no Alt+N command.
+        # Write & call is the seventh session page (Alt+7); Sequences is the
+        # ninth and takes the last number key. Export and Recording now sit
+        # beyond Alt+9: they keep a plain View-menu row and an activity-bar
+        # button, but no Alt+N command.
         assert window._page_jump_actions["write"].shortcut().toString() == "Alt+7"
-        assert window._page_jump_actions["export"].shortcut().toString() == "Alt+9"
+        assert window._page_jump_actions["sequences"].shortcut().toString() == "Alt+9"
+        assert window.commands.get("view.page.jump.export") is None
+        assert "export" not in window._page_jump_actions  # keeps a plain menu row
         assert window.commands.get("view.page.jump.recording") is None
         assert "recording" not in window._page_jump_actions  # keeps a plain menu row
     finally:
@@ -84,8 +87,9 @@ def test_a_jump_command_shows_its_page(qapp, tmp_path, monkeypatch) -> None:
         assert window.commands.trigger("view.page.jump.browser") is True
         assert window.current_page_id() == "browser"
         assert window._page_buttons["browser"].isChecked()
-        # The last two pages (Compare, Logs) sit beyond Alt+9: no jump command,
-        # still reachable through the bar, the View menu and Ctrl+PgUp/PgDn.
+        # The pages beyond Alt+9 (Export, Recording, Compare, Logs) have no jump
+        # command, and are still reachable through the bar, the View menu and
+        # Ctrl+PgUp/PgDn.
         assert window.commands.get("view.page.jump.logs") is None
         window._show_page("logs")
         assert window.current_page_id() == "logs"

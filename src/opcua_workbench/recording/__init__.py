@@ -1,0 +1,38 @@
+"""Recording storage core: schema, row records and the one writing thread.
+
+This package is pure: it imports neither ``asyncua`` nor Qt, and nothing here
+contacts a server. A recording is a document on disk; the live tap that feeds it
+belongs to the protocol layer, and replay never constructs a client.
+"""
+
+from __future__ import annotations
+
+from .records import (
+    COLUMNS,
+    AuditRow,
+    EventRow,
+    GapRow,
+    TransitionRow,
+    ValueRow,
+    redact_row,
+)
+from .schema import FORMAT, SCHEMA_VERSION, VERSION, check_document, connect, meta
+from .store import RecordingStore, StoreStats
+
+__all__ = [
+    "COLUMNS",
+    "FORMAT",
+    "SCHEMA_VERSION",
+    "VERSION",
+    "AuditRow",
+    "EventRow",
+    "GapRow",
+    "RecordingStore",
+    "StoreStats",
+    "TransitionRow",
+    "ValueRow",
+    "check_document",
+    "connect",
+    "meta",
+    "redact_row",
+]

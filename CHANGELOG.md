@@ -7,6 +7,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Phase 4 (first increment): the recording storage core (`recording/schema.py`, `records.py`,
+  `store.py`) — a versioned SQLite WAL document with one writer thread, transactional batches, a
+  bounded queue that drops the newest row, `committed + dropped == offered`, and a persisted `gaps`
+  row for every drop. Event fields are redacted before they are stored. The format is documented in
+  `docs/recording-format.md`.
 - Phase 3 (ninth increment, phase complete): a **full page set per session** — Sessions, Address
   space and every tool editor (server status, export, monitor, events, condition state, history,
   checks) are created per session through `gui/pages/binding.py::bind_context` and keyed
@@ -114,11 +119,12 @@ All notable changes to this project are documented here. The format follows
 - Demo server with `opcua-wb-demo-server`, plus `--version` and `--self-check` flags on the GUI.
 - CI workflow (ruff, mypy, validator, unit matrix 3.11–3.13, offscreen Linux suite, Windows unit)
   and the Qt runtime composite action.
-- 237 unit and integration tests (164 unit, 73 integration), including the end-to-end GUI slices,
+- 244 unit and integration tests (171 unit, 73 integration), including the end-to-end GUI slices,
   the streaming monitor and event cases, the condition-state and history reads, the trend view, the
   functional checks, the NodeSet2 round-trip, the settings editor, the command palette, the project
   round trip, the log bound, focus cycling, the accessible names, the theme resolution, session
-  creation/switching, per-session page isolation, plus the Qt stability guard.
+  creation/switching, per-session page isolation, the recording store's conservation and gaps,
+  plus the Qt stability guard.
 ### Security
 
 - Passwords and private-key passwords are memory-only, redacted in logs, and refused by every

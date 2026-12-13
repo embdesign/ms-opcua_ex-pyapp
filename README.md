@@ -8,7 +8,9 @@ own status instead of pretending an unreadable fact is empty.
 the read-only engineering workflows (bounded download, JSON/CSV/NodeSet2 export/import, comparison,
 diagnostics, live monitor, live events, condition state, history, trends, checks and reports) are in
 place. Nothing in this build writes to a device; activities whose phase has not landed (Recordings,
-Sequences) say exactly what is missing. Recording and guarded writes are Phase 4 and 5.
+Sequences) say exactly what is missing. Phase 4 (recording) has started with its storage core — a
+versioned SQLite WAL document; the live tap, replay and export are not built yet. Guarded writes are
+Phase 5.
 
 ## Requirements
 

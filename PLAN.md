@@ -236,7 +236,8 @@ src/opcua_workbench/
 - **Phase 3**: complete — settings registry and searchable editor, command palette and shortcut
   report, projects, model/view logs, focus/accessibility, system theme, switchable sessions, a full
   page set per session (multi-monitor behaviour unverified on this host).
-- **Phase 4**: SQLite WAL recording, drop-newest backpressure with gap evidence, offline replay.
+- **Phase 4**: SQLite WAL storage core (landed), the live tap, the recording page, replay,
+  retention and streamed export.
 - **Phase 5**: guarded writes/calls, sequences, Qt-free CLIs, architecture tests.
 - **Phase 6**: full gates, Windows tests, bundles, release workflow, native checks.
 
@@ -331,3 +332,13 @@ src/opcua_workbench/
   isolated node lists and the switch back to the first session.
 - Not exercised on this host: native multi-monitor behaviour (single-display Linux); everything else
   in the Phase 3 contract is covered.
+
+**Phase 4 — first increment (2026-12-13)**
+
+- `recording/` (pure): `schema.py` (versioned SQLite WAL document; `meta` identity, `batches`
+  durability witness, row tables, `gaps`), `records.py` (row dataclasses plus `redact_row`) and
+  `store.py` (`RecordingStore`: one writer thread, transactional batches, bounded queue that drops
+  the newest row, `committed + dropped == offered`, gap evidence persisted). Format documented in
+  `docs/recording-format.md`.
+- Tests: 171 unit + 73 integration (244 total), including WAL identity, the newer/foreign document
+  refusals, batch conservation, the drop-newest case with its gap row and the redacted event fields.

@@ -151,6 +151,9 @@ uv run opcua-wb-demo-server                   # local demo server on a free port
 - **One composition root.** `opcua/service.py` (`WorkbenchService`) is the only place that wires a
   session's client, readers and caches together. GUI pages and, later, the CLIs must not rebuild
   that wiring.
+- **One recording writer** (Phase 4). `recording/` owns the SQLite WAL database: one writer thread,
+  transactional batches, bounded drop-newest backpressure with persisted gap evidence. Replay and
+  offline analysis never construct a client and never contact a server.
 - **One async bridge.** Only `gui/async_runner.py` bridges asyncio and Qt. Widgets never `await`;
   all OPC UA work runs on the single worker loop and results arrive as plain dataclasses through
   queued signals. Blocking file work goes through `submit_call()`.

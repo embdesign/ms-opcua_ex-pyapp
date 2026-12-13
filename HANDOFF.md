@@ -17,12 +17,13 @@ Phase 0, Phase 1 and **Phase 2 are complete** (ten increments: bounded download 
   read; a bounded raw history read; a trend view of the values already read; read-only functional
   checks with versioned JSON/HTML reports; NodeSet2 export/import). **Phase 3 is in progress**: the
   settings registry with its searchable editor, the command registry with its palette and the
-  Phase 3 is **complete**: settings registry and editor, command registry and palette, projects,
-  the bounded Log dock, focus/accessibility, the system theme, switchable sessions and a full page
-  set per session. Native multi-monitor behaviour is the only Phase 3 item this host cannot
-  exercise. Phase 4 (SQLite WAL recording and offline analysis) is next.
+  Phase 3 is **complete** (settings registry, command palette, projects, bounded Log dock,
+  focus/accessibility, system theme, switchable sessions, a full page set per session; native
+  multi-monitor behaviour is the only untested item). **Phase 4 has started**: the `recording/`
+  storage core is in place (`docs/recording-format.md`); the live tap, recording page, replay and
+  export are next.
 
-- 237 tests pass (164 unit, 73 integration) in ~141 s; ruff and mypy are clean; the customization
+- 244 tests pass (171 unit, 73 integration) in ~168 s; ruff and mypy are clean; the customization
   validator exits 0.
 - `uv run opcua-workbench --version` prints `0.1.0`.
 - `QT_QPA_PLATFORM=offscreen uv run opcua-workbench --self-check` starts and exits cleanly.
@@ -51,9 +52,9 @@ Phase 0, Phase 1 and **Phase 2 are complete** (ten increments: bounded download 
 | Command | Result |
 |---|---|
 | `uv run ruff check src tests scripts` | All checks passed |
-| `uv run mypy` | Success, 24 source files |
-| `uv run pytest tests/unit -q` | 164 passed |
-| `QT_QPA_PLATFORM=offscreen uv run pytest -q` | 237 passed |
+| `uv run mypy` | Success, 28 source files |
+| `uv run pytest tests/unit -q` | 171 passed |
+| `QT_QPA_PLATFORM=offscreen uv run pytest -q` | 244 passed |
 | `python3 scripts/validate_customizations.py` | customizations ok |
 | `uv run opcua-workbench --version` | `0.1.0` |
 | `QT_QPA_PLATFORM=offscreen uv run opcua-workbench --self-check` | exit 0 |
@@ -74,9 +75,8 @@ Phase 0, Phase 1 and **Phase 2 are complete** (ten increments: bounded download 
 
 ## Next actions
 
-1. Phase 4 (recording): `recording/` storage core first (schema, records, one writer thread,
-   drop-newest backpressure with gap evidence), then the recording page, then replay and export —
-   following the module map in `PLAN.md`.
+1. Phase 4 continued: the live tap (a monitor subscription tee that feeds `RecordingStore`), the
+   recording page, then replay, retention and streamed JSON/CSV export.
 2. Then Phase 5 (guarded writes, sequences and the Qt-free CLIs).
 3. Add the certificate-approval flow before claiming any secure workflow.
 4. Keep the layering tests growing with every new pure module.

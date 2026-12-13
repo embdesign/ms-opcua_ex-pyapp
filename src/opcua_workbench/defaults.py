@@ -88,6 +88,12 @@ DEFAULT_EVENT_KEEP_ROWS = 2_000
 MIN_EVENT_KEEP_ROWS = 100
 MAX_EVENT_KEEP_ROWS = 50_000
 
+#: Recording writer (Phase 4): rows per transaction, the bounded queue that
+#: decides when the newest row is dropped, and how often an idle writer flushes.
+RECORDING_BATCH_ROWS = 200
+RECORDING_MAX_PENDING_ROWS = 20_000
+RECORDING_FLUSH_INTERVAL_S = 0.5
+
 #: Named layouts: a name is a short label, not a path.
 MAX_LAYOUT_NAME_LENGTH = 60
 DEFAULT_LAYOUT_NAME = "default"

@@ -32,8 +32,11 @@ from ..models import (
     ServerStatusSnapshot,
     SessionState,
     TraversalConfig,
+    WriteAuthority,
+    WritePreview,
+    WriteResult,
 )
-from . import checks, condition_state, diagnostics, history_service, node_reader, traversal
+from . import checks, condition_state, diagnostics, history_service, node_reader, traversal, write_service
 from .client_factory import discover as discover_impl
 from .client_factory import fingerprint_of, normalise_url, open_session, safe_disconnect, select_endpoint
 from .event_session import EventCallback, LiveEvents
@@ -237,6 +240,27 @@ class WorkbenchService:
         if session is None:
             raise ConnectionFailedError("The session is not open on the client.")
         return await history_service.read_history(session, node_id, query)
+
+    # -- the one write path -----------------------------------------------
+    async def write_preview(self, node_id: str, value_text: str) -> WritePreview:
+        """Type a value for a node and show what would be sent (sends nothing)."""
+        client = self._require_client()
+        session = getattr(client.uaclient, "session", None)
+        if session is None:
+            raise ConnectionFailedError("The session is not open on the client.")
+        return await write_service.prepare_write(session, node_id, value_text)
+
+    async def write_node_value(
+        self, preview: WritePreview, *, authorization: WriteAuthority
+    ) -> WriteResult:
+        """Send one prepared value once and read it back (no retry, no rollback)."""
+        client = self._require_client()
+        session = getattr(client.uaclient, "session", None)
+        if session is None:
+            raise ConnectionFailedError("The session is not open on the client.")
+        return await write_service.send_prepared_write(
+            session, preview, authorization=authorization
+        )
 
     async def run_checks(self) -> CheckRun:
         """Run the read-only functional checks once (no write, no retry)."""

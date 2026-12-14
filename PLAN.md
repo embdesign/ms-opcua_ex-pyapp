@@ -414,3 +414,22 @@ src/opcua_workbench/
 - Tests: 212 unit + 84 integration (296 total), including the planner's reasons and bounds, the
   named authority, the protected file, the confirmed and declined deletion, and the library listing a
   foreign file without offering to remove it.
+
+**Phase 5 — first increment (2026-12-14)**
+
+- **The one write path** (`opcua/write_service.py`): `prepare_write()` reads a node's DataType,
+  ValueRank and current value once and types the text for that node — the OPC UA built-in types only,
+  with a JSON list for an array node — and a value that does not parse comes back with a `problem`
+  and can never be sent. `send_prepared_write()` builds one `ua.WriteValue` for the Value attribute,
+  sends it **once**, and reads the value back as evidence: a Bad StatusCode is a refusal, a read-back
+  that differs is reported, a timeout is `outcome_unknown`, and a cancelled send propagates so the
+  caller can record it as unknown.
+- `models/writes.py` holds the vocabulary: `WriteAuthority` (keyword-only, non-empty, no default),
+  `WritePreview`, `WriteOutcome` (`written`/`refused`/`outcome_unknown`/`not_sent`) and `WriteResult`.
+  `WorkbenchService.write_preview`/`write_node_value` are the only session entry points.
+- Architecture tests: nothing but `write_service.py` may build a `WriteParameters`/`NodesToWrite`
+  request, and the sender's authority argument may not have a default or be null-able. The verified
+  asyncua write facts are recorded in `docs/api-verification.md`.
+- Tests: 234 unit (with the write path's), including typing per built-in type, arrays, a refused
+  DataType, one send only, refusal, read-back mismatch, an unconfirmed read-back, timeout and
+  cancellation.

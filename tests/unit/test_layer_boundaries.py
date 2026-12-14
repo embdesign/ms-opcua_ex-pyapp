@@ -111,6 +111,32 @@ def test_the_condition_reader_stays_read_only() -> None:
         assert forbidden not in text, f"condition_state.py must not contain {forbidden!r}"
 
 
-def test_the_write_path_does_not_exist_before_phase_five() -> None:
-    """Phase 1 must not quietly grow a write path."""
-    assert not (SRC / "writes").exists()
+def test_only_write_service_builds_a_write_request() -> None:
+    """One write path: nothing else may build a UA Write request (file writes are not this)."""
+    pattern = re.compile(r"WriteParameters\s*\(|NodesToWrite|attribute_service")
+    offenders = []
+    for path in sorted(SRC.rglob("*.py")):
+        if path.name == "write_service.py":
+            continue
+        if pattern.search(path.read_text(encoding="utf-8")):
+            offenders.append(str(path.relative_to(SRC)))
+    assert offenders == []
+
+
+def test_every_write_sender_requires_an_authority_without_a_default() -> None:
+    """A write can never be sent without naming who asked for it."""
+    text = (SRC / "opcua" / "write_service.py").read_text(encoding="utf-8")
+    assert "authorization: WriteAuthority" in text
+    assert "authorization: WriteAuthority | None" not in text
+    assert "authorization: WriteAuthority =" not in text
+    assert "WriteAuthority()" not in text, "an authority must always be named"
+
+
+def test_the_demo_server_is_the_only_other_writer() -> None:
+    """The demo server writes its own model; it is not a client write path."""
+    offenders = []
+    for path in sorted((SRC / "demo").rglob("*.py")):
+        text = path.read_text(encoding="utf-8")
+        if "write_service" in text:
+            offenders.append(str(path.relative_to(SRC)))
+    assert offenders == []

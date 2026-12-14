@@ -21,21 +21,15 @@ it, never import it, never edit it. The DCP project is likewise untouched. The s
   their phases; `tests/unit/test_cli_registration.py` keeps modules, entry points and docs in step.
   The version is read from installed distribution metadata, so `pyproject.toml` + `uv sync` is the
   only place to bump it.
-- Status: **Phase 4 complete (verified 2026-12-14)** — Phase 1, Phase 2 (ten read-only increments
-  through NodeSet2 export/import), Phase 3 (settings registry and editor, command registry and
-  palette, projects, bounded Log dock, focus/accessibility, system theme, switchable sessions and a
-  full page set per session) and Phase 4 are complete; the only Phase 3 item this single-display host
-  cannot exercise is native multi-monitor behaviour. Phase 4 landed in six increments: the
-  `recording/` storage core (versioned SQLite WAL document, one writer thread, transactional
-  batches, drop-newest backpressure with persisted gap evidence), the tap that turns observations
-  into rows before any GUI truncation, the **Recording** editor (press **Recording…** on the Sessions
-  page) whose tap the session's monitor and event editors feed, the **replay** that editor offers
-  (pause, seek, 0.5×–10× — pull-based, clock-free, file only, never a client), the **streamed
-  JSON/CSV export** whose coverage block names the rows and gaps it holds, and the **Recordings**
-  library with retention (off by default, a planned deletion with a named authority and a
-  confirmation). 212 unit and 84 integration tests pass, ruff and mypy are clean and the
-  customization validator exits 0. Phase 5 (guarded writes, sequences, Qt-free CLIs) is next; do not
-  advertise a later phase as done before its gates are green.
+- Status: **Phase 5 in progress (verified 2026-12-14)** — Phases 1–4 are complete (Phase 4: the
+  `recording/` storage core, the tap, the Recording editor, replay, the streamed export with its
+  coverage block, and the Recordings library with a confirmed retention plan). Phase 5 has its first
+  increment: the one write path (`opcua/write_service.py`) with `models/writes.py`, the preview/send
+  delegates on `WorkbenchService`, and the architecture tests that forbid a second write path or an
+  authority with a default. 234 unit and 84 integration tests pass, ruff and mypy are clean and the
+  customization validator exits 0. The Write & call page, method calls, node management, FileType
+  transfers, sequences and the Qt-free CLIs are next; do not advertise a later phase as done before
+  its gates are green.
 
 ## Commands (verified)
 
@@ -159,8 +153,15 @@ uv run opcua-wb-demo-server                   # local demo server on a free port
   settings persist per machine (`layouts.py`, `AppSettings`) and are never written into a project
   file. Loading a project or a recording causes **no device activity** — no connect, no subscribe,
   no send. Hiding a panel never connects, disconnects, subscribes or stops recording.
-- **One write path** (Phase 5). Only `writes/` parses and sends values, method calls and metadata
-  writes; every sender requires a keyword-only authority object (no default). No alternate path.
+- **One write path** (Phase 5). Only `opcua/write_service.py` parses and sends values, method calls
+  and metadata writes; every sender requires a keyword-only `models.WriteAuthority` (no default, and
+  its source may not be empty). `prepare_write()` types the text from the node's own built-in DataType
+  (a JSON list for an array node) and reports a `problem` instead of guessing; `send_prepared_write()`
+  sends one `Write` for the Value attribute, never retries and reads the value back as evidence.
+  `models/writes.py` owns the vocabulary (`WriteOutcome` = `written`/`refused`/`outcome_unknown`/
+  `not_sent`), `WorkbenchService.write_preview`/`write_node_value` are the only session entry points,
+  and `tests/unit/test_layer_boundaries.py` forbids a second place that builds a write request or a
+  sender whose authority has a default.
 - **One recording writer** (Phase 4). `recording/` owns the SQLite WAL database: one writer thread,
   transactional batches, bounded drop-newest backpressure with persisted gap evidence. Only
   `recording/tap.py` turns a domain object into a row, and the GUI reaches a recording only through

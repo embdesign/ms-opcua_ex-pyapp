@@ -153,6 +153,21 @@ Environment: `Python 3.11.2 · asyncua 2.1.0 · PySide6 6.11.3 · uv`.
 | `QTreeView.expand()` | Does **not** reliably call `fetchMore()`; the page asks the model itself from the `expanded` signal. |
 | Shutdown | `window.close()`, `deleteLater()` and `processEvents()` before interpreter exit; without it PySide6 can abort during finalisation. |
 
+## Writes (Phase 5)
+
+| API | Verified behaviour |
+|---|---|
+| `UaSession.read(params)` / `UaSession.write(params)` | **Coroutines** (`inspect.iscoroutinefunction` is true for both); `read` returns one `ua.DataValue` per `ReadValueId` and does not raise on a bad StatusCode, `write` returns one `ua.StatusCode` per value. |
+| `ua.WriteParameters` | The only field is `NodesToWrite` (a list of `ua.WriteValue`). |
+| `ua.WriteValue` | Fields `NodeId`, `AttributeId`, `IndexRange`, `Value` (`ua.DataValue`), `data_type`. A value write is `AttributeId = ua.AttributeIds.Value` (13). |
+| `ua.DataValue(ua.Variant(...))` | `DataValue.Value` is the `ua.Variant`; its payload is `.Value.Value` and its type is `.Value.VariantType`. |
+| `ua.Variant(payload, ua.VariantType(id), is_array=True)` | `VariantType` values equal the Part 6 built-in type ids (Boolean 1 … Double 11, String 12, DateTime 13, Guid 14, ByteString 15), so `ua.VariantType(data_type_id)` names the type of a DataType attribute. |
+| `ua.VariantType(1234)` | Raises `ValueError` for an id that is not a built-in type; a custom DataType must not be coerced. |
+| DataType attribute | Reads back a **`ua.NodeId`**, not an integer: `ns=0;i=11` for Double. A DataType in another namespace is an enumeration or structure, not a built-in. |
+| `ua.StatusCode.name` / `.is_good()` | Render `BadUserAccessDenied`, `Good`, … and decide success; a write's StatusCode is per value. |
+| `ua.NodeId.fromstring` | **Does not exist** (the method is `ua.NodeId.from_string`); the project always parses through `node_reader.parse_node_id`. |
+| `asyncio.TimeoutError` | Is the builtin `TimeoutError` on Python 3.11, so one `except TimeoutError` covers both. |
+
 ## Consequences for the design
 
 1. Discovery gets its own short-lived client inside `client_factory.py`, closed in `finally`.

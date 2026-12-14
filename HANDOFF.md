@@ -22,9 +22,12 @@ Phase 0, Phase 1 and **Phase 2 are complete** (ten increments: bounded download 
   multi-monitor behaviour is the only untested item). **Phase 4 is complete**: the `recording/`
   storage core, the tap, the Recording editor, the replay (pause/seek/speed, file only), the
   streamed JSON/CSV export with its coverage block and the Recordings library with its
-  confirmed retention plan are in place (`docs/recording-format.md`).
+  confirmed retention plan are in place (`docs/recording-format.md`). **Phase 5 has started**: the one
+  write path (`opcua/write_service.py`) types a value from the node, previews it, sends once and reads
+  it back, behind a keyword-only `WriteAuthority`; the Write & call page, sequences and the Qt-free
+  CLIs are next.
 
-- 296 tests pass (212 unit, 84 integration); ruff and mypy are clean; the customization validator
+- 318 tests pass (234 unit, 84 integration); ruff and mypy are clean; the customization validator
   exits 0.
 - `uv run opcua-workbench --version` prints `0.1.0`.
 - `QT_QPA_PLATFORM=offscreen uv run opcua-workbench --self-check` starts and exits cleanly.

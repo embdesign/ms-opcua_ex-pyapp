@@ -128,14 +128,15 @@ All notable changes to this project are documented here. The format follows
 - Demo server with `opcua-wb-demo-server`, plus `--version` and `--self-check` flags on the GUI.
 - CI workflow (ruff, mypy, validator, unit matrix 3.11–3.13, offscreen Linux suite, Windows unit)
   and the Qt runtime composite action.
-- 296 unit and integration tests (212 unit, 84 integration), including the end-to-end GUI slices,
+- 318 unit and integration tests (234 unit, 84 integration), including the end-to-end GUI slices,
   the streaming monitor and event cases, the condition-state and history reads, the trend view, the
   functional checks, the NodeSet2 round-trip, the settings editor, the command palette, the project
   round trip, the log bound, focus cycling, the accessible names, the theme resolution, session
   creation/switching, per-session page isolation, the recording store's conservation and gaps, the
   tap's conversions, an end-to-end recording of monitor values, the replay's pause/seek/speed and
   an offline replay of a recording file, the streamed export's coverage block, the retention plan's
-  reasons and confirmed deletion, plus the Qt stability guard.
+  reasons and confirmed deletion, the one write path's typing and read-back evidence, plus the
+  Qt stability guard.
 ### Security
 
 - Passwords and private-key passwords are memory-only, redacted in logs, and refused by every

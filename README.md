@@ -7,13 +7,16 @@ own status instead of pretending an unreadable fact is empty.
 **Status: Phase 4 complete** — connect → browse → inspect works against the bundled demo server, and
 the read-only engineering workflows (bounded download, JSON/CSV/NodeSet2 export/import, comparison,
 diagnostics, live monitor, live events, condition state, history, trends, checks and reports) are in
-place. Nothing in this build writes to a device; activities whose phase has not landed (Sequences)
+place. No page of this build writes to a device yet; activities whose phase has not landed (Sequences)
 say exactly what is missing. Phase 4 (recording) is complete: a versioned SQLite WAL document, the
 tap that turns observations into rows, a **Recording** editor (press **Recording…** on the Sessions
 page) whose document records the session's monitor values and events, a replay of that document
 (pause, seek, 0.5×–10× speed) that reads the file only and never contacts a server, a streamed
 JSON/CSV export whose coverage block names its gaps, and a **Recordings** library whose retention is
-off by default and removes only the files of a plan you confirm. Guarded writes are Phase 5.
+off by default and removes only the files of a plan you confirm. Phase 5 has started with the one
+write path: a value is typed from the node itself, previewed, sent exactly once and read back as
+evidence, and no send can happen without naming the authority that asked for it — no page or CLI
+surfaces it yet.
 
 ## Requirements
 

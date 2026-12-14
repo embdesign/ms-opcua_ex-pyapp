@@ -13,9 +13,10 @@ EQUIPMENT_WARNING = (
     "the target device before you authorise an operation."
 )
 
-NO_WRITE_PATHS_YET = (
-    "This build exposes no write, method-call, node-management or file-transfer path. Every page "
-    "that acts on a device is read-only."
+NO_WRITE_SURFACE_YET = (
+    "No page, dialog or command of this build writes to a device or calls a method on one: every "
+    "operator surface is read-only. The one internal write path (typed preview, single send, "
+    "read-back evidence) exists but is not wired to an operator control yet."
 )
 
 NOT_BUILT_PREFIX = "Not built in this version"

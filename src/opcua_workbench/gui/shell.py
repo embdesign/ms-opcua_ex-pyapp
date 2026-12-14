@@ -29,7 +29,7 @@ from ..layouts import LayoutStore
 from ..logging_setup import LogBus
 from ..models import ConnectionInfo, LayoutDocument, NodeDetails
 from ..opcua import WorkbenchService
-from ..operator_text import NO_WRITE_PATHS_YET
+from ..operator_text import NO_WRITE_SURFACE_YET
 from ..project import DEFAULT_PAGE, DEFAULT_START_NODE_ID, ProjectDocument, ProjectSession
 from ..shortcuts import standard_registry
 from .activity import ACTIVITIES, DEFAULT_ACTIVITY, ActivitySpec, activity_spec
@@ -818,7 +818,7 @@ class WorkbenchWindow(QMainWindow):
             "About OPC UA Workbench",
             f"OPC UA Workbench {__version__}\n\n"
             "Browse and inspect an OPC UA address space with an honest, read-only client.\n\n"
-            f"{NO_WRITE_PATHS_YET}",
+            f"{NO_WRITE_SURFACE_YET}",
         )
 
     def shutdown(self) -> None:

@@ -22,5 +22,9 @@ def test_equipment_warning_states_irreversibility() -> None:
     assert "cannot be undone" in operator_text.EQUIPMENT_WARNING
 
 
-def test_no_write_paths_statement_is_explicit() -> None:
-    assert "no write" in operator_text.NO_WRITE_PATHS_YET.lower()
+def test_the_no_write_surface_statement_matches_the_build() -> None:
+    text = operator_text.NO_WRITE_SURFACE_YET.lower()
+    assert "no page, dialog or command" in text
+    assert "read-only" in text
+    # The write path exists, so the text must not claim the code has none.
+    assert "no write, method-call" not in text

@@ -21,19 +21,21 @@ it, never import it, never edit it. The DCP project is likewise untouched. The s
   their phases; `tests/unit/test_cli_registration.py` keeps modules, entry points and docs in step.
   The version is read from installed distribution metadata, so `pyproject.toml` + `uv sync` is the
   only place to bump it.
-- Status: **Phase 4 in progress (verified 2026-12-14)** — Phase 1, Phase 2 (ten read-only increments
-  through NodeSet2 export/import) and Phase 3 (settings registry and editor, command registry and
+- Status: **Phase 4 complete (verified 2026-12-14)** — Phase 1, Phase 2 (ten read-only increments
+  through NodeSet2 export/import), Phase 3 (settings registry and editor, command registry and
   palette, projects, bounded Log dock, focus/accessibility, system theme, switchable sessions and a
-  full page set per session) are complete; the only Phase 3 item this single-display host cannot
-  exercise is native multi-monitor behaviour. Phase 4 has five increments: the `recording/` storage
-  core (versioned SQLite WAL document, one writer thread, transactional batches, drop-newest
-  backpressure with persisted gap evidence), the tap that turns observations into rows before any
-  GUI truncation, the **Recording** editor (press **Recording…** on the Sessions page) whose tap the
-  session's monitor and event editors feed, the **replay** that editor offers (pause, seek,
-  0.5×–10× — pull-based, clock-free, file only, never a client), and the **streamed JSON/CSV export**
-  whose coverage block names the rows and gaps it holds. 200 unit and 80 integration tests pass,
-  ruff and mypy are clean and the customization validator exits 0. Retention is the last Phase 4
-  increment; do not advertise a later phase as done before its gates are green.
+  full page set per session) and Phase 4 are complete; the only Phase 3 item this single-display host
+  cannot exercise is native multi-monitor behaviour. Phase 4 landed in six increments: the
+  `recording/` storage core (versioned SQLite WAL document, one writer thread, transactional
+  batches, drop-newest backpressure with persisted gap evidence), the tap that turns observations
+  into rows before any GUI truncation, the **Recording** editor (press **Recording…** on the Sessions
+  page) whose tap the session's monitor and event editors feed, the **replay** that editor offers
+  (pause, seek, 0.5×–10× — pull-based, clock-free, file only, never a client), the **streamed
+  JSON/CSV export** whose coverage block names the rows and gaps it holds, and the **Recordings**
+  library with retention (off by default, a planned deletion with a named authority and a
+  confirmation). 212 unit and 84 integration tests pass, ruff and mypy are clean and the
+  customization validator exits 0. Phase 5 (guarded writes, sequences, Qt-free CLIs) is next; do not
+  advertise a later phase as done before its gates are green.
 
 ## Commands (verified)
 
@@ -169,7 +171,10 @@ uv run opcua-wb-demo-server                   # local demo server on a free port
   rows and speed. Export is `recording/export.py`: streamed through `query.iter_value_rows()`, and
   its coverage block (source identity, sessions, nodes, span, written vs source rows, gaps,
   truncation) is written **before** the rows, so a half-read file can never look complete. Replay,
-  export and offline analysis never construct a client and never contact a server.
+  export and offline analysis never construct a client and never contact a server. Retention is
+  `recording/retention.py`: off by default, a pure plan (one decision and reason per file), and
+  `apply_retention(plan, authorized_by=...)` deletes only the planned files after the confirmation
+  text in `operator_text.py`; a file that is not a recording is never planned for removal.
 - **Honesty rules.** A timeout is `outcome_unknown`, never "failed" or "absent". An
   acknowledgement is never proof of persistence. Partial, inaccessible or differently scoped data
   is warned about explicitly. Safety-relevant operator text lives in `operator_text.py`, not in

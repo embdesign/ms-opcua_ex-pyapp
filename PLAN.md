@@ -396,3 +396,21 @@ src/opcua_workbench/
 - Tests: 200 unit + 80 integration (280 total), including the coverage block, filters, a bounded
   export, the gap wording in both formats, an empty recording, a 1200-row streaming export and the
   export buttons writing a real file.
+
+**Phase 4 — sixth increment (2026-12-14)**
+
+- **Retention** (`recording/retention.py`) is off by default and always a plan: `plan_retention()` is
+  pure (file facts plus one clock reading) and returns one decision per file with its reason (age,
+  size oldest-first, in use, within the limits); `apply_retention(plan, authorized_by=...)` deletes
+  only the planned files, needs a non-empty authorisation and reports a vanished file as a problem.
+- The **Recordings** library (`gui/pages/recordings_page.py`) replaces the placeholder activity: it
+  lists every recording with its value/gap counts, marks a file that is not a recording (and never
+  plans it for removal), shows the policy in words, and removes files only after
+  `operator_text.retention_confirmation_text` is confirmed. A recording a session is still writing is
+  protected.
+- Settings gained `recording_retention_enabled` (off), `..._days` and `..._megabytes`, described once
+  in `settings_registry.py` with a new bounded `NUMBER` kind; the settings document is version 2 and
+  a version 1 file still loads with retention off.
+- Tests: 212 unit + 84 integration (296 total), including the planner's reasons and bounds, the
+  named authority, the protected file, the confirmed and declined deletion, and the library listing a
+  foreign file without offering to remove it.

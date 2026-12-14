@@ -142,9 +142,31 @@ says so (`the recording changed while exporting: N of M row(s) were written`)
 instead of disagreeing with the rows beneath it. An empty recording exports an
 empty `rows` array with `first_ns = null`; nothing is inferred from absence.
 
+## Retention
+
+Retention is **off by default** and always runs as a plan:
+
+* `recording/retention.py::RetentionPolicy` carries the limits
+  (`recording_retention_enabled`, `..._days`, `..._megabytes` in `AppSettings`,
+  described once in `settings_registry.py`). With `enabled=False` every file is
+  kept and the plan says why (`retention is off (manual by default)`).
+* `plan_retention()` is pure: it takes file facts and one clock reading and
+  returns one decision per file with its reason (age, size oldest-first, in use,
+  within the limits). The size rule stops as soon as the total is under the limit.
+* `apply_retention(plan, authorized_by=...)` deletes **only** the files the plan
+  names, needs a non-empty authorisation, and reports a file that vanished as a
+  problem instead of raising through an operator action. There is no undo.
+* The **Recordings** library page lists every `*.db` in the recordings directory,
+  marks a file that is not a recording as such and never plans it for removal, and
+  removes nothing without the confirmation text in
+  `operator_text.retention_confirmation_text`. A recording a session is still
+  writing is passed as ``protected`` and kept with that reason.
+* No automatic deletion happens at start-up or while recording: an operator asks
+  for the plan and confirms it.
+
 ## What this core does not claim
 
 No lossless recording, no power-loss durability, no encryption at rest and no
-historian performance claim. Retention is not implemented here yet (it will be
-manual by default), and no export claims to replace a backup: it is a copy of what
-the file held when it ran.
+historian performance claim. Retention removes files only through a confirmed plan,
+and no export claims to replace a backup: it is a copy of what the file held when it
+ran.

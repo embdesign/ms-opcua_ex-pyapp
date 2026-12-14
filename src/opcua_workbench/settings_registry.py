@@ -20,9 +20,10 @@ from .errors import ConfigurationError
 TEXT = "text"
 CHOICE = "choice"
 BOOLEAN = "boolean"
+NUMBER = "number"
 MANAGED = "managed"
 
-KINDS = (TEXT, CHOICE, BOOLEAN, MANAGED)
+KINDS = (TEXT, CHOICE, BOOLEAN, NUMBER, MANAGED)
 
 #: Log levels the editor offers (the Log dock filters below the chosen level).
 LOG_LEVELS = ("DEBUG", "INFO", "WARNING", "ERROR")
@@ -38,6 +39,9 @@ class SettingSpec:
     kind: str
     choices: tuple[str, ...] = ()
     advanced: bool = False
+    minimum: float | None = None
+    maximum: float | None = None
+    integer: bool = False
 
     def matches(self, text: str) -> bool:
         needle = text.strip().lower()
@@ -98,6 +102,32 @@ SETTINGS: tuple[SettingSpec, ...] = (
         "Last project",
         "Path of the last project that was opened or saved; informational.",
         MANAGED,
+        advanced=True,
+    ),
+    SettingSpec(
+        "recording_retention_enabled",
+        "Recording retention",
+        "Off by default. When on, the Recordings page can plan removing old recordings; "
+        "nothing is ever removed without a confirmation.",
+        BOOLEAN,
+    ),
+    SettingSpec(
+        "recording_retention_days",
+        "Recording retention age",
+        "Age limit in days used by the Recordings page plan (only when retention is on).",
+        NUMBER,
+        minimum=0.0,
+        maximum=defaults.RECORDING_RETENTION_MAX_DAYS,
+        advanced=True,
+    ),
+    SettingSpec(
+        "recording_retention_megabytes",
+        "Recording retention size",
+        "Total size limit in MiB used by the Recordings page plan (only when retention is on).",
+        NUMBER,
+        minimum=0,
+        maximum=defaults.RECORDING_RETENTION_MAX_MEGABYTES,
+        integer=True,
         advanced=True,
     ),
     SettingSpec(
@@ -168,6 +198,8 @@ def apply_value(settings: AppSettings, key: str, value: Any) -> str | None:
         setattr(settings, key, value)
         return None
     text = "" if value is None else str(value).strip()
+    if spec.kind == NUMBER:
+        return _apply_number(settings, key, spec, text)
     if spec.kind == CHOICE:
         if text not in spec.choices:
             return f"{spec.title} must be one of: {', '.join(spec.choices)}."
@@ -177,12 +209,29 @@ def apply_value(settings: AppSettings, key: str, value: Any) -> str | None:
     return None
 
 
+def _apply_number(settings: AppSettings, key: str, spec: SettingSpec, text: str) -> str | None:
+    """Accept a number inside the described bounds, or name why not."""
+    try:
+        number = float(text)
+    except ValueError:
+        return f"{spec.title} must be a number."
+    if spec.integer and number != int(number):
+        return f"{spec.title} must be a whole number."
+    if spec.minimum is not None and number < spec.minimum:
+        return f"{spec.title} must be at least {spec.minimum:g}."
+    if spec.maximum is not None and number > spec.maximum:
+        return f"{spec.title} must not exceed {spec.maximum:g}."
+    setattr(settings, key, int(number) if spec.integer else number)
+    return None
+
+
 __all__ = [
     "BOOLEAN",
     "CHOICE",
     "KINDS",
     "LOG_LEVELS",
     "MANAGED",
+    "NUMBER",
     "SETTINGS",
     "TEXT",
     "SettingSpec",

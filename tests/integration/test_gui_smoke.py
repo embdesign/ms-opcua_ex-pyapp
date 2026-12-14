@@ -10,7 +10,7 @@ from opcua_workbench.gui.async_runner import AsyncRunner
 from opcua_workbench.gui.dock_registry import DOCK_IDS
 from opcua_workbench.gui.pages.compare_page import ComparePage
 from opcua_workbench.gui.pages.export_page import ExportPage
-from opcua_workbench.gui.pages.not_built_page import NotBuiltPage
+from opcua_workbench.gui.pages.recordings_page import RecordingsPage
 from opcua_workbench.gui.pages.settings_page import SettingsPage
 from opcua_workbench.gui.session_manager import SessionManager
 from opcua_workbench.gui.shell import WorkbenchWindow
@@ -49,7 +49,9 @@ def test_window_navigation_docks_and_clean_shutdown(qapp, tmp_path) -> None:
         assert window.activity_action("settings").isChecked()
 
         recordings_page = window._open_activity("recordings")
-        assert isinstance(recordings_page, NotBuiltPage)
+        assert isinstance(recordings_page, RecordingsPage)
+        assert recordings_page.plan_state() is None
+        assert recordings_page.delete_button.isEnabled() is False
 
         compare_page = window._open_activity("compare")
         assert isinstance(compare_page, ComparePage)

@@ -6,6 +6,7 @@ import json
 
 import pytest
 
+from opcua_workbench import defaults
 from opcua_workbench.config import (
     AppSettings,
     ConfigurationError,
@@ -31,6 +32,34 @@ def test_settings_round_trip(tmp_path) -> None:
     assert loaded.theme == "light"
     assert loaded.log_level == "DEBUG"
     assert loaded.recent_endpoints[0] == "opc.tcp://10.0.0.6:4840"
+
+
+def test_recording_retention_settings_round_trip_and_stay_off_by_default(tmp_path) -> None:
+    assert AppSettings().recording_retention_enabled is False
+
+    path = tmp_path / "settings.json"
+    settings = AppSettings(recording_retention_enabled=True)
+    settings.recording_retention_days = 7.5
+    settings.recording_retention_megabytes = 250
+    settings.save(path)
+
+    loaded = AppSettings.load(path)
+    assert loaded.recording_retention_enabled is True
+    assert loaded.recording_retention_days == 7.5
+    assert loaded.recording_retention_megabytes == 250
+
+
+def test_a_version_one_settings_file_still_loads_with_retention_off(tmp_path) -> None:
+    path = tmp_path / "settings.json"
+    path.write_text(
+        json.dumps({"format": "opcua-workbench-settings", "version": 1, "theme": "light"}),
+        encoding="utf-8",
+    )
+    loaded = AppSettings.load(path)
+    assert loaded.theme == "light"
+    assert loaded.recording_retention_enabled is False
+    assert loaded.recording_retention_days == defaults.RECORDING_RETENTION_DAYS
+    assert loaded.recording_retention_megabytes == defaults.RECORDING_RETENTION_MEGABYTES
 
 
 def test_recent_endpoints_are_deduplicated_and_bounded() -> None:

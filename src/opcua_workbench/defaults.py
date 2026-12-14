@@ -96,6 +96,11 @@ RECORDING_FLUSH_INTERVAL_S = 0.5
 #: Rows a single replay or streamed export may hold, and how fast a replay may run.
 RECORDING_MAX_REPLAY_ROWS = 100_000
 RECORDING_MAX_REPLAY_SPEED = 100.0
+#: Retention is off by default; these are the limits an operator may enable.
+RECORDING_RETENTION_DAYS = 30.0
+RECORDING_RETENTION_MEGABYTES = 500
+RECORDING_RETENTION_MAX_DAYS = 3650.0
+RECORDING_RETENTION_MAX_MEGABYTES = 1_000_000
 
 #: Named layouts: a name is a short label, not a path.
 MAX_LAYOUT_NAME_LENGTH = 60

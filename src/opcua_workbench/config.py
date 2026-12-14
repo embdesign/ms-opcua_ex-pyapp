@@ -24,7 +24,7 @@ from .models import isoformat, utc_now
 
 _logger = logging.getLogger(__name__)
 
-SETTINGS_VERSION = 1
+SETTINGS_VERSION = 2
 TRUST_STORE_VERSION = 1
 PROFILE_VERSION = 1
 
@@ -132,6 +132,16 @@ def refuse_newer_version(document: dict[str, Any], *, expected: int, what: str, 
 
 def _refuse_newer(document: dict[str, Any], *, expected: int, what: str, path: Path) -> int:
     return refuse_newer_version(document, expected=expected, what=what, path=path)
+
+
+def _number(value: Any, fallback: float) -> float:
+    """A numeric setting as a float; junk falls back to the documented default."""
+    if isinstance(value, bool) or value is None:
+        return float(fallback)
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return float(fallback)
 
 
 # ---------------------------------------------------------------------------
@@ -410,6 +420,9 @@ class AppSettings:
     auto_reconnect: bool = True
     last_layout: str = defaults.DEFAULT_LAYOUT_NAME
     last_project_path: str | None = None
+    recording_retention_enabled: bool = False
+    recording_retention_days: float = defaults.RECORDING_RETENTION_DAYS
+    recording_retention_megabytes: int = defaults.RECORDING_RETENTION_MEGABYTES
     recent_endpoints: list[str] = field(default_factory=list)
     profiles: list[ConnectionProfile] = field(default_factory=list)
 
@@ -457,6 +470,16 @@ class AppSettings:
             auto_reconnect=bool(document.get("auto_reconnect", True)),
             last_layout=str(document.get("last_layout") or defaults.DEFAULT_LAYOUT_NAME),
             last_project_path=document.get("last_project_path") or None,
+            recording_retention_enabled=bool(document.get("recording_retention_enabled", False)),
+            recording_retention_days=_number(
+                document.get("recording_retention_days"), defaults.RECORDING_RETENTION_DAYS
+            ),
+            recording_retention_megabytes=int(
+                _number(
+                    document.get("recording_retention_megabytes"),
+                    defaults.RECORDING_RETENTION_MEGABYTES,
+                )
+            ),
             recent_endpoints=recent[: defaults.MAX_RECENT_ENDPOINTS],
             profiles=profiles,
         )
@@ -473,6 +496,9 @@ class AppSettings:
             "auto_reconnect": self.auto_reconnect,
             "last_layout": self.last_layout,
             "last_project_path": self.last_project_path,
+            "recording_retention_enabled": self.recording_retention_enabled,
+            "recording_retention_days": self.recording_retention_days,
+            "recording_retention_megabytes": self.recording_retention_megabytes,
             "recent_endpoints": list(self.recent_endpoints),
             "profiles": [profile.to_dict() for profile in self.profiles],
         }

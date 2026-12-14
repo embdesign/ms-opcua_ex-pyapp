@@ -48,3 +48,21 @@ def outcome_unknown_text(action: str) -> str:
         f"The outcome of {action} is unknown: the request was sent but no answer arrived. "
         "Do not repeat it blindly; read the node again to establish the current state."
     )
+
+
+def retention_confirmation_text(names: list[str], freed_bytes: int) -> str:
+    """The one text that states what removing recorded files does and cannot undo."""
+    listing = ", ".join(names[:5]) + (" and more" if len(names) > 5 else "")
+    return (
+        f"This removes {len(names)} recording file(s) ({freed_bytes / 1_048_576:.1f} MiB): "
+        f"{listing}. A recording is the only evidence of what a session saw, and deleting it cannot "
+        "be undone by this tool. Only the files named in the plan are removed; nothing else on disk "
+        "is touched."
+    )
+
+
+def retention_off_text() -> str:
+    return (
+        "Recording retention is off (the default). Nothing is removed automatically; enable it in "
+        "Settings to let this page plan a removal, and confirm the plan before any file goes."
+    )

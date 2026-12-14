@@ -95,3 +95,36 @@ def test_an_accepted_value_is_written_and_trimmed() -> None:
     assert settings.last_endpoint == "opc.tcp://x"
     assert settings_registry.apply_value(settings, "auto_reconnect", False) is None
     assert settings.auto_reconnect is False
+
+
+def test_a_number_setting_accepts_a_number_and_names_its_bounds() -> None:
+    settings = AppSettings()
+    assert settings_registry.setting_spec("recording_retention_days").kind == settings_registry.NUMBER
+
+    assert settings_registry.apply_value(settings, "recording_retention_days", "7.5") is None
+    assert settings.recording_retention_days == 7.5
+
+    assert (
+        settings_registry.apply_value(settings, "recording_retention_days", "soon")
+        == "Recording retention age must be a number."
+    )
+    assert (
+        settings_registry.apply_value(settings, "recording_retention_days", "-1")
+        == "Recording retention age must be at least 0."
+    )
+    assert settings.recording_retention_days == 7.5, "a refused value changes nothing"
+
+    assert (
+        settings_registry.apply_value(settings, "recording_retention_megabytes", "2.5")
+        == "Recording retention size must be a whole number."
+    )
+    assert settings_registry.apply_value(settings, "recording_retention_megabytes", "250") is None
+    assert settings.recording_retention_megabytes == 250
+    assert isinstance(settings.recording_retention_megabytes, int)
+
+
+def test_retention_is_off_until_the_operator_enables_it() -> None:
+    settings = AppSettings()
+    assert settings_registry.value_text(settings, "recording_retention_enabled") == "off"
+    assert settings_registry.apply_value(settings, "recording_retention_enabled", True) is None
+    assert settings_registry.value_text(settings, "recording_retention_enabled") == "on"

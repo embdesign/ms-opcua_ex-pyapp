@@ -190,7 +190,7 @@ class SettingsPage(QWidget):
         for widget in (self.text_edit, self.choice_combo, self.bool_check, self.managed_value):
             widget.hide()
         value = settings_registry.current_value(self._settings, spec.key)
-        if spec.kind == settings_registry.TEXT:
+        if spec.kind in (settings_registry.TEXT, settings_registry.NUMBER):
             self.text_edit.setText("" if value is None else str(value))
             self.text_edit.show()
         elif spec.kind == settings_registry.CHOICE:

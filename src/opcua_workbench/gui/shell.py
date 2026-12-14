@@ -50,6 +50,7 @@ from .pages.history_page import HistoryPage
 from .pages.monitor_page import MonitorPage
 from .pages.not_built_page import NotBuiltPage
 from .pages.recording_page import RecordingPage
+from .pages.recordings_page import RecordingsPage
 from .pages.server_status_page import ServerStatusPage
 from .pages.sessions_page import SessionsPage
 from .pages.settings_page import SettingsPage
@@ -354,6 +355,12 @@ class WorkbenchWindow(QMainWindow):
             compare = ComparePage(self._runner, self)
             compare.status_changed.connect(self._set_status)
             page = compare
+        elif spec.id == "recordings":
+            recordings = RecordingsPage(
+                self._settings, self, protected_provider=self._active_recording_paths
+            )
+            recordings.status_changed.connect(self._set_status)
+            page = recordings
         elif spec.id == "settings":
             page = SettingsPage(self._settings, self._manager, self._layouts, self)
             page.status_changed.connect(self._set_status)
@@ -527,6 +534,17 @@ class WorkbenchWindow(QMainWindow):
         """The tap of that session's recording, or ``None`` while nothing records."""
         page = self._session_pages.get(session_id, {}).get("recording")
         return page.tap() if isinstance(page, RecordingPage) else None
+
+    def _active_recording_paths(self) -> set[Path]:
+        """Recordings a session is still writing: retention must never touch them."""
+        active: set[Path] = set()
+        for pages in self._session_pages.values():
+            page = pages.get("recording")
+            if isinstance(page, RecordingPage) and page.is_recording():
+                recording = page.recording
+                if recording is not None:
+                    active.add(Path(recording.path))
+        return active
 
     def _on_recording_requested(self) -> None:
         page = self._tool_page(

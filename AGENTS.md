@@ -21,15 +21,15 @@ it, never import it, never edit it. The DCP project is likewise untouched. The s
   their phases; `tests/unit/test_cli_registration.py` keeps modules, entry points and docs in step.
   The version is read from installed distribution metadata, so `pyproject.toml` + `uv sync` is the
   only place to bump it.
-- Status: **Phase 5 in progress (verified 2026-12-14)** — Phases 1–4 are complete (Phase 4: the
-  `recording/` storage core, the tap, the Recording editor, replay, the streamed export with its
-  coverage block, and the Recordings library with a confirmed retention plan). Phase 5 has its first
-  increment: the one write path (`opcua/write_service.py`) with `models/writes.py` (values and method
-  calls), the preview/send delegates on `WorkbenchService`, and the architecture tests that forbid a second write path or an
-  authority with a default. 245 unit and 84 integration tests pass, ruff and mypy are clean and the
-  customization validator exits 0. The Write & call page, method calls, node management, FileType
-  transfers, sequences and the Qt-free CLIs are next; do not advertise a later phase as done before
-  its gates are green.
+- Status: **Phase 5 in progress (verified 2026-12-14)** — Phases 1–4 are complete. Phase 5 has two
+  increments: the one write path (`opcua/write_service.py` with `models/writes.py` — values and method
+  calls, preview, one send, read-back evidence, keyword-only `WriteAuthority`), and the guarded
+  **Write & call** page (`gui/pages/write_page.py`, activity `write`, `Alt+7`) behind the default-off
+  `AppSettings.guarded_operations_enabled` master enable. Both are covered by architecture tests
+  (one request builder, no defaulted authority). 248 unit and 88 integration tests pass, ruff and
+  mypy are clean and the customization validator exits 0. Node management, FileType transfers,
+  sequences, the Qt-free CLIs and the remaining guarded surfaces are next; do not advertise a later
+  phase as done before its gates are green.
 
 ## Commands (verified)
 
@@ -146,6 +146,12 @@ uv run opcua-wb-demo-server                   # local demo server on a free port
 - **One composition root.** `opcua/service.py` (`WorkbenchService`) is the only place that wires a
   session's client, readers and caches together. GUI pages and, later, the CLIs must not rebuild
   that wiring.
+- **One guarded surface** (Phase 5). The **Write & call** page (`gui/pages/write_page.py`) is the only
+  page that sends a write or a method call. Previews (`write_preview`/`call_preview`) always work and
+  send nothing; the send buttons follow `AppSettings.guarded_operations_enabled` (default off) through
+  `refresh_master_enable()`, a programmatic send while it is off refuses and records a
+  `guarded-operation`/`skipped` audit row, and every send asks for its own confirmation with the texts
+  in `operator_text.py`. A new guarded surface must follow the same three layers.
 - **One async bridge.** Only `gui/async_runner.py` bridges asyncio and Qt. Widgets never `await`;
   all OPC UA work runs on the single worker loop and results arrive as plain dataclasses through
   queued signals. Blocking file work goes through `submit_call()`.

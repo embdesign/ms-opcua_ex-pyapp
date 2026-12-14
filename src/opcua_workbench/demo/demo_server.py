@@ -87,6 +87,7 @@ class DemoModel:
     device_config: Any
     alarm: Any = None
     history_value: Any = None
+    setpoint: Any = None
     update_task: asyncio.Task[Any] | None = None
     event_generator: Any = None
     event_task: asyncio.Task[Any] | None = None
@@ -160,6 +161,40 @@ async def build_demo_server(
         ua.NodeId("HistoryValue", index), "HistoryValue", 1.0, varianttype=ua.VariantType.Double
     )
 
+    # The only nodes a client may change: a writable setpoint and one method that
+    # has a visible effect on it, so the guarded write path has something honest to
+    # exercise. Everything else in this model stays read-only on purpose.
+    setpoint = await line1.add_variable(
+        ua.NodeId("Setpoint", index), "Setpoint", 10.0, varianttype=ua.VariantType.Double
+    )
+    # The access level is set through the server's own address space: a client-style
+    # write to AccessLevel is refused by the server's access rules even on its own
+    # nodes (see docs/api-verification.md).
+    # `ua.AccessLevel` is an enum of bit *indices* (CurrentRead = 0, CurrentWrite = 1),
+    # not of masks, so the mask is built by shifting (see docs/api-verification.md).
+    writable = (1 << ua.AccessLevel.CurrentRead) | (1 << ua.AccessLevel.CurrentWrite)
+    for attribute in (ua.AttributeIds.AccessLevel, ua.AttributeIds.UserAccessLevel):
+        await server.iserver.aspace.write_attribute_value(
+            setpoint.nodeid, attribute, ua.DataValue(ua.Variant(writable, ua.VariantType.Byte))
+        )
+
+    async def _add_to_setpoint(_parent, value):  # noqa: ANN001, ANN202 - asyncua callback shape
+        # The callback receives the request's InputArguments, which are ua.Variant
+        # objects, so the payload is unwrapped before it is used as a number.
+        amount = float(getattr(value, "Value", value))
+        current = await setpoint.read_value()
+        updated = float(current) + amount
+        await setpoint.write_value(updated)
+        return [ua.Variant(updated, ua.VariantType.Double)]
+
+    await line1.add_method(
+        ua.NodeId("AddToSetpoint", index),
+        "AddToSetpoint",
+        _add_to_setpoint,
+        [ua.VariantType.Double],
+        [ua.VariantType.Double],
+    )
+
     return DemoModel(
         server=server,
         endpoint=endpoint,
@@ -172,6 +207,7 @@ async def build_demo_server(
         device_config=device_config,
         alarm=alarm,
         history_value=history_value,
+        setpoint=setpoint,
     )
 
 

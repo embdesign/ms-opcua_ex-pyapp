@@ -13,10 +13,11 @@ EQUIPMENT_WARNING = (
     "the target device before you authorise an operation."
 )
 
-NO_WRITE_SURFACE_YET = (
-    "No page, dialog or command of this build writes to a device or calls a method on one: every "
-    "operator surface is read-only. The one internal write path (typed preview, single send, "
-    "read-back evidence) exists but is not wired to an operator control yet."
+GUARDED_SURFACE_NOTE = (
+    "This build changes a device only through the guarded Write & call page: enable \"Allow guarded "
+    "operations\" in Settings, preview the typed value or method call, then confirm it. Each send is "
+    "one request, never retried and never rolled back. Node management, file transfers, sequences and "
+    "the headless write commands are not built yet."
 )
 
 NOT_BUILT_PREFIX = "Not built in this version"
@@ -66,4 +67,42 @@ def retention_off_text() -> str:
     return (
         "Recording retention is off (the default). Nothing is removed automatically; enable it in "
         "Settings to let this page plan a removal, and confirm the plan before any file goes."
+    )
+
+
+GUARDED_SETTING_NAME = "Allow guarded operations"
+
+
+def guarded_operations_disabled_text() -> str:
+    """Why the send controls are off, and where the operator turns them on."""
+    return (
+        f"Guarded operations are off: enable \"{GUARDED_SETTING_NAME}\" in Settings to send the "
+        "value or method call you preview here. Previews stay available and send nothing."
+    )
+
+
+def guarded_operation_skipped_text(operation: str) -> str:
+    return (
+        f"{operation} was not sent because guarded operations are off. Nothing reached the server."
+    )
+
+
+def write_value_confirmation(node_id: str, current_text: str, new_text: str) -> str:
+    """State exactly what one value write will do, and what it cannot undo."""
+    current = current_text if current_text else "a value this client did not read"
+    return (
+        f"Write {new_text} to {node_id} (currently {current})?\n\n"
+        "A write takes effect immediately on the equipment it addresses. This client sends it once, "
+        "reads the value back as evidence and cannot undo it; a read-back is evidence, not proof "
+        "that the device keeps the value."
+    )
+
+
+def method_call_confirmation(object_id: str, method_id: str, arguments: str) -> str:
+    """State exactly which method one call invokes, and that it cannot be recalled."""
+    given = arguments if arguments else "no arguments"
+    return (
+        f"Call the method {method_id} on {object_id} with {given}?\n\n"
+        "A method call can start, stop or reset equipment. This client sends it once and cannot "
+        "undo or recall it; a lost answer does not mean the method did not run."
     )

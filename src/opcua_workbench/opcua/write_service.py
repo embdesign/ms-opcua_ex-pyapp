@@ -404,17 +404,27 @@ async def _read_back_once(session: Any, node_id: str) -> ua.DataValue | None:
 INPUT_ARGUMENTS_NAME = "InputArguments"
 
 
-def _argument_specs(value: ua.DataValue | None) -> list[ua.Argument]:
-    """The ``InputArguments`` entries of a method, as the server published them."""
+def _argument_specs(value: ua.DataValue | None) -> list[Any]:
+    """The ``InputArguments`` entries of a method, as the server published them.
+
+    Duck-typed on purpose: asyncua 2.1.0 carries two different ``Argument`` classes
+    (``ua.Argument`` and the decoded ``uaprotocol_auto.Argument``), so an
+    ``isinstance`` check against either one silently discards what the server sent
+    (recorded in ``docs/api-verification.md``).
+    """
     if value is None or value.Value is None:
         return []
     payload = value.Value.Value
     if not isinstance(payload, list):
         return []
-    return [item for item in payload if isinstance(item, ua.Argument)]
+    return [
+        item
+        for item in payload
+        if hasattr(item, "DataType") and hasattr(item, "ValueRank")
+    ]
 
 
-async def _method_arguments(session: Any, method_id: str) -> tuple[list[ua.Argument], list[str]]:
+async def _method_arguments(session: Any, method_id: str) -> tuple[list[Any], list[str]]:
     """Read a method's own ``InputArguments`` property (one browse, one read).
 
     The property is resolved from the method node's children by its standard browse
@@ -448,7 +458,7 @@ async def _method_arguments(session: Any, method_id: str) -> tuple[list[ua.Argum
     return specs, warnings
 
 
-def _argument_type(spec: ua.Argument) -> tuple[int | None, str]:
+def _argument_type(spec: Any) -> tuple[int | None, str]:
     """A method argument's declared type, as a built-in id and a label."""
     data_type = spec.DataType
     if isinstance(data_type, ua.NodeId):
@@ -523,12 +533,17 @@ def _build_call_request(object_id: str, method_id: str, arguments: list[Any]) ->
     return request
 
 
-def _typed_arguments(preview: CallPreview, specs: list[ua.Argument]) -> list[Any]:
-    typed: list[Any] = []
+def _typed_arguments(preview: CallPreview, specs: list[Any]) -> list[ua.Variant]:
+    """Each argument as a ``ua.Variant``: the Call request serialises Variants, not raw values."""
+    typed: list[ua.Variant] = []
     for spec, text in zip(specs, preview.argument_texts, strict=False):
         data_type_id, label = _argument_type(spec)
         rank = int(spec.ValueRank) if spec.ValueRank is not None else -1
-        typed.append(parse_value(text, data_type_id, rank, data_type_label=label))
+        payload = parse_value(text, data_type_id, rank, data_type_label=label)
+        is_array = isinstance(payload, list)
+        typed.append(
+            ua.Variant(payload, ua.VariantType(int(data_type_id)), is_array=is_array)
+        )
     return typed
 
 

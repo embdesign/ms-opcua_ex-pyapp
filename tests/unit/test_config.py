@@ -148,3 +148,11 @@ def test_profile_to_settings_is_the_only_mapping() -> None:
     assert settings.auth_mode == "username"
     assert settings.username == "demo"
     assert settings.password is None
+
+
+def test_guarded_operations_are_off_until_an_operator_enables_them(tmp_path) -> None:
+    assert AppSettings().guarded_operations_enabled is False
+    path = tmp_path / "settings.json"
+    settings = AppSettings(guarded_operations_enabled=True)
+    settings.save(path)
+    assert AppSettings.load(path).guarded_operations_enabled is True

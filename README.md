@@ -13,10 +13,12 @@ tap that turns observations into rows, a **Recording** editor (press **Recording
 page) whose document records the session's monitor values and events, a replay of that document
 (pause, seek, 0.5×–10× speed) that reads the file only and never contacts a server, a streamed
 JSON/CSV export whose coverage block names its gaps, and a **Recordings** library whose retention is
-off by default and removes only the files of a plan you confirm. Phase 5 has started with the one
-write path: a value is typed from the node itself, previewed, sent exactly once and read back as
-evidence, and no send can happen without naming the authority that asked for it — no page or CLI
-surfaces it yet.
+off by default and removes only the files of a plan you confirm. Phase 5 has started: the one write
+path types a value or a method's arguments from the server itself, previews it, sends exactly once
+and reads the value back as evidence, and the guarded **Write & call** page (`Alt+7`) is the only
+surface that sends — after you enable "Allow guarded operations" (off by default) and confirm each
+single write or call. Node management, file transfers, sequences and the headless write commands are
+not built yet.
 
 ## Requirements
 

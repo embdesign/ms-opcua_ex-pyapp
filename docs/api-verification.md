@@ -168,15 +168,24 @@ Environment: `Python 3.11.2 · asyncua 2.1.0 · PySide6 6.11.3 · uv`.
 | `ua.NodeId.fromstring` | **Does not exist** (the method is `ua.NodeId.from_string`); the project always parses through `node_reader.parse_node_id`. |
 | `asyncio.TimeoutError` | Is the builtin `TimeoutError` on Python 3.11, so one `except TimeoutError` covers both. |
 
+## Access levels and server-side writes (demo server only)
+
+| API | Verified behaviour |
+|---|---|
+| `ua.AccessLevel` | An enum of bit **indices** (`CurrentRead = 0`, `CurrentWrite = 1`, `HistoryRead = 2`, …), not of masks: `CurrentRead | CurrentWrite` is `1`, which still means read-only. The mask is `(1 << CurrentRead) | (1 << CurrentWrite)` = 3. |
+| `Node.add_variable(...)` | Publishes a variable with `AccessLevel = UserAccessLevel = 1` (read-only); it has no `access_level` parameter. |
+| `await server.iserver.aspace.write_attribute_value(nodeid, attr, DataValue)` | Sets a server-owned attribute such as `AccessLevel`/`UserAccessLevel`; a client-style `node.write_attribute(...)` on the server's own node is refused. This is a **demo-server** tool, never part of the client. |
+| `AddressSpace._call` → method callback | The callback is invoked as `callback(parent_nodeid, *InputArguments)` where each argument is the **`ua.Variant`** from the request (unwrap `.Value`), it may be a coroutine, and it returns a list of `ua.Variant`, a `ua.CallMethodResult` or a `ua.StatusCode`. Any exception inside it is logged and returned as `BadUnexpectedError` — the client sees only that status. |
+
 ## Method calls (Phase 5)
 
 | API | Verified behaviour |
 |---|---|
 | `UaSession.call(requests: list[ua.CallMethodRequest])` | **Coroutine taking a list** and returning one `ua.CallMethodResult` per request; it does not raise for a refused method, so every StatusCode is inspected. |
-| `ua.CallMethodRequest` | Fields `ObjectId`, `MethodId`, `InputArguments` (a list of plain python values, not `ua.Variant`). |
+| `ua.CallMethodRequest` | Fields `ObjectId`, `MethodId`, `InputArguments`. The serializer requires **`ua.Variant` items**: a plain python value raises `AttributeError: 'float' object has no attribute 'VariantType'` inside `variant_to_binary`. |
 | `ua.CallMethodResult` | Fields `StatusCode`, `InputArgumentResults` (per-argument StatusCodes), `OutputArguments` (a list of `ua.Variant`), `InputArgumentDiagnosticInfos`. |
-| `ua.Argument` | Fields `Name`, `DataType` (a `ua.NodeId`), `ValueRank`, `ArrayDimensions`, `Description`; this is what a method publishes in its `InputArguments` property. |
-| `InputArguments` property | Resolved by browsing the **method** node and matching BrowseName `0:InputArguments`; the property's Value is a list of `ua.Argument`. A method without it publishes no argument list (it is not "zero typed arguments" by inference). |
+| `ua.Argument` | Fields `Name`, `DataType` (a `ua.NodeId`), `ValueRank`, `ArrayDimensions`, `Description`; this is what a method publishes in its `InputArguments` property. **Two classes exist**: `ua.Argument` (`uaprotocol_hand`) and the decoded `uaprotocol_auto.Argument`; `isinstance` against either silently drops what the server sent, so the reader is duck-typed. |
+| `InputArguments` property | Resolved by browsing the **method** node and matching BrowseName `InputArguments` (the browse name carries no namespace prefix in the result). A method without it publishes no argument list (it is not "zero typed arguments" by inference). |
 
 ## Consequences for the design
 

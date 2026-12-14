@@ -1,0 +1,354 @@
+"""Write & call: the one guarded surface for a value write and a method call.
+
+The page is a thin front end over the single write path: it previews through
+``WorkbenchService.write_preview``/``call_preview`` (which send nothing) and sends
+through ``write_node_value``/``invoke_method`` with a named authority.
+
+Every send sits behind the **guarded-operations master enable**
+(``AppSettings.guarded_operations_enabled``, off by default). While it is off the
+send buttons are disabled, a banner names the setting, a programmatic send still
+refuses, and a ``guarded-operation``/``skipped`` audit row is recorded. Each send
+still asks for its own confirmation with the text in ``operator_text.py``.
+"""
+
+from __future__ import annotations
+
+from PySide6.QtCore import Signal
+from PySide6.QtWidgets import (
+    QGroupBox,
+    QHBoxLayout,
+    QLabel,
+    QLineEdit,
+    QPlainTextEdit,
+    QPushButton,
+    QVBoxLayout,
+    QWidget,
+)
+
+from ... import operator_text
+from ...config import AppSettings
+from ...models import CallPreview, CallResult, WriteAuthority, WritePreview, WriteResult
+from ..async_runner import AsyncRunner, TaskHandle
+from ..session_context import SessionContext
+from ..session_manager import SessionManager
+from ..tab_notice import TabNotice
+from .binding import bind_context
+
+SUMMARY = "Preview one value write or method call, confirm it, and see what came back."
+DETAIL = (
+    "Nothing is sent without the guarded-operations master enable and this page's own confirmation. "
+    "A value is typed from the node's own DataType and read back afterwards as evidence; a method's "
+    "arguments are typed from its InputArguments. One send, never retried, never rolled back."
+)
+
+
+def ask_confirmation(parent: QWidget, title: str, text: str) -> bool:
+    """The one confirmation dialog of this page (module-level so a test can stub it)."""
+    from PySide6.QtWidgets import QMessageBox
+
+    answer = QMessageBox.question(
+        parent,
+        title,
+        text,
+        QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+        QMessageBox.StandardButton.No,
+    )
+    return answer == QMessageBox.StandardButton.Yes
+
+
+class WritePage(QWidget):
+    """Two previews, two confirmed sends, and the master enable in between."""
+
+    status_changed = Signal(str)
+
+    def __init__(
+        self,
+        runner: AsyncRunner,
+        manager: SessionManager,
+        settings: AppSettings,
+        parent: QWidget | None = None,
+        *,
+        context: SessionContext | None = None,
+        tap_provider=None,
+    ) -> None:
+        super().__init__(parent)
+        self._runner = runner
+        self._manager = manager
+        self._settings = settings
+        self._context: SessionContext | None = None
+        self._preview: WritePreview | None = None
+        self._call_preview: CallPreview | None = None
+        self._handle: TaskHandle | None = None
+        self._tap_provider = tap_provider
+
+        notice = TabNotice(SUMMARY, DETAIL, self)
+
+        self.guard_label = QLabel(operator_text.guarded_operations_disabled_text(), self)
+        self.guard_label.setObjectName("mutedLabel")
+        self.guard_label.setWordWrap(True)
+
+        # -- value write --------------------------------------------------
+        self.node_edit = QLineEdit(self)
+        self.node_edit.setPlaceholderText("Node to write, e.g. ns=2;s=Setpoint")
+        self.value_edit = QLineEdit(self)
+        self.value_edit.setPlaceholderText("Value to write, typed from the node's DataType")
+        self.preview_button = QPushButton("Read preview", self)
+        self.preview_button.clicked.connect(self.preview)
+        self.send_button = QPushButton("Write once…", self)
+        self.send_button.clicked.connect(self.send)
+        self.preview_label = QLabel("No preview yet.", self)
+        self.preview_label.setObjectName("mutedLabel")
+        self.preview_label.setWordWrap(True)
+        self.result_view = QPlainTextEdit(self)
+        self.result_view.setReadOnly(True)
+        self.result_view.setPlaceholderText("What the server answered appears here.")
+        self.result_view.setMinimumHeight(90)
+
+        value_row = QHBoxLayout()
+        value_row.addWidget(QLabel("Node", self))
+        value_row.addWidget(self.node_edit, 1)
+        value_row.addWidget(QLabel("Value", self))
+        value_row.addWidget(self.value_edit, 1)
+        value_row.addWidget(self.preview_button)
+        value_row.addWidget(self.send_button)
+
+        value_box = QGroupBox("Value write", self)
+        value_layout = QVBoxLayout(value_box)
+        value_layout.addLayout(value_row)
+        value_layout.addWidget(self.preview_label)
+
+        # -- method call --------------------------------------------------
+        self.object_edit = QLineEdit(self)
+        self.object_edit.setPlaceholderText("Object node, e.g. ns=2;s=Device")
+        self.method_edit = QLineEdit(self)
+        self.method_edit.setPlaceholderText("Method node, e.g. ns=2;s=Device/Reset")
+        self.arguments_edit = QPlainTextEdit(self)
+        self.arguments_edit.setPlaceholderText("One argument per line, in the method's own order")
+        self.arguments_edit.setMinimumHeight(60)
+        self.call_preview_button = QPushButton("Read preview", self)
+        self.call_preview_button.clicked.connect(self.preview_call)
+        self.call_button = QPushButton("Call once…", self)
+        self.call_button.clicked.connect(self.call)
+        self.call_preview_label = QLabel("No preview yet.", self)
+        self.call_preview_label.setObjectName("mutedLabel")
+        self.call_preview_label.setWordWrap(True)
+
+        object_row = QHBoxLayout()
+        object_row.addWidget(QLabel("Object", self))
+        object_row.addWidget(self.object_edit, 1)
+        object_row.addWidget(QLabel("Method", self))
+        object_row.addWidget(self.method_edit, 1)
+
+        call_row = QHBoxLayout()
+        call_row.addWidget(self.arguments_edit, 1)
+        call_row.addWidget(self.call_preview_button)
+        call_row.addWidget(self.call_button)
+
+        call_box = QGroupBox("Method call", self)
+        call_layout = QVBoxLayout(call_box)
+        call_layout.addLayout(object_row)
+        call_layout.addLayout(call_row)
+        call_layout.addWidget(self.call_preview_label)
+
+        self.status_label = QLabel("Pick a node, read a preview, then send.", self)
+        self.status_label.setObjectName("mutedLabel")
+        self.status_label.setWordWrap(True)
+
+        layout = QVBoxLayout(self)
+        layout.addWidget(notice)
+        layout.addWidget(self.guard_label)
+        layout.addWidget(value_box)
+        layout.addWidget(call_box)
+        layout.addWidget(QLabel("Result", self))
+        layout.addWidget(self.result_view, 1)
+        layout.addWidget(self.status_label)
+
+        bind_context(self, manager, context)
+        self.refresh_master_enable()
+
+    # -- facts -------------------------------------------------------------
+    def preview_state(self) -> WritePreview | None:
+        return self._preview
+
+    def call_preview_state(self) -> CallPreview | None:
+        return self._call_preview
+
+    def master_enabled(self) -> bool:
+        return bool(self._settings.guarded_operations_enabled)
+
+    def set_context(self, context: SessionContext | None) -> None:
+        self._context = context
+
+    # -- the guard ----------------------------------------------------------
+    def refresh_master_enable(self) -> None:
+        """Follow the setting: previews always work, sends only when it is on."""
+        enabled = self.master_enabled()
+        self.send_button.setEnabled(enabled)
+        self.call_button.setEnabled(enabled)
+        self.guard_label.setVisible(not enabled)
+        if enabled:
+            self.guard_label.setText("")
+        else:
+            self.guard_label.setText(operator_text.guarded_operations_disabled_text())
+
+    def _connected(self) -> bool:
+        context = self._manager.active
+        return context is not None and context.is_connected
+
+    def _audit(self, operation: str, outcome: str, detail: str = "") -> None:
+        """Record the operator action on this session's recording, if one is open."""
+        tap = self._tap_provider() if self._tap_provider is not None else None
+        if tap is not None:
+            tap.note_audit(operation, outcome, detail)
+
+    def _submit(self, factory, on_done, on_error) -> None:
+        self._handle = self._runner.submit(factory, on_done=on_done, on_error=on_error)
+
+    # -- value write --------------------------------------------------------
+    def preview(self) -> bool:
+        node_id = self.node_edit.text().strip()
+        if not node_id:
+            self._set_status("Name the node to write before previewing.")
+            return False
+        if not self._connected():
+            self._set_status("Connect a session before previewing a write.")
+            return False
+        context = self._manager.active
+        assert context is not None
+        text = self.value_edit.text()
+
+        async def factory() -> WritePreview:
+            return await context.service.write_preview(node_id, text)
+
+        self._submit(factory, on_done=self._on_preview, on_error=self._on_error)
+        return True
+
+    def _on_preview(self, preview: WritePreview) -> None:
+        self._preview = preview
+        self.preview_label.setText(preview.describe())
+        if preview.problem:
+            self._set_status(f"The value cannot be sent: {preview.problem}")
+        else:
+            self._set_status("Preview ready; nothing has been sent.")
+
+    def send(self) -> bool:
+        if not self.master_enabled():
+            self._refuse_guarded("write")
+            return False
+        preview = self._preview
+        if preview is None:
+            self._set_status("Read a preview first; this page never sends an untyped value.")
+            return False
+        if not preview.can_send:
+            self._set_status(f"The value cannot be sent: {preview.problem}")
+            return False
+        if not ask_confirmation(
+            self,
+            "Write this value?",
+            operator_text.write_value_confirmation(
+                preview.node_id, preview.current_text, preview.new_text
+            ),
+        ):
+            self._set_status("Nothing was sent: the write was not confirmed.")
+            return False
+        context = self._manager.active
+        assert context is not None
+        authority = WriteAuthority("operator-dialog", "Write & call page")
+
+        async def factory() -> WriteResult:
+            return await context.service.write_node_value(preview, authorization=authority)
+
+        self._submit(factory, on_done=self._on_written, on_error=self._on_error)
+        return True
+
+    def _on_written(self, result: WriteResult) -> None:
+        self.result_view.setPlainText(result.describe())
+        self._audit("write", result.outcome.value, result.describe())
+        self._set_status(f"{result.outcome.text}.")
+        self._preview = None
+
+    # -- method call --------------------------------------------------------
+    def preview_call(self) -> bool:
+        object_id = self.object_edit.text().strip()
+        method_id = self.method_edit.text().strip()
+        if not object_id or not method_id:
+            self._set_status("Name both the object and the method before previewing.")
+            return False
+        if not self._connected():
+            self._set_status("Connect a session before previewing a call.")
+            return False
+        arguments = [
+            line for line in self.arguments_edit.toPlainText().splitlines() if line.strip()
+        ]
+        context = self._manager.active
+        assert context is not None
+
+        async def factory() -> CallPreview:
+            return await context.service.call_preview(object_id, method_id, arguments)
+
+        self._submit(factory, on_done=self._on_call_preview, on_error=self._on_error)
+        return True
+
+    def _on_call_preview(self, preview: CallPreview) -> None:
+        self._call_preview = preview
+        self.call_preview_label.setText(preview.describe())
+        if preview.problem:
+            self._set_status(f"The call cannot be sent: {preview.problem}")
+            return
+        notes = " ".join(preview.warnings)
+        self._set_status("Preview ready; nothing has been sent." + (f" {notes}" if notes else ""))
+
+    def call(self) -> bool:
+        if not self.master_enabled():
+            self._refuse_guarded("method call")
+            return False
+        preview = self._call_preview
+        if preview is None:
+            self._set_status("Read a preview first; this page never calls an untyped method.")
+            return False
+        if not preview.can_send:
+            self._set_status(f"The call cannot be sent: {preview.problem}")
+            return False
+        arguments = ", ".join(preview.argument_texts)
+        if not ask_confirmation(
+            self,
+            "Call this method?",
+            operator_text.method_call_confirmation(preview.object_id, preview.method_id, arguments),
+        ):
+            self._set_status("Nothing was sent: the call was not confirmed.")
+            return False
+        context = self._manager.active
+        assert context is not None
+        authority = WriteAuthority("operator-dialog", "Write & call page")
+
+        async def factory() -> CallResult:
+            return await context.service.invoke_method(preview, authorization=authority)
+
+        self._submit(factory, on_done=self._on_called, on_error=self._on_error)
+        return True
+
+    def _on_called(self, result: CallResult) -> None:
+        self.result_view.setPlainText(result.describe())
+        self._audit("method-call", result.outcome.value, result.describe())
+        self._set_status(f"{result.outcome.text}.")
+        self._call_preview = None
+
+    # -- helpers ------------------------------------------------------------
+    def _refuse_guarded(self, operation: str) -> None:
+        text = operator_text.guarded_operation_skipped_text(operation)
+        self._audit("guarded-operation", "skipped", f"{operation}: guarded operations are off")
+        self._set_status(text)
+
+    def _on_error(self, exc: BaseException) -> None:
+        self._set_status(f"The request failed: {exc}")
+
+    def _set_status(self, text: str) -> None:
+        self.status_label.setText(text)
+        self.status_changed.emit(text)
+
+    def shutdown(self) -> None:
+        if self._handle is not None and self._handle.is_active:
+            self._handle.cancel()
+
+
+__all__ = ["WritePage", "ask_confirmation"]

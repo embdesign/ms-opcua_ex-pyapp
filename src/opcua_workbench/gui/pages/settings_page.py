@@ -46,6 +46,7 @@ class SettingsPage(QWidget):
     """Read-only machine facts plus the registry-driven editor."""
 
     status_changed = Signal(str)
+    setting_applied = Signal(str)
 
     def __init__(
         self,
@@ -237,8 +238,10 @@ class SettingsPage(QWidget):
             app = QApplication.instance()
             if app is not None:
                 apply_theme(app, self._settings.theme)
+            self.setting_applied.emit(spec.key)
             self._set_status(f"{spec.title} applied now and saved.")
             return True
+        self.setting_applied.emit(spec.key)
         self._set_status(
             f"{spec.title} saved. Settings other than the theme are read when they are next used."
         )

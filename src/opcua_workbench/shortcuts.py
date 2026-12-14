@@ -105,6 +105,7 @@ def standard_registry() -> CommandRegistry:
             CommandSpec("view.previous_session", "Switch to the previous session", "View"),
             CommandSpec(f"{GOTO_PREFIX}sessions", "Go to Sessions", "Go", "Alt+1"),
             CommandSpec(f"{GOTO_PREFIX}address_space", "Go to Address space", "Go", "Alt+2"),
+            CommandSpec(f"{GOTO_PREFIX}write", "Go to Write & call", "Go", "Alt+7"),
             CommandSpec(f"{GOTO_PREFIX}compare", "Go to Compare", "Go", "Alt+3"),
             CommandSpec(f"{GOTO_PREFIX}recordings", "Go to Recordings", "Go", "Alt+4"),
             CommandSpec(f"{GOTO_PREFIX}sequences", "Go to Sequences", "Go", "Alt+5"),

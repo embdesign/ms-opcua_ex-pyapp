@@ -22,6 +22,7 @@ class ActivitySpec:
 ACTIVITIES: tuple[ActivitySpec, ...] = (
     ActivitySpec("sessions", "Sessions", "S", "Phase 1"),
     ActivitySpec("address_space", "Address space", "A", "Phase 1", supports_editors=True),
+    ActivitySpec("write", "Write & call", "W", "Phase 5"),
     ActivitySpec("recordings", "Recordings", "R", "Phase 4", supports_editors=True),
     ActivitySpec("sequences", "Sequences", "Q", "Phase 5", supports_editors=True),
     ActivitySpec("compare", "Compare", "C", "Phase 2", supports_editors=True),

@@ -29,7 +29,7 @@ from ..layouts import LayoutStore
 from ..logging_setup import LogBus
 from ..models import ConnectionInfo, LayoutDocument, NodeDetails
 from ..opcua import WorkbenchService
-from ..operator_text import NO_WRITE_SURFACE_YET
+from ..operator_text import GUARDED_SURFACE_NOTE
 from ..project import DEFAULT_PAGE, DEFAULT_START_NODE_ID, ProjectDocument, ProjectSession
 from ..shortcuts import standard_registry
 from .activity import ACTIVITIES, DEFAULT_ACTIVITY, ActivitySpec, activity_spec
@@ -54,6 +54,7 @@ from .pages.recordings_page import RecordingsPage
 from .pages.server_status_page import ServerStatusPage
 from .pages.sessions_page import SessionsPage
 from .pages.settings_page import SettingsPage
+from .pages.write_page import WritePage
 from .session_context import SessionContext
 from .session_manager import SessionManager
 
@@ -62,7 +63,7 @@ _logger = logging.getLogger(__name__)
 EDITOR_KEY_PREFIX = "activity:"
 
 #: Activities whose pages belong to one session and are never shared between panes.
-SESSION_BOUND_PAGES = frozenset({"sessions", "address_space"})
+SESSION_BOUND_PAGES = frozenset({"sessions", "address_space", "write"})
 
 
 class WorkbenchWindow(QMainWindow):
@@ -364,6 +365,7 @@ class WorkbenchWindow(QMainWindow):
         elif spec.id == "settings":
             page = SettingsPage(self._settings, self._manager, self._layouts, self)
             page.status_changed.connect(self._set_status)
+            page.setting_applied.connect(self._on_setting_applied)
         else:
             page = NotBuiltPage(spec, self)
         self._pages[spec.id] = page
@@ -388,6 +390,18 @@ class WorkbenchWindow(QMainWindow):
             address_space.condition_requested.connect(self._on_condition_requested)
             address_space.history_requested.connect(self._on_history_requested)
             page = address_space
+        elif spec.id == "write":
+            session_id = self._session_id()
+            write = WritePage(
+                self._runner,
+                self._manager,
+                self._settings,
+                self,
+                context=context,
+                tap_provider=lambda: self._tap_for(session_id),
+            )
+            write.status_changed.connect(self._set_status)
+            page = write
         else:  # pragma: no cover - SESSION_BOUND_PAGES lists what exists
             page = NotBuiltPage(spec, self)
         pages[spec.id] = page
@@ -534,6 +548,15 @@ class WorkbenchWindow(QMainWindow):
         """The tap of that session's recording, or ``None`` while nothing records."""
         page = self._session_pages.get(session_id, {}).get("recording")
         return page.tap() if isinstance(page, RecordingPage) else None
+
+    def _on_setting_applied(self, key: str) -> None:
+        """Let the guarded page follow the master enable without a restart."""
+        if key != "guarded_operations_enabled":
+            return
+        for pages in self._session_pages.values():
+            page = pages.get("write")
+            if isinstance(page, WritePage):
+                page.refresh_master_enable()
 
     def _active_recording_paths(self) -> set[Path]:
         """Recordings a session is still writing: retention must never touch them."""
@@ -818,7 +841,7 @@ class WorkbenchWindow(QMainWindow):
             "About OPC UA Workbench",
             f"OPC UA Workbench {__version__}\n\n"
             "Browse and inspect an OPC UA address space with an honest, read-only client.\n\n"
-            f"{NO_WRITE_SURFACE_YET}",
+            f"{GUARDED_SURFACE_NOTE}",
         )
 
     def shutdown(self) -> None:

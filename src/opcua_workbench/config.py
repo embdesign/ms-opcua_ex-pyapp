@@ -420,6 +420,7 @@ class AppSettings:
     auto_reconnect: bool = True
     last_layout: str = defaults.DEFAULT_LAYOUT_NAME
     last_project_path: str | None = None
+    guarded_operations_enabled: bool = False
     recording_retention_enabled: bool = False
     recording_retention_days: float = defaults.RECORDING_RETENTION_DAYS
     recording_retention_megabytes: int = defaults.RECORDING_RETENTION_MEGABYTES
@@ -470,6 +471,7 @@ class AppSettings:
             auto_reconnect=bool(document.get("auto_reconnect", True)),
             last_layout=str(document.get("last_layout") or defaults.DEFAULT_LAYOUT_NAME),
             last_project_path=document.get("last_project_path") or None,
+            guarded_operations_enabled=bool(document.get("guarded_operations_enabled", False)),
             recording_retention_enabled=bool(document.get("recording_retention_enabled", False)),
             recording_retention_days=_number(
                 document.get("recording_retention_days"), defaults.RECORDING_RETENTION_DAYS
@@ -496,6 +498,7 @@ class AppSettings:
             "auto_reconnect": self.auto_reconnect,
             "last_layout": self.last_layout,
             "last_project_path": self.last_project_path,
+            "guarded_operations_enabled": self.guarded_operations_enabled,
             "recording_retention_enabled": self.recording_retention_enabled,
             "recording_retention_days": self.recording_retention_days,
             "recording_retention_megabytes": self.recording_retention_megabytes,

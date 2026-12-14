@@ -163,7 +163,10 @@ def test_one_call_reaches_the_server_once_with_the_typed_arguments(monkeypatch) 
     request = session.calls[0][0]
     assert request.ObjectId == ua.NodeId.from_string("ns=2;s=Device")
     assert request.MethodId == ua.NodeId.from_string("ns=2;s=Lock")
-    assert request.InputArguments == ["opcua-wb"]
+    # The Call request serialises ua.Variant items, not raw python values.
+    assert len(request.InputArguments) == 1
+    assert request.InputArguments[0].Value == "opcua-wb"
+    assert request.InputArguments[0].VariantType == ua.VariantType.String
     assert result.outcome is CallOutcome.CALLED
     assert result.status == "Good"
     assert "called" in result.describe()

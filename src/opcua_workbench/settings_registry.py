@@ -105,6 +105,13 @@ SETTINGS: tuple[SettingSpec, ...] = (
         advanced=True,
     ),
     SettingSpec(
+        "guarded_operations_enabled",
+        "Allow guarded operations",
+        "Off by default. When on, the Write & call page may send the one write or method call you "
+        "preview and confirm; each send still asks for its own confirmation.",
+        BOOLEAN,
+    ),
+    SettingSpec(
         "recording_retention_enabled",
         "Recording retention",
         "Off by default. When on, the Recordings page can plan removing old recordings; "

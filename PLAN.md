@@ -442,3 +442,26 @@ src/opcua_workbench/
   cancellation, and for calls: the method's own argument list, a wrong count, an unparsable
   argument, a method with no argument list, output arguments, a refusal, a timeout and a
   cancellation.
+
+**Phase 5 — second increment (2026-12-14)**
+
+- **The guarded-operations master enable**: `AppSettings.guarded_operations_enabled` (off by default,
+  described once in `settings_registry.py` as "Allow guarded operations"). The Settings page now emits
+  `setting_applied(key)` so the guarded page follows the setting without a restart.
+- **The Write & call page** (`gui/pages/write_page.py`, activity **Write & call**, `Alt+7`, one page per
+  session): a value write group and a method call group. Previews always work and send nothing; the
+  two send buttons are disabled while the master enable is off, a banner names the setting, and a
+  programmatic send still refuses and records a `guarded-operation`/`skipped` audit row on the
+  session's recording. Each confirmed send uses `WriteAuthority("operator-dialog", "Write & call
+  page")`, the confirmation texts in `operator_text.py`, and records the outcome as an audit row.
+- **The demo server** gained the only two nodes a client may change: a writable `Setpoint`
+  (`AccessLevel` 3, set through the server's own address space) and `AddToSetpoint`, a method that
+  adds its argument to the setpoint and returns the result — so the guarded path has something honest
+  to exercise. Everything else in the model stays read-only on purpose.
+- Three verified asyncua facts were corrected in `docs/api-verification.md` while wiring this: a Call
+  request needs `ua.Variant` arguments (not raw values), `ua.AccessLevel` is an enum of bit *indices*
+  (the mask is built by shifting), and asyncua ships two different `Argument` classes so the reader is
+  duck-typed. The About text now says what is true: the page is the only device-changing surface.
+- Tests: 248 unit + 88 integration (336 total), including the guard's live refresh, the skipped
+  audit row, a confirmed write read back from the demo server, a declined confirmation, a wrong
+  argument count refused at the preview and a confirmed call returning `12.5`.

@@ -22,9 +22,27 @@ def test_equipment_warning_states_irreversibility() -> None:
     assert "cannot be undone" in operator_text.EQUIPMENT_WARNING
 
 
-def test_the_no_write_surface_statement_matches_the_build() -> None:
-    text = operator_text.NO_WRITE_SURFACE_YET.lower()
-    assert "no page, dialog or command" in text
-    assert "read-only" in text
-    # The write path exists, so the text must not claim the code has none.
-    assert "no write, method-call" not in text
+def test_the_guarded_surface_note_matches_the_build() -> None:
+    text = operator_text.GUARDED_SURFACE_NOTE
+    assert "Allow guarded" in text
+    assert "never retried" in text
+    # The page exists, so the note must not claim that no surface can write.
+    assert "no page, dialog or command" not in text.lower()
+
+
+def test_the_guarded_guard_names_the_setting_and_says_nothing_was_sent() -> None:
+    disabled = operator_text.guarded_operations_disabled_text()
+    assert operator_text.GUARDED_SETTING_NAME in disabled
+    assert "send nothing" in disabled
+    skipped = operator_text.guarded_operation_skipped_text("the write")
+    assert "Nothing reached the server" in skipped
+
+
+def test_the_write_and_call_confirmations_state_what_cannot_be_undone() -> None:
+    write = operator_text.write_value_confirmation("ns=2;s=A", "1.0", "2.0")
+    assert "ns=2;s=A" in write and "2.0" in write
+    assert "cannot undo it" in write and "evidence, not proof" in write
+    call = operator_text.method_call_confirmation("ns=2;s=O", "ns=2;s=M", "1.5")
+    assert "ns=2;s=M" in call and "1.5" in call
+    assert "cannot undo or recall it" in call
+    assert "no arguments" in operator_text.method_call_confirmation("o", "m", "")

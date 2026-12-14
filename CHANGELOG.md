@@ -651,3 +651,7 @@ the installed distribution metadata (`pyproject.toml` is the only place to bump 
   auto-reconnect persistence test assumed the box started "on", but an earlier
   test in the same session could persist it "off" into the shared test config,
   making the toggle a no-op. The test now drives from a known state.
+- Fixed the Windows unit job: the layouts-path test pinned only
+  `XDG_CONFIG_HOME`, which `config_dir()` ignores on Windows (it reads
+  `APPDATA`), so the assertion could never hold on a Windows runner. It now
+  pins both variables to one directory, as `tests/conftest.py` does.

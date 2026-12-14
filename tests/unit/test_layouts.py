@@ -425,7 +425,12 @@ def test_a_secret_looking_key_is_refused_before_writing(tmp_path: Path) -> None:
 
 
 def test_layouts_path_is_machine_local_not_project_relative(monkeypatch, tmp_path: Path) -> None:
-    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
+    # config_dir() reads XDG_CONFIG_HOME on POSIX and APPDATA on Windows (see
+    # config.config_dir), so pin both to one directory — the same pair
+    # tests/conftest.py redirects — and the assertion holds on every platform.
+    config_home = tmp_path / "config"
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(config_home))
+    monkeypatch.setenv("APPDATA", str(config_home))
     path = layouts.layouts_path()
-    assert path.parent == tmp_path / "config" / "opcua-workbench"
+    assert path.parent == config_home / "opcua-workbench"
     assert path.name == "layouts.json"

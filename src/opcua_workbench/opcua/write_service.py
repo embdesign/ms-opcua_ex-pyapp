@@ -1,22 +1,23 @@
 """The one write path: type a value, preview it, send it once, read it back.
 
-Every send in this application goes through :func:`send_prepared_write` or
-:func:`prepare_write`, and both take a :class:`~opcua_workbench.models.WriteAuthority`
-as a keyword-only argument with no default. There is deliberately no second way to
-put a value on a node.
+Every send in this application goes through this module: values
+(:func:`prepare_write` → :func:`send_prepared_write`) and method calls
+(:func:`prepare_call` → :func:`send_prepared_call`). Both take a
+:class:`~opcua_workbench.models.WriteAuthority` as a keyword-only argument with no
+default. There is deliberately no second way to change a server.
 
 The rules this module keeps:
 
-* **Typed from the server.** The node's own `DataType` and `ValueRank` decide how the
-  text is parsed; this build types the OPC UA *built-in* data types only and refuses
-  anything else by name instead of guessing a structure.
-* **Preview before send.** A value that does not parse for that node yields a preview
+* **Typed from the server.** A node's own `DataType` and `ValueRank` decide how the text
+  is parsed, and a method's own `InputArguments` decide what it accepts; this build
+  types the OPC UA *built-in* data types only and refuses anything else by name.
+* **Preview before send.** A value or argument list that does not parse yields a preview
   with a ``problem`` and can never be sent.
-* **One send, never retried.** One `Write` request, one node, the Value attribute.
-  No batching, no loop, no automatic retry and no rollback.
-* **Read-back is evidence.** The value is read again and compared; a difference is
-  reported, and a timeout or a cancelled request is ``outcome_unknown`` — never
-  "failed" and never "written".
+* **One send, never retried.** One `Write` (one node, the Value attribute) or one
+  `Call` request. No batching, no loop, no automatic retry and no rollback.
+* **Read-back is evidence.** A written value is read again and compared; a call reports
+  what the server answered (status and output arguments). A timeout or a cancelled
+  request is ``outcome_unknown`` — never "failed" and never "completed".
 """
 
 from __future__ import annotations
@@ -30,8 +31,17 @@ from typing import Any
 
 from asyncua import ua
 
-from ..models import WriteAuthority, WriteOutcome, WritePreview, WriteResult, isoformat
-from .node_reader import parse_node_id
+from ..models import (
+    CallOutcome,
+    CallPreview,
+    CallResult,
+    WriteAuthority,
+    WriteOutcome,
+    WritePreview,
+    WriteResult,
+    isoformat,
+)
+from .node_reader import browse_children, parse_node_id
 
 _logger = logging.getLogger(__name__)
 
@@ -384,11 +394,214 @@ async def _read_back_once(session: Any, node_id: str) -> ua.DataValue | None:
         return None
 
 
+
+
+# ---------------------------------------------------------------------------
+# Method calls (the same single path)
+# ---------------------------------------------------------------------------
+
+#: The standard browse name of a method's argument list.
+INPUT_ARGUMENTS_NAME = "InputArguments"
+
+
+def _argument_specs(value: ua.DataValue | None) -> list[ua.Argument]:
+    """The ``InputArguments`` entries of a method, as the server published them."""
+    if value is None or value.Value is None:
+        return []
+    payload = value.Value.Value
+    if not isinstance(payload, list):
+        return []
+    return [item for item in payload if isinstance(item, ua.Argument)]
+
+
+async def _method_arguments(session: Any, method_id: str) -> tuple[list[ua.Argument], list[str]]:
+    """Read a method's own ``InputArguments`` property (one browse, one read).
+
+    The property is resolved from the method node's children by its standard browse
+    name, never from a NodeId this client invents, and a method that publishes no
+    argument list is reported rather than guessed at.
+    """
+    warnings: list[str] = []
+    try:
+        children = await browse_children(session, method_id)
+    except Exception as exc:  # a browse failure must not look like "no arguments"
+        return [], [f"the method's children could not be browsed ({exc})"]
+    target = next(
+        (child for child in children if child.browse_name.split(":")[-1] == INPUT_ARGUMENTS_NAME),
+        None,
+    )
+    if target is None:
+        warnings.append(
+            "the method publishes no InputArguments property; it is previewed with no arguments"
+        )
+        return [], warnings
+    params = ua.ReadParameters()
+    item = ua.ReadValueId()
+    item.NodeId = parse_node_id(target.node_id)
+    item.AttributeId = ua.AttributeIds.Value
+    params.NodesToRead.append(item)
+    params.TimestampsToReturn = ua.TimestampsToReturn.Both
+    values = await session.read(params)
+    specs = _argument_specs(values[0] if values else None)
+    if not specs:
+        warnings.append("the method publishes an empty InputArguments list; it takes no arguments")
+    return specs, warnings
+
+
+def _argument_type(spec: ua.Argument) -> tuple[int | None, str]:
+    """A method argument's declared type, as a built-in id and a label."""
+    data_type = spec.DataType
+    if isinstance(data_type, ua.NodeId):
+        if int(getattr(data_type, "NamespaceIndex", 0)) == 0 and isinstance(
+            data_type.Identifier, int
+        ):
+            identifier = int(data_type.Identifier)
+            return identifier, builtin_name(identifier)
+        return None, f"ns={data_type.NamespaceIndex};i={data_type.Identifier}"
+    if isinstance(data_type, int):
+        return data_type, builtin_name(data_type)
+    return None, "unknown"
+
+
+async def prepare_call(
+    session: Any, object_id: str, method_id: str, arguments: list[str] | tuple[str, ...] = ()
+) -> CallPreview:
+    """Type an argument list for one method, or report why it cannot be sent.
+
+    This reads the method's ``InputArguments`` once and sends nothing.
+    """
+    specs, warnings = await _method_arguments(session, method_id)
+    names = tuple(str(spec.Name or "") for spec in specs)
+    types: list[str] = []
+    if len(arguments) != len(specs):
+        problem = (
+            f"the method takes {len(specs)} argument(s) but {len(arguments)} were given"
+            if specs
+            else f"the method publishes no arguments but {len(arguments)} were given"
+        )
+        return CallPreview(
+            object_id=object_id,
+            method_id=method_id,
+            argument_types=types,
+            argument_names=names,
+            argument_texts=tuple(arguments),
+            problem=problem,
+            warnings=tuple(warnings),
+        )
+    for index, (spec, text) in enumerate(zip(specs, arguments, strict=False)):
+        data_type_id, label = _argument_type(spec)
+        types.append(label)
+        rank = int(spec.ValueRank) if spec.ValueRank is not None else -1
+        try:
+            parse_value(text, data_type_id, rank, data_type_label=label)
+        except ValueError as exc:
+            name = names[index] or f"argument {index + 1}"
+            return CallPreview(
+                object_id=object_id,
+                method_id=method_id,
+                argument_types=tuple(types),
+                argument_names=names,
+                argument_texts=tuple(arguments),
+                problem=f"{name} ({label}) could not be typed: {exc}",
+                warnings=tuple(warnings),
+            )
+    return CallPreview(
+        object_id=object_id,
+        method_id=method_id,
+        argument_types=tuple(types),
+        argument_names=names,
+        argument_texts=tuple(arguments),
+        warnings=tuple(warnings),
+    )
+
+
+def _build_call_request(object_id: str, method_id: str, arguments: list[Any]) -> ua.CallMethodRequest:
+    request = ua.CallMethodRequest()
+    request.ObjectId = parse_node_id(object_id)
+    request.MethodId = parse_node_id(method_id)
+    request.InputArguments = list(arguments)
+    return request
+
+
+def _typed_arguments(preview: CallPreview, specs: list[ua.Argument]) -> list[Any]:
+    typed: list[Any] = []
+    for spec, text in zip(specs, preview.argument_texts, strict=False):
+        data_type_id, label = _argument_type(spec)
+        rank = int(spec.ValueRank) if spec.ValueRank is not None else -1
+        typed.append(parse_value(text, data_type_id, rank, data_type_label=label))
+    return typed
+
+
+async def send_prepared_call(
+    session: Any, preview: CallPreview, *, authorization: WriteAuthority
+) -> CallResult:
+    """Invoke one method once with the previewed arguments.
+
+    A refused call reports the server's StatusCode, a timeout is ``outcome_unknown``,
+    and a cancelled call propagates so the caller records it as unknown. There is no
+    retry: a method may well have had an effect even when the answer was lost.
+    """
+    authority = authorization.describe()
+    if not preview.can_send:
+        raise ValueError(f"The call on {preview.object_id} cannot be sent: {preview.problem}")
+    specs, _warnings = await _method_arguments(session, preview.method_id)
+    arguments = _typed_arguments(preview, specs)
+    request = _build_call_request(preview.object_id, preview.method_id, arguments)
+    try:
+        results = await session.call([request])
+    except TimeoutError:
+        return CallResult(
+            object_id=preview.object_id,
+            method_id=preview.method_id,
+            outcome=CallOutcome.OUTCOME_UNKNOWN,
+            status="timeout",
+            authority=authority,
+            notes=("no answer arrived; a method call may still have taken effect",),
+        )
+    result = results[0] if results else ua.CallMethodResult()
+    status = result.StatusCode or ua.StatusCode(ua.StatusCodes.BadUnexpectedError)
+    outputs = tuple(
+        value_text(ua.DataValue(argument)) for argument in (result.OutputArguments or [])
+    )
+    if not status.is_good():
+        return CallResult(
+            object_id=preview.object_id,
+            method_id=preview.method_id,
+            outcome=CallOutcome.REFUSED,
+            status=status.name,
+            outputs=outputs,
+            authority=authority,
+        )
+    notes: list[str] = []
+    rejected = [
+        index
+        for index, argument_status in enumerate(result.InputArgumentResults or [])
+        if argument_status is not None and not argument_status.is_good()
+    ]
+    if rejected:
+        notes.append(
+            "the server flagged input argument(s) "
+            + ", ".join(str(index + 1) for index in rejected)
+            + " but returned a Good call status"
+        )
+    return CallResult(
+        object_id=preview.object_id,
+        method_id=preview.method_id,
+        outcome=CallOutcome.CALLED,
+        status=status.name,
+        outputs=outputs,
+        authority=authority,
+        notes=tuple(notes),
+    )
+
 __all__ = [
     "ARRAY_RANKS",
+    "INPUT_ARGUMENTS_NAME",
     "builtin_name",
     "parse_value",
+    "prepare_call",
     "prepare_write",
+    "send_prepared_call",
     "send_prepared_write",
     "value_text",
 ]

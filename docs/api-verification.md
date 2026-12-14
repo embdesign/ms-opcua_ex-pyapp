@@ -168,6 +168,16 @@ Environment: `Python 3.11.2 · asyncua 2.1.0 · PySide6 6.11.3 · uv`.
 | `ua.NodeId.fromstring` | **Does not exist** (the method is `ua.NodeId.from_string`); the project always parses through `node_reader.parse_node_id`. |
 | `asyncio.TimeoutError` | Is the builtin `TimeoutError` on Python 3.11, so one `except TimeoutError` covers both. |
 
+## Method calls (Phase 5)
+
+| API | Verified behaviour |
+|---|---|
+| `UaSession.call(requests: list[ua.CallMethodRequest])` | **Coroutine taking a list** and returning one `ua.CallMethodResult` per request; it does not raise for a refused method, so every StatusCode is inspected. |
+| `ua.CallMethodRequest` | Fields `ObjectId`, `MethodId`, `InputArguments` (a list of plain python values, not `ua.Variant`). |
+| `ua.CallMethodResult` | Fields `StatusCode`, `InputArgumentResults` (per-argument StatusCodes), `OutputArguments` (a list of `ua.Variant`), `InputArgumentDiagnosticInfos`. |
+| `ua.Argument` | Fields `Name`, `DataType` (a `ua.NodeId`), `ValueRank`, `ArrayDimensions`, `Description`; this is what a method publishes in its `InputArguments` property. |
+| `InputArguments` property | Resolved by browsing the **method** node and matching BrowseName `0:InputArguments`; the property's Value is a list of `ua.Argument`. A method without it publishes no argument list (it is not "zero typed arguments" by inference). |
+
 ## Consequences for the design
 
 1. Discovery gets its own short-lived client inside `client_factory.py`, closed in `finally`.

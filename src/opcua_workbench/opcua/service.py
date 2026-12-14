@@ -17,6 +17,8 @@ from ..errors import ConnectionFailedError, SecurityError
 from ..models import (
     AddressSpace,
     BrowseOptions,
+    CallPreview,
+    CallResult,
     CheckRun,
     ChildEntry,
     ConditionState,
@@ -259,6 +261,28 @@ class WorkbenchService:
         if session is None:
             raise ConnectionFailedError("The session is not open on the client.")
         return await write_service.send_prepared_write(
+            session, preview, authorization=authorization
+        )
+
+    async def call_preview(
+        self, object_id: str, method_id: str, arguments: list[str] | None = None
+    ) -> CallPreview:
+        """Type an argument list for one method and show it (calls nothing)."""
+        client = self._require_client()
+        session = getattr(client.uaclient, "session", None)
+        if session is None:
+            raise ConnectionFailedError("The session is not open on the client.")
+        return await write_service.prepare_call(session, object_id, method_id, arguments or [])
+
+    async def invoke_method(
+        self, preview: CallPreview, *, authorization: WriteAuthority
+    ) -> CallResult:
+        """Invoke one method once with the previewed arguments (no retry)."""
+        client = self._require_client()
+        session = getattr(client.uaclient, "session", None)
+        if session is None:
+            raise ConnectionFailedError("The session is not open on the client.")
+        return await write_service.send_prepared_call(
             session, preview, authorization=authorization
         )
 

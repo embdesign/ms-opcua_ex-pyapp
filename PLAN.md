@@ -430,6 +430,15 @@ src/opcua_workbench/
 - Architecture tests: nothing but `write_service.py` may build a `WriteParameters`/`NodesToWrite`
   request, and the sender's authority argument may not have a default or be null-able. The verified
   asyncua write facts are recorded in `docs/api-verification.md`.
-- Tests: 234 unit (with the write path's), including typing per built-in type, arrays, a refused
+- **Method calls** stay in the same module: `prepare_call()` resolves the method's own
+  `InputArguments` property by its standard browse name, types each argument from the declared
+  DataType, and refuses a wrong argument count or an unparsable argument before anything is sent;
+  `send_prepared_call()` sends one `Call` and reports the StatusCode, the server's per-argument
+  result and any output arguments. A timeout is `outcome_unknown` because a method may have had an
+  effect even when the answer was lost. `WorkbenchService.call_preview`/`invoke_method` are the only
+  entry points, and the boundary test forbids a second `CallMethodRequest` builder.
+- Tests: 245 unit + 84 integration (329 total), including typing per built-in type, arrays, a refused
   DataType, one send only, refusal, read-back mismatch, an unconfirmed read-back, timeout and
+  cancellation, and for calls: the method's own argument list, a wrong count, an unparsable
+  argument, a method with no argument list, output arguments, a refusal, a timeout and a
   cancellation.

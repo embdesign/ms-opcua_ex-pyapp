@@ -24,9 +24,9 @@ it, never import it, never edit it. The DCP project is likewise untouched. The s
 - Status: **Phase 5 in progress (verified 2026-12-14)** — Phases 1–4 are complete (Phase 4: the
   `recording/` storage core, the tap, the Recording editor, replay, the streamed export with its
   coverage block, and the Recordings library with a confirmed retention plan). Phase 5 has its first
-  increment: the one write path (`opcua/write_service.py`) with `models/writes.py`, the preview/send
-  delegates on `WorkbenchService`, and the architecture tests that forbid a second write path or an
-  authority with a default. 234 unit and 84 integration tests pass, ruff and mypy are clean and the
+  increment: the one write path (`opcua/write_service.py`) with `models/writes.py` (values and method
+  calls), the preview/send delegates on `WorkbenchService`, and the architecture tests that forbid a second write path or an
+  authority with a default. 245 unit and 84 integration tests pass, ruff and mypy are clean and the
   customization validator exits 0. The Write & call page, method calls, node management, FileType
   transfers, sequences and the Qt-free CLIs are next; do not advertise a later phase as done before
   its gates are green.

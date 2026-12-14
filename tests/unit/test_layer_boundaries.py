@@ -111,9 +111,11 @@ def test_the_condition_reader_stays_read_only() -> None:
         assert forbidden not in text, f"condition_state.py must not contain {forbidden!r}"
 
 
-def test_only_write_service_builds_a_write_request() -> None:
-    """One write path: nothing else may build a UA Write request (file writes are not this)."""
-    pattern = re.compile(r"WriteParameters\s*\(|NodesToWrite|attribute_service")
+def test_only_write_service_builds_a_write_or_call_request() -> None:
+    """One write path: nothing else may build a UA Write or Call request."""
+    pattern = re.compile(
+        r"WriteParameters\s*\(|NodesToWrite|CallMethodRequest\s*\(|attribute_service"
+    )
     offenders = []
     for path in sorted(SRC.rglob("*.py")):
         if path.name == "write_service.py":
@@ -126,6 +128,7 @@ def test_only_write_service_builds_a_write_request() -> None:
 def test_every_write_sender_requires_an_authority_without_a_default() -> None:
     """A write can never be sent without naming who asked for it."""
     text = (SRC / "opcua" / "write_service.py").read_text(encoding="utf-8")
+    assert text.count("authorization: WriteAuthority") == 2, "both senders take an authority"
     assert "authorization: WriteAuthority" in text
     assert "authorization: WriteAuthority | None" not in text
     assert "authorization: WriteAuthority =" not in text

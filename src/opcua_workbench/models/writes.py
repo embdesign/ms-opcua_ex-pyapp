@@ -125,7 +125,93 @@ class WriteResult:
         return "; ".join(parts) + "."
 
 
+CALLED = "called"
+
+#: Every outcome a method call can report, in display text.
+CALL_OUTCOME_TEXT: dict[str, str] = {
+    CALLED: "called",
+    REFUSED: "refused by the server",
+    OUTCOME_UNKNOWN: "outcome unknown (sent, no answer)",
+    NOT_SENT: "not sent",
+}
+
+
+class CallOutcome(StrEnum):
+    """What happened to one method call (a different verb from a value write)."""
+
+    CALLED = CALLED
+    REFUSED = REFUSED
+    OUTCOME_UNKNOWN = OUTCOME_UNKNOWN
+    NOT_SENT = NOT_SENT
+
+    @property
+    def text(self) -> str:
+        return CALL_OUTCOME_TEXT[self.value]
+
+
+@dataclass(frozen=True, slots=True)
+class CallPreview:
+    """A typed argument list for one method, ready to send or visibly refused."""
+
+    object_id: str
+    method_id: str
+    argument_types: tuple[str, ...] = ()
+    argument_names: tuple[str, ...] = ()
+    argument_texts: tuple[str, ...] = ()
+    problem: str = ""
+    warnings: tuple[str, ...] = field(default_factory=tuple)
+
+    @property
+    def can_send(self) -> bool:
+        return not self.problem
+
+    def describe(self) -> str:
+        if self.problem:
+            return f"{self.object_id} → {self.method_id}: {self.problem}"
+        if not self.argument_texts:
+            return f"{self.object_id} → {self.method_id}: no arguments"
+        pairs = ", ".join(
+            f"{name or 'argument'} = {text} ({label})"
+            for name, text, label in zip(
+                self.argument_names or tuple("" for _ in self.argument_texts),
+                self.argument_texts,
+                self.argument_types,
+                strict=False,
+            )
+        )
+        return f"{self.object_id} → {self.method_id}: {pairs}"
+
+
+@dataclass(frozen=True, slots=True)
+class CallResult:
+    """What one method call answered, including any output arguments."""
+
+    object_id: str
+    method_id: str
+    outcome: CallOutcome
+    status: str
+    outputs: tuple[str, ...] = ()
+    authority: str = ""
+    notes: tuple[str, ...] = ()
+
+    @property
+    def called(self) -> bool:
+        return self.outcome is CallOutcome.CALLED
+
+    def describe(self) -> str:
+        parts = [f"{self.object_id} → {self.method_id}: {self.outcome.text} ({self.status})"]
+        if self.outputs:
+            parts.append("outputs " + ", ".join(self.outputs))
+        parts.extend(self.notes)
+        return "; ".join(parts) + "."
+
+
 __all__ = [
+    "CALLED",
+    "CALL_OUTCOME_TEXT",
+    "CallOutcome",
+    "CallPreview",
+    "CallResult",
     "NOT_SENT",
     "OUTCOME_TEXT",
     "OUTCOME_UNKNOWN",

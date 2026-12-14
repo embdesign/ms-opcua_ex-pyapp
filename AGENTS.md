@@ -25,14 +25,15 @@ it, never import it, never edit it. The DCP project is likewise untouched. The s
   through NodeSet2 export/import) and Phase 3 (settings registry and editor, command registry and
   palette, projects, bounded Log dock, focus/accessibility, system theme, switchable sessions and a
   full page set per session) are complete; the only Phase 3 item this single-display host cannot
-  exercise is native multi-monitor behaviour. Phase 4 has four increments: the `recording/` storage
+  exercise is native multi-monitor behaviour. Phase 4 has five increments: the `recording/` storage
   core (versioned SQLite WAL document, one writer thread, transactional batches, drop-newest
   backpressure with persisted gap evidence), the tap that turns observations into rows before any
   GUI truncation, the **Recording** editor (press **Recording…** on the Sessions page) whose tap the
-  session's monitor and event editors feed, and the **replay** that editor offers (pause, seek,
-  0.5×–10× — pull-based, clock-free, file only, never a client). 194 unit and 79 integration tests
-  pass, ruff and mypy are clean and the customization validator exits 0. Retention and streamed
-  export are next; do not advertise a later phase as done before its gates are green.
+  session's monitor and event editors feed, the **replay** that editor offers (pause, seek,
+  0.5×–10× — pull-based, clock-free, file only, never a client), and the **streamed JSON/CSV export**
+  whose coverage block names the rows and gaps it holds. 200 unit and 80 integration tests pass,
+  ruff and mypy are clean and the customization validator exits 0. Retention is the last Phase 4
+  increment; do not advertise a later phase as done before its gates are green.
 
 ## Commands (verified)
 
@@ -165,7 +166,10 @@ uv run opcua-wb-demo-server                   # local demo server on a free port
   the database itself — reading goes through `recording/query.py`, which opens with
   `schema.open_readonly()` (`mode=ro`, creates nothing) so a file that is not a recording is refused
   as it is. Replay is `recording/replay.py` (`ReplayController`): pull-based, clock-free, bounded in
-  rows and speed. Replay and offline analysis never construct a client and never contact a server.
+  rows and speed. Export is `recording/export.py`: streamed through `query.iter_value_rows()`, and
+  its coverage block (source identity, sessions, nodes, span, written vs source rows, gaps,
+  truncation) is written **before** the rows, so a half-read file can never look complete. Replay,
+  export and offline analysis never construct a client and never contact a server.
 - **Honesty rules.** A timeout is `outcome_unknown`, never "failed" or "absent". An
   acknowledgement is never proof of persistence. Partial, inaccessible or differently scoped data
   is warned about explicitly. Safety-relevant operator text lives in `operator_text.py`, not in

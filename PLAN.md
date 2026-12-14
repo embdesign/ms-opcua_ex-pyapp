@@ -381,3 +381,18 @@ src/opcua_workbench/
 - Tests: 194 unit + 79 integration (273 total), including the controller's offsets, speed bounds,
   seek/restart semantics and truncation, the read-only guarantee on a foreign file, and an offline
   replay of a recording in the window with no session connected.
+
+**Phase 4 — fifth increment (2026-12-14)**
+
+- **Streamed export** (`recording/export.py`): `export_json()` and `export_csv()` write a recording
+  out as `opcua-workbench-recording-export` version 1, reading through
+  `query.iter_value_rows()` in bounded chunks so nothing loads the file whole. Every export starts
+  with a **coverage block** (source identity, sessions, nodes, span, written vs source rows, table
+  counts, every gap and a truncation flag) computed before the rows stream; if a live recording
+  grows meanwhile the block says the numbers differ. CSV prints the same block as `#` lines before
+  the header, because a CSV with hidden gaps would look complete.
+- The Recording page exports both formats through the worker executor and states the coverage in its
+  status line.
+- Tests: 200 unit + 80 integration (280 total), including the coverage block, filters, a bounded
+  export, the gap wording in both formats, an empty recording, a 1200-row streaming export and the
+  export buttons writing a real file.

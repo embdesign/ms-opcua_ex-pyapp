@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
+import json
 import sqlite3
 
 from opcua_workbench.config import AppSettings, TrustStore
 from opcua_workbench.gui.async_runner import AsyncRunner
 from opcua_workbench.gui.pages.recording_page import REPLAY_SPEEDS, RecordingPage
 from opcua_workbench.gui.session_manager import SessionManager
-from opcua_workbench.recording import RecordingStore, ValueRow
+from opcua_workbench.recording import EXPORT_FORMAT, RecordingStore, ValueRow
 
 from .gui_support import pump_until
 
@@ -102,6 +103,42 @@ def test_a_file_that_is_not_a_recording_is_refused_by_name(qapp, tmp_path) -> No
         page.path_edit.setText(str(tmp_path / "missing.db"))
         assert page.load_replay() is False
         assert "There is no recording at" in page.status_label.text()
+    finally:
+        page.shutdown()
+        page.deleteLater()
+        manager.shutdown()
+        runner.stop()
+        qapp.processEvents()
+
+
+def test_the_export_buttons_write_the_coverage_document(qapp, tmp_path, monkeypatch) -> None:
+    target = tmp_path / "session.db"
+    _write_recording(target)
+    runner = AsyncRunner()
+    runner.start()
+    manager = SessionManager(runner=runner, trust_store=TrustStore(tmp_path / "trust.json"))
+    page = _page(tmp_path, runner, manager, target)
+    exported = tmp_path / "exported.json"
+    try:
+        monkeypatch.setattr(
+            "opcua_workbench.gui.pages.recording_page.QFileDialog.getSaveFileName",
+            lambda *args, **kwargs: (str(exported), "JSON export (*.json)"),
+        )
+        page._on_export_json()
+        assert pump_until(qapp, lambda: exported.exists(), 30), page.status_label.text()
+        document = json.loads(exported.read_text(encoding="utf-8"))
+        assert document["format"] == EXPORT_FORMAT
+        assert document["coverage"]["value_rows"] == 12
+        assert len(document["rows"]) == 12
+        assert pump_until(qapp, lambda: "Wrote exported.json" in page.status_label.text(), 30)
+        assert "12 value row(s)" in page.status_label.text()
+
+        # An export needs no replay and no connection, but it does need a file.
+        page.path_edit.setText(str(tmp_path / "nowhere.db"))
+        page._on_export_json()
+        assert pump_until(
+            qapp, lambda: "The export failed" in page.status_label.text(), 30
+        ), page.status_label.text()
     finally:
         page.shutdown()
         page.deleteLater()

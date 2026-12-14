@@ -106,8 +106,45 @@ stored, and nothing else:
   contacts a server; `tests/unit/test_layer_boundaries.py` and
   `tests/unit/test_recording_replay.py` enforce that.
 
+## Export
+
+`recording/export.py` writes a recording out as a streamed **JSON** or **CSV**
+document. It never materialises the recording: rows come from
+`query.iter_value_rows()`, which fetches bounded chunks over a read-only
+connection, and each row is written as it arrives.
+
+Every export starts with a **coverage block** — the block is written first, so it
+is computed from the file before the rows are streamed (a `COUNT(*)`, a
+`MIN`/`MAX` receive time and the distinct sessions/nodes, never a full read):
+
+| fact | why it is there |
+|---|---|
+| `source_format` / `source_version` | which document the rows came from |
+| `sessions` / `nodes` | what the export can and cannot speak about |
+| `first_ns` / `last_ns` / `span_ns` | the span actually exported |
+| `value_rows` / `source_value_rows` | written rows versus rows the source held |
+| `table_counts` | the whole recording's row counts, not just the values |
+| `gaps` / `dropped_rows` | the source's own evidence of lost rows |
+| `truncated` | true when a bound (`limit=`) cut the export short |
+
+The JSON document is `format = opcua-workbench-recording-export`, `version = 1`,
+with `coverage` and a `rows` array of
+`{session, node_id, value_text, status, source_ns, server_ns, received_ns}`.
+
+The CSV document prints the same coverage as `#` lines, then a header row
+(`session,node_id,value_text,status,source_ns,server_ns,received_ns`) and the rows.
+A reader that skips `#` lines sees a plain table; the block is printed rather than
+omitted, because a CSV of values with hidden gaps would look complete. A missing
+timestamp is an empty field, never a zero.
+
+If the recording is still being written and grows while the export runs, the block
+says so (`the recording changed while exporting: N of M row(s) were written`)
+instead of disagreeing with the rows beneath it. An empty recording exports an
+empty `rows` array with `first_ns = null`; nothing is inferred from absence.
+
 ## What this core does not claim
 
 No lossless recording, no power-loss durability, no encryption at rest and no
 historian performance claim. Retention is not implemented here yet (it will be
-manual by default); streamed export is next.
+manual by default), and no export claims to replace a backup: it is a copy of what
+the file held when it ran.

@@ -11,8 +11,9 @@ place. Nothing in this build writes to a device; activities whose phase has not 
 Sequences) say exactly what is missing. Phase 4 (recording) has started with its storage core — a
 versioned SQLite WAL document, the tap that turns observations into rows and a **Recording** editor
 (press **Recording…** on the Sessions page) whose document records the session's monitor values and
-events, and a replay of that document (pause, seek, 0.5×–10× speed) that reads the file only and
-never contacts a server. Retention and streamed export are not built yet. Guarded writes are Phase 5.
+events, a replay of that document (pause, seek, 0.5×–10× speed) that reads the file only and never
+contacts a server, and a streamed JSON/CSV export that carries a coverage block naming its gaps.
+Retention is not built yet. Guarded writes are Phase 5.
 
 ## Requirements
 

@@ -33,7 +33,16 @@ from PySide6.QtWidgets import (
 
 from ... import defaults
 from ...config import AppSettings, config_dir
-from ...recording import RecordingSession, RecordingTap, ReplayController, ReplayRow, gap_rows
+from ...recording import (
+    ExportResult,
+    RecordingSession,
+    RecordingTap,
+    ReplayController,
+    ReplayRow,
+    export_csv,
+    export_json,
+    gap_rows,
+)
 from ...recording.query import value_rows
 from ..async_runner import AsyncRunner
 from ..session_context import SessionContext
@@ -181,6 +190,10 @@ class RecordingPage(QWidget):
         self.play_button = QPushButton("Play", self)
         self.play_button.clicked.connect(self.toggle_play)
         self.play_button.setEnabled(False)
+        self.export_json_button = QPushButton("Export JSON…", self)
+        self.export_json_button.clicked.connect(self._on_export_json)
+        self.export_csv_button = QPushButton("Export CSV…", self)
+        self.export_csv_button.clicked.connect(self._on_export_csv)
         self.speed_combo = QComboBox(self)
         for speed in REPLAY_SPEEDS:
             self.speed_combo.addItem(f"{speed:g}×", speed)
@@ -216,6 +229,11 @@ class RecordingPage(QWidget):
         replay_row.addWidget(self.seek_slider, 1)
         replay_row.addWidget(self.position_label)
 
+        export_row = QHBoxLayout()
+        export_row.addWidget(self.export_json_button)
+        export_row.addWidget(self.export_csv_button)
+        export_row.addStretch(1)
+
         self.status_label = QLabel("Name a file, then Start recording.", self)
         self.status_label.setObjectName("mutedLabel")
         self.status_label.setWordWrap(True)
@@ -231,6 +249,7 @@ class RecordingPage(QWidget):
         layout.addLayout(replay_row)
         layout.addWidget(self.replay_label)
         layout.addWidget(self.replay_view, 2)
+        layout.addLayout(export_row)
         layout.addWidget(self.status_label)
 
         self._timer = QTimer(self)
@@ -470,6 +489,36 @@ class RecordingPage(QWidget):
         loaded = self._replay is not None and self._replay.row_count > 0
         self.play_button.setEnabled(loaded)
         self.seek_slider.setEnabled(loaded)
+
+    # -- export (streamed, with the coverage block) -------------------------
+    def _on_export_json(self) -> None:
+        self._export("JSON export (*.json)", export_json, ".json")
+
+    def _on_export_csv(self) -> None:
+        self._export("CSV export (*.csv)", export_csv, ".csv")
+
+    def _export(self, filters: str, writer, suffix: str) -> None:
+        source = self.path_edit.text().strip()
+        if not source:
+            self._set_status("Name a recording file before exporting it.")
+            return
+        chosen, _selected = QFileDialog.getSaveFileName(
+            self, "Export recording", f"{Path(source).stem}{suffix}", filters
+        )
+        if not chosen:
+            return
+        self._set_status(f"Exporting {Path(source).name}…")
+        # The export streams the file, so the blocking work runs on the executor.
+        self._runner.submit_call(
+            writer,
+            source,
+            chosen,
+            on_done=self._on_export_done,
+            on_error=lambda exc: self._set_status(f"The export failed: {exc}"),
+        )
+
+    def _on_export_done(self, result: ExportResult) -> None:
+        self._set_status(f"Wrote {result.path.name}: {result.coverage.describe()}")
 
     # -- counters ---------------------------------------------------------
     def refresh_counts(self) -> None:

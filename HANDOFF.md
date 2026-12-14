@@ -20,10 +20,10 @@ Phase 0, Phase 1 and **Phase 2 are complete** (ten increments: bounded download 
   Phase 3 is **complete** (settings registry, command palette, projects, bounded Log dock,
   focus/accessibility, system theme, switchable sessions, a full page set per session; native
   multi-monitor behaviour is the only untested item). **Phase 4 has started**: the `recording/`
-  storage core, the tap and the Recording editor are in place (`docs/recording-format.md`); replay,
-  retention and export are next.
+  storage core, the tap, the Recording editor and the replay (pause/seek/speed, file only) are in
+  place (`docs/recording-format.md`); retention and streamed export are next.
 
-- 254 tests pass (177 unit, 77 integration); ruff and mypy are clean; the customization validator
+- 273 tests pass (194 unit, 79 integration); ruff and mypy are clean; the customization validator
   exits 0.
 - `uv run opcua-workbench --version` prints `0.1.0`.
 - `QT_QPA_PLATFORM=offscreen uv run opcua-workbench --self-check` starts and exits cleanly.
@@ -75,8 +75,8 @@ Phase 0, Phase 1 and **Phase 2 are complete** (ten increments: bounded download 
 
 ## Next actions
 
-1. Phase 4 continued: replay (clock-free, never constructs a client), retention (manual by default)
-   and streamed JSON/CSV export with a coverage block.
+1. Phase 4 continued: retention (manual by default) and streamed JSON/CSV export with a coverage
+   block; replay is done (clock-free, never constructs a client).
 2. Then Phase 5 (guarded writes, sequences and the Qt-free CLIs).
 3. Add the certificate-approval flow before claiming any secure workflow.
 4. Keep the layering tests growing with every new pure module.

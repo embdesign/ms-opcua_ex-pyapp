@@ -236,7 +236,7 @@ src/opcua_workbench/
 - **Phase 3**: complete — settings registry and searchable editor, command palette and shortcut
   report, projects, model/view logs, focus/accessibility, system theme, switchable sessions, a full
   page set per session (multi-monitor behaviour unverified on this host).
-- **Phase 4**: SQLite WAL storage core, the tap and the recording page (landed), replay, retention
+- **Phase 4**: SQLite WAL storage core, the tap, the recording page and replay (landed), retention
   and streamed export.
 - **Phase 5**: guarded writes/calls, sequences, Qt-free CLIs, architecture tests.
 - **Phase 6**: full gates, Windows tests, bundles, release workflow, native checks.
@@ -363,3 +363,21 @@ src/opcua_workbench/
 - Tests: 177 unit + 77 integration (254 total), including an end-to-end recording of demo monitor
   values with the document identity, row counts and gaps checked afterwards, and the demo-server
   helper reporting a crashed start with its output instead of an anonymous timeout.
+
+**Phase 4 — fourth increment (2026-12-14)**
+
+- **Replay** (`recording/replay.py`, `ReplayController`): pull-based and clock-free — `take(delta_ns)`
+  advances by what the caller reports and returns the rows that fell due, so nothing sleeps and a
+  test drives it instantly. Pause, `seek()` (clamped, positions before the first row at the offset),
+  and a bounded speed. The row count is bounded by `defaults.RECORDING_MAX_REPLAY_ROWS` and a
+  truncated load says so; offsets are recording time, and the page names the drops the file records.
+- **Reading is not writing.** `recording/schema.py::open_readonly()` opens with `mode=ro` and creates
+  nothing; `recording/query.py` is the only reader. A foreign SQLite file is now refused as it is
+  instead of being stamped with this format (a defect this increment found and fixed), a missing file
+  is named, and `check_document()` turns "not a database"/"no recording tables" into a named refusal.
+- The Recording page replays: Load recording, Play/Pause, a seek slider, 0.5×–10× speed and a
+  bounded table (last 500 rows, evictions counted in the position line). A finished replay is
+  *paused*, not still "playing".
+- Tests: 194 unit + 79 integration (273 total), including the controller's offsets, speed bounds,
+  seek/restart semantics and truncation, the read-only guarantee on a foreign file, and an offline
+  replay of a recording in the window with no session connected.

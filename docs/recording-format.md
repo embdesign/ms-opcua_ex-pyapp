@@ -1,8 +1,20 @@
 # Recording format (storage core)
 
 A recording is one SQLite database in WAL mode, written by exactly one thread.
-This document describes what the storage core writes; the live tap that feeds it
-and the replay/export front ends arrive with the next Phase 4 increments.
+This document describes what the storage core writes, how live observations reach
+it, and how a replay reads it back. Export and retention arrive with the next
+Phase 4 increments.
+
+## Two ways in, one way out
+
+* **Writing** goes through `recording/schema.py::connect()`, which creates the
+  database, applies the pragmas and stamps the identity. Only the store's writer
+  thread writes.
+* **Reading** goes through `recording/schema.py::open_readonly()`, which opens the
+  file with `mode=ro`, creates nothing and changes no row. `recording/query.py` is
+  the only reader. A file that is not a recording is therefore refused **as it is**
+  — it is never adopted into the format, and a missing file is named rather than
+  created.
 
 ## Identity
 
@@ -65,13 +77,37 @@ keys removed by `records.redact_row()`.
 
 `ns_from_datetime()` keeps a missing timestamp missing (`NULL`), never zero.
 `RecordingSession` wires one store to one tap and records the start/stop
-transitions itself.
+transitions itself. The **Recording** editor (Sessions → **Recording…**) owns one
+`RecordingSession` per session and is the only GUI surface that starts one; the
+session's monitor and event editors hand it their notifications through a tap
+provider, so a value is stored before any GUI truncation.
 
-Nothing attaches a tap yet: the recording page that starts a recording is the next
-increment, so **no GUI action writes a recording in this build**.
+## Replay
+
+`recording/replay.py::ReplayController` replays value rows that are already
+stored, and nothing else:
+
+* It is **pull-based and clock-free**. `take(delta_ns)` advances the playhead by
+  the amount the caller reports and returns the rows that fell due; the controller
+  never samples a clock and never sleeps. The Recording page's `QTimer`
+  (`REPLAY_TICK_MS`, 100 ms) is the only clock a replay has.
+* It is **bounded**: `defaults.RECORDING_MAX_REPLAY_ROWS` rows per replay, and a
+  loader that hit the bound sets the controller's `truncated` flag, which the page
+  states instead of silently replaying part of a file.
+* Speed is bounded (`defaults.RECORDING_MAX_REPLAY_SPEED`); a speed of zero or
+  below, or above the bound, is refused by name and the previous speed stays.
+* `seek()` clamps to the recorded span, places the playhead before the first row at
+  or after the position (so seeking to a row's own time delivers that row) and
+  clears the page's table, which then shows what was delivered since the seek.
+* Offsets are **recording time**: a gap or a long pause replays as the time it
+  really took. The page names the drops the file records, because a replay cannot
+  show what was never stored.
+* A replay **never constructs a client**, never resolves an endpoint and never
+  contacts a server; `tests/unit/test_layer_boundaries.py` and
+  `tests/unit/test_recording_replay.py` enforce that.
 
 ## What this core does not claim
 
 No lossless recording, no power-loss durability, no encryption at rest and no
 historian performance claim. Retention is not implemented here yet (it will be
-manual by default); replay and export are next.
+manual by default); streamed export is next.

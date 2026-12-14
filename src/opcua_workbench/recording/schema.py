@@ -140,13 +140,35 @@ def connect(path: Path | str) -> sqlite3.Connection:
     return connection
 
 
+def open_readonly(path: Path | str) -> sqlite3.Connection:
+    """Open a recording for reading only, refusing anything that is not one.
+
+    A reading path must never be a writing path: this opener creates no schema and
+    changes no row, so a file that is not a recording (or a database at all) is
+    refused as it is instead of being adopted into the format. Callers still run
+    :func:`check_document` before trusting what they read.
+    """
+    target = Path(path)
+    if not target.is_file():
+        raise FileNotFoundError(f"There is no recording at {target}.")
+    uri = f"file:{target.resolve().as_posix()}?mode=ro"
+    return sqlite3.connect(uri, uri=True, isolation_level=None)
+
+
 def meta(connection: sqlite3.Connection) -> dict[str, str]:
     return dict(connection.execute("SELECT key, value FROM meta").fetchall())
 
 
 def check_document(connection: sqlite3.Connection) -> tuple[str, int]:
     """The document's ``(format, version)``; a newer recording is refused by name."""
-    values = meta(connection)
+    try:
+        values = meta(connection)
+    except sqlite3.Error as exc:
+        # A file without a ``meta`` table (or not a database at all) is refused as
+        # it is; reading must never adopt a foreign file into this format.
+        raise ValueError(
+            "This file is not an OPC UA Workbench recording: it has no recording tables."
+        ) from exc
     fmt = values.get("format", "")
     if fmt != FORMAT:
         raise ValueError(f"{fmt or 'this file'} is not an OPC UA Workbench recording.")
@@ -170,4 +192,5 @@ __all__ = [
     "check_document",
     "connect",
     "meta",
+    "open_readonly",
 ]

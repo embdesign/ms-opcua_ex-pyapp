@@ -25,13 +25,14 @@ it, never import it, never edit it. The DCP project is likewise untouched. The s
   through NodeSet2 export/import) and Phase 3 (settings registry and editor, command registry and
   palette, projects, bounded Log dock, focus/accessibility, system theme, switchable sessions and a
   full page set per session) are complete; the only Phase 3 item this single-display host cannot
-  exercise is native multi-monitor behaviour. Phase 4 has three increments: the `recording/` storage
+  exercise is native multi-monitor behaviour. Phase 4 has four increments: the `recording/` storage
   core (versioned SQLite WAL document, one writer thread, transactional batches, drop-newest
   backpressure with persisted gap evidence), the tap that turns observations into rows before any
-  GUI truncation, and the **Recording** editor (press **Recording…** on the Sessions page) whose tap
-  the session's monitor and event editors feed. 177 unit and 77 integration tests pass, ruff and
-  mypy are clean and the customization validator exits 0. Replay, retention and streamed export are
-  next; do not advertise a later phase as done before its gates are green.
+  GUI truncation, the **Recording** editor (press **Recording…** on the Sessions page) whose tap the
+  session's monitor and event editors feed, and the **replay** that editor offers (pause, seek,
+  0.5×–10× — pull-based, clock-free, file only, never a client). 194 unit and 79 integration tests
+  pass, ruff and mypy are clean and the customization validator exits 0. Retention and streamed
+  export are next; do not advertise a later phase as done before its gates are green.
 
 ## Commands (verified)
 
@@ -161,8 +162,10 @@ uv run opcua-wb-demo-server                   # local demo server on a free port
   transactional batches, bounded drop-newest backpressure with persisted gap evidence. Only
   `recording/tap.py` turns a domain object into a row, and the GUI reaches a recording only through
   `RecordingPage` (one per session) whose tap the monitor and event editors feed; a page never opens
-  the database itself. Replay and offline analysis never construct a client and never contact a
-  server.
+  the database itself — reading goes through `recording/query.py`, which opens with
+  `schema.open_readonly()` (`mode=ro`, creates nothing) so a file that is not a recording is refused
+  as it is. Replay is `recording/replay.py` (`ReplayController`): pull-based, clock-free, bounded in
+  rows and speed. Replay and offline analysis never construct a client and never contact a server.
 - **Honesty rules.** A timeout is `outcome_unknown`, never "failed" or "absent". An
   acknowledgement is never proof of persistence. Partial, inaccessible or differently scoped data
   is warned about explicitly. Safety-relevant operator text lives in `operator_text.py`, not in

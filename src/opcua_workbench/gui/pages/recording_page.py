@@ -4,45 +4,124 @@ The page owns a :class:`RecordingSession` (storage core plus tap). While it runs
 the session's monitor and event editors hand their notifications to the tap, so a
 value is stored before any GUI truncation. The page shows the live counters and
 every gap row, because a recording that dropped rows must never look complete.
+
+The same page replays a recording file: pause, seek and speed over the rows that
+were already stored. A replay reads the file only — it never constructs a client,
+never resolves an endpoint and never contacts a server.
 """
 
 from __future__ import annotations
 
+import sqlite3
 from datetime import UTC, datetime
 from pathlib import Path
 
-from PySide6.QtCore import QTimer, Signal
+from PySide6.QtCore import QAbstractTableModel, QModelIndex, Qt, QTimer, Signal
 from PySide6.QtWidgets import (
+    QComboBox,
     QFileDialog,
     QHBoxLayout,
     QLabel,
     QLineEdit,
     QPlainTextEdit,
     QPushButton,
+    QSlider,
+    QTableView,
     QVBoxLayout,
     QWidget,
 )
 
+from ... import defaults
 from ...config import AppSettings, config_dir
-from ...recording import RecordingSession, RecordingTap, gap_rows
+from ...recording import RecordingSession, RecordingTap, ReplayController, ReplayRow, gap_rows
+from ...recording.query import value_rows
 from ..async_runner import AsyncRunner
 from ..session_context import SessionContext
 from ..session_manager import SessionManager
 from ..tab_notice import TabNotice
+from ..table_clipboard import install_table_copy
 from .binding import bind_context
 
 SUMMARY = "Record this session's monitor values and events into one SQLite document."
 DETAIL = (
     "One writer thread, transactional batches. If the queue is full the newest row is dropped and a "
-    "gap row records it, so the file never looks complete when it is not. Nothing about the server "
-    "is queried for a recording and no lossless claim is made."
+    "gap row records it, so the file never looks complete when it is not. A replay reads the file "
+    "only and never contacts a server. Nothing about the server is queried for a recording and no "
+    "lossless claim is made."
 )
+
+#: Rows the replay table keeps on screen; older ones are counted, never silently dropped.
+REPLAY_VIEW_ROWS = 500
+#: How often the replay timer advances the playhead (the controller never sleeps).
+REPLAY_TICK_MS = 100
+REPLAY_SPEEDS = (0.5, 1.0, 2.0, 5.0, 10.0)
+REPLAY_COLUMNS = ("Offset", "Session", "Node", "Value", "Status")
 
 
 def default_recording_path(session_id: str, now: datetime | None = None) -> Path:
     moment = (now or datetime.now(UTC)).strftime("%Y%m%dT%H%M%SZ")
     return config_dir() / "recordings" / f"{moment}-{session_id}.db"
 
+
+def format_offset(offset_ns: int) -> str:
+    """A replay offset as seconds from the first stored row."""
+    return f"{offset_ns / 1e9:.3f} s"
+
+
+class ReplayTableModel(QAbstractTableModel):
+    """The replayed rows, bounded, with the number evicted from the view counted."""
+
+    def __init__(self, parent: QWidget | None = None, max_rows: int = REPLAY_VIEW_ROWS) -> None:
+        super().__init__(parent)
+        self._rows: list[ReplayRow] = []
+        self._max_rows = max(1, int(max_rows))
+        self.dropped = 0
+
+    def clear(self) -> None:
+        self.beginResetModel()
+        self._rows.clear()
+        self.dropped = 0
+        self.endResetModel()
+
+    def append(self, rows: list[ReplayRow]) -> None:
+        if not rows:
+            return
+        self.beginResetModel()
+        self._rows.extend(rows)
+        overflow = len(self._rows) - self._max_rows
+        if overflow > 0:
+            del self._rows[:overflow]
+            self.dropped += overflow
+        self.endResetModel()
+
+    def rowCount(self, parent: QModelIndex = QModelIndex()) -> int:
+        del parent
+        return len(self._rows)
+
+    def columnCount(self, parent: QModelIndex = QModelIndex()) -> int:
+        del parent
+        return len(REPLAY_COLUMNS)
+
+    def headerData(self, section: int, orientation: Qt.Orientation, role: int = Qt.ItemDataRole.DisplayRole):
+        del role
+        if orientation == Qt.Orientation.Horizontal and 0 <= section < len(REPLAY_COLUMNS):
+            return REPLAY_COLUMNS[section]
+        return None
+
+    def data(self, index: QModelIndex, role: int = Qt.ItemDataRole.DisplayRole):
+        if not index.isValid() or role != Qt.ItemDataRole.DisplayRole:
+            return None
+        row = self._rows[index.row()]
+        return (
+            format_offset(row.offset_ns),
+            row.session,
+            row.node_id,
+            row.value_text,
+            row.status,
+        )[index.column()]
+
+    def row_at(self, row: int) -> ReplayRow | None:
+        return self._rows[row] if 0 <= row < len(self._rows) else None
 
 class RecordingPage(QWidget):
     """File field, Start/Stop, live counters and the gap list."""
@@ -95,6 +174,48 @@ class RecordingPage(QWidget):
         self.gaps_view.setReadOnly(True)
         self.gaps_view.setPlaceholderText("No gap was recorded.")
         self.gaps_view.setMinimumHeight(80)
+
+        # -- replay (file only: no client, no endpoint, no server) -----------
+        self.replay_load_button = QPushButton("Load recording", self)
+        self.replay_load_button.clicked.connect(self.load_replay)
+        self.play_button = QPushButton("Play", self)
+        self.play_button.clicked.connect(self.toggle_play)
+        self.play_button.setEnabled(False)
+        self.speed_combo = QComboBox(self)
+        for speed in REPLAY_SPEEDS:
+            self.speed_combo.addItem(f"{speed:g}×", speed)
+        self.speed_combo.setCurrentIndex(REPLAY_SPEEDS.index(1.0))
+        self.speed_combo.currentIndexChanged.connect(self._on_speed_changed)
+        self.seek_slider = QSlider(Qt.Orientation.Horizontal, self)
+        self.seek_slider.setRange(0, 1000)
+        self.seek_slider.setEnabled(False)
+        self.seek_slider.setAccessibleName("Replay position")
+        self.seek_slider.valueChanged.connect(self._on_seek)
+        self._syncing_slider = False
+
+        self.replay_model = ReplayTableModel(self)
+        self.replay_view = QTableView(self)
+        self.replay_view.setAccessibleName("Replayed values")
+        self.replay_view.setModel(self.replay_model)
+        self.replay_view.setAlternatingRowColors(True)
+        self.replay_view.setSelectionBehavior(QTableView.SelectionBehavior.SelectRows)
+        self.replay_view.setEditTriggers(QTableView.EditTrigger.NoEditTriggers)
+        install_table_copy(self.replay_view)
+
+        self.replay_label = QLabel("Load a recording to replay it.", self)
+        self.replay_label.setObjectName("mutedLabel")
+        self.replay_label.setWordWrap(True)
+        self.position_label = QLabel("0.000 s / 0.000 s", self)
+        self.position_label.setObjectName("mutedLabel")
+
+        replay_row = QHBoxLayout()
+        replay_row.addWidget(self.replay_load_button)
+        replay_row.addWidget(self.play_button)
+        replay_row.addWidget(QLabel("Speed", self))
+        replay_row.addWidget(self.speed_combo)
+        replay_row.addWidget(self.seek_slider, 1)
+        replay_row.addWidget(self.position_label)
+
         self.status_label = QLabel("Name a file, then Start recording.", self)
         self.status_label.setObjectName("mutedLabel")
         self.status_label.setWordWrap(True)
@@ -106,11 +227,23 @@ class RecordingPage(QWidget):
         layout.addWidget(self.counts_label)
         layout.addWidget(QLabel("Gaps", self))
         layout.addWidget(self.gaps_view, 1)
+        layout.addWidget(QLabel("Replay", self))
+        layout.addLayout(replay_row)
+        layout.addWidget(self.replay_label)
+        layout.addWidget(self.replay_view, 2)
         layout.addWidget(self.status_label)
 
         self._timer = QTimer(self)
         self._timer.setInterval(1000)
         self._timer.timeout.connect(self.refresh_counts)
+
+        # The controller never sleeps: this timer is the only clock a replay has.
+        self._replay: ReplayController | None = None
+        self._replay_gaps: list[tuple[int, int, str]] = []
+        self._delivered = 0
+        self._replay_timer = QTimer(self)
+        self._replay_timer.setInterval(REPLAY_TICK_MS)
+        self._replay_timer.timeout.connect(self._tick)
 
         bind_context(self, manager, context)
         self._refresh_controls()
@@ -182,6 +315,162 @@ class RecordingPage(QWidget):
         self.refresh_counts()
         return True
 
+    # -- replay (the file only) --------------------------------------------
+    @property
+    def replay(self) -> ReplayController | None:
+        return self._replay
+
+    def load_replay(self) -> bool:
+        """Load the file named above into a replay controller (reads, never sends)."""
+        text = self.path_edit.text().strip()
+        if not text:
+            self._set_status("Name a recording file before loading it.")
+            return False
+        path = Path(text)
+        if not path.is_file():
+            self._set_status(f"There is no recording at {path}.")
+            return False
+        try:
+            rows, truncated = value_rows(path, limit=defaults.RECORDING_MAX_REPLAY_ROWS)
+            gaps = gap_rows(path)
+        except (sqlite3.Error, ValueError, OSError) as exc:
+            self._set_status(f"The recording could not be read: {exc}")
+            return False
+        controller = ReplayController(rows, speed=self.speed(), truncated=truncated)
+        self._replay = controller
+        self._replay_gaps = gaps
+        self._delivered = 0
+        self._stop_playback()
+        self.replay_model.clear()
+        self._refresh_replay_controls()
+        self.replay_label.setText(self._describe_replay(controller, gaps))
+        self._sync_position()
+        self._set_status(
+            f"Loaded {controller.row_count} row(s) from {path.name}. A replay reads this file only; "
+            "it never connects to a server."
+        )
+        return True
+
+    def _describe_replay(self, controller: ReplayController, gaps: list[tuple[int, int, str]]) -> str:
+        parts = [
+            f"{controller.row_count} row(s) over {format_offset(controller.span_ns)}, "
+            f"speed {controller.speed:g}×"
+        ]
+        if controller.truncated:
+            parts.append(
+                f"The file holds more than {defaults.RECORDING_MAX_REPLAY_ROWS} row(s); only the "
+                f"first {controller.row_count} are replayed."
+            )
+        dropped = sum(dropped for _at, dropped, _reason in gaps)
+        if dropped:
+            parts.append(
+                f"The recording dropped {dropped} row(s) in {len(gaps)} gap(s); a replay cannot show "
+                "what was never stored."
+            )
+        if controller.row_count == 0:
+            parts.append("This file holds no value rows, so there is nothing to replay.")
+        return " ".join(parts)
+
+    def speed(self) -> float:
+        data = self.speed_combo.currentData()
+        return float(data) if data is not None else 1.0
+
+    def toggle_play(self) -> None:
+        controller = self._replay
+        if controller is None:
+            return
+        if controller.playing:
+            controller.pause()
+            self._replay_timer.stop()
+            self.play_button.setText("Play")
+            self._set_status(f"Replay paused at {format_offset(controller.position_ns)}.")
+            return
+        if controller.finished:
+            controller.reset()
+            self.replay_model.clear()
+            self._delivered = 0
+            self._sync_position()
+        controller.play()
+        self._replay_timer.start()
+        self.play_button.setText("Pause")
+        self._set_status(
+            f"Replaying at {controller.speed:g}× from {format_offset(controller.position_ns)}."
+        )
+
+    def _tick(self) -> None:
+        controller = self._replay
+        if controller is None or not controller.playing:
+            self._replay_timer.stop()
+            return
+        rows = controller.take(REPLAY_TICK_MS * 1_000_000)
+        if rows:
+            self.replay_model.append(rows)
+            self._delivered += len(rows)
+        self._sync_position()
+        if controller.finished:
+            self._replay_timer.stop()
+            # A finished replay is not playing: leaving it marked playing made the
+            # next Play press look like a Pause.
+            controller.pause()
+            self.play_button.setText("Play")
+            self._set_status(
+                f"Replay finished: {self._delivered} row(s) shown. Nothing was sent to a server."
+            )
+
+    def _on_seek(self, value: int) -> None:
+        controller = self._replay
+        if controller is None or self._syncing_slider:
+            return
+        position = controller.seek(int(controller.span_ns * value / 1000))
+        # The table shows the rows delivered since the last seek, so it is cleared
+        # here rather than left holding rows from another part of the timeline.
+        self.replay_model.clear()
+        self._delivered = 0
+        self._sync_position()
+        self._set_status(
+            f"Seeked to {format_offset(position)}; the table shows rows delivered from there."
+        )
+
+    def _on_speed_changed(self, _index: int) -> None:
+        controller = self._replay
+        if controller is None:
+            return
+        try:
+            controller.speed = self.speed()
+        except ValueError as exc:
+            self._set_status(str(exc))
+            return
+        self.replay_label.setText(self._describe_replay(controller, self._replay_gaps))
+        self._set_status(f"Replay speed is {controller.speed:g}×.")
+
+    def _stop_playback(self) -> None:
+        self._replay_timer.stop()
+        self.play_button.setText("Play")
+        if self._replay is not None:
+            self._replay.pause()
+
+    def _sync_position(self) -> None:
+        controller = self._replay
+        if controller is None:
+            return
+        state = controller.state()
+        self._syncing_slider = True
+        self.seek_slider.setValue(min(1000, int(round(state.progress * 1000))))
+        self._syncing_slider = False
+        shown = self.replay_model.rowCount()
+        text = (
+            f"{format_offset(state.position_ns)} / {format_offset(state.span_ns)} · "
+            f"{self._delivered} of {state.row_count} row(s) delivered"
+        )
+        if self.replay_model.dropped:
+            text += f" · table shows the last {shown} (dropped {self.replay_model.dropped})"
+        self.position_label.setText(text)
+
+    def _refresh_replay_controls(self) -> None:
+        loaded = self._replay is not None and self._replay.row_count > 0
+        self.play_button.setEnabled(loaded)
+        self.seek_slider.setEnabled(loaded)
+
     # -- counters ---------------------------------------------------------
     def refresh_counts(self) -> None:
         recording = self._recording
@@ -221,9 +510,17 @@ class RecordingPage(QWidget):
         self.status_changed.emit(text)
 
     def shutdown(self) -> None:
+        self._stop_playback()
         if self.is_recording():
             self.stop()
         self._timer.stop()
 
 
-__all__ = ["RecordingPage", "default_recording_path"]
+__all__ = [
+    "REPLAY_SPEEDS",
+    "REPLAY_VIEW_ROWS",
+    "RecordingPage",
+    "ReplayTableModel",
+    "default_recording_path",
+    "format_offset",
+]

@@ -7,7 +7,7 @@ belongs to the protocol layer, and replay never constructs a client.
 
 from __future__ import annotations
 
-from .query import gap_rows, row_counts
+from .query import gap_rows, row_counts, value_rows
 from .records import (
     COLUMNS,
     AuditRow,
@@ -17,6 +17,7 @@ from .records import (
     ValueRow,
     redact_row,
 )
+from .replay import ReplayController, ReplayRow, ReplayState
 from .schema import FORMAT, SCHEMA_VERSION, VERSION, check_document, connect, meta
 from .store import RecordingStore, StoreStats
 from .tap import RecordingSession, RecordingTap, ns_from_datetime
@@ -32,6 +33,9 @@ __all__ = [
     "RecordingSession",
     "RecordingStore",
     "RecordingTap",
+    "ReplayController",
+    "ReplayRow",
+    "ReplayState",
     "StoreStats",
     "TransitionRow",
     "ValueRow",
@@ -42,4 +46,5 @@ __all__ = [
     "ns_from_datetime",
     "redact_row",
     "row_counts",
+    "value_rows",
 ]

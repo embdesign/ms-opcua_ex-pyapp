@@ -93,6 +93,9 @@ MAX_EVENT_KEEP_ROWS = 50_000
 RECORDING_BATCH_ROWS = 200
 RECORDING_MAX_PENDING_ROWS = 20_000
 RECORDING_FLUSH_INTERVAL_S = 0.5
+#: Rows a single replay or streamed export may hold, and how fast a replay may run.
+RECORDING_MAX_REPLAY_ROWS = 100_000
+RECORDING_MAX_REPLAY_SPEED = 100.0
 
 #: Named layouts: a name is a short label, not a path.
 MAX_LAYOUT_NAME_LENGTH = 60

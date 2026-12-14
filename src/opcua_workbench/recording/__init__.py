@@ -7,6 +7,7 @@ belongs to the protocol layer, and replay never constructs a client.
 
 from __future__ import annotations
 
+from .query import gap_rows, row_counts
 from .records import (
     COLUMNS,
     AuditRow,
@@ -36,7 +37,9 @@ __all__ = [
     "ValueRow",
     "check_document",
     "connect",
+    "gap_rows",
     "meta",
     "ns_from_datetime",
     "redact_row",
+    "row_counts",
 ]

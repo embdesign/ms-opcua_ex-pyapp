@@ -58,6 +58,7 @@ class RecordingStore:
         self._batches = 0
         self._gaps = 0
         self._dropped_since_gap = 0
+        self._in_flight = 0
 
     # -- facts ------------------------------------------------------------
     @property
@@ -121,7 +122,9 @@ class RecordingStore:
         """Wait until the queue is empty and the last batch is written."""
         deadline = time.monotonic() + timeout
         while time.monotonic() < deadline:
-            if self._queue.empty() and not self._thread_busy():
+            with self._lock:
+                idle = self._queue.empty() and self._in_flight == 0
+            if idle:
                 return True
             time.sleep(0.01)
         return False
@@ -137,10 +140,6 @@ class RecordingStore:
             )
 
     # -- the writer -------------------------------------------------------
-    def _thread_busy(self) -> bool:
-        thread = self._thread
-        return thread is not None and thread.is_alive() and not self._queue.empty()
-
     def _run(self) -> None:
         assert self._connection is not None
         while True:
@@ -165,7 +164,13 @@ class RecordingStore:
                     break
                 batch.append(item)
             if batch:
-                self._write_batch(batch)
+                with self._lock:
+                    self._in_flight += 1
+                try:
+                    self._write_batch(batch)
+                finally:
+                    with self._lock:
+                        self._in_flight -= 1
             self._write_gap_if_needed()
             if stop:
                 return

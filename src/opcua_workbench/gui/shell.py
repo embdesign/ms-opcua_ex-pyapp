@@ -49,6 +49,7 @@ from .pages.export_page import ExportPage
 from .pages.history_page import HistoryPage
 from .pages.monitor_page import MonitorPage
 from .pages.not_built_page import NotBuiltPage
+from .pages.recording_page import RecordingPage
 from .pages.server_status_page import ServerStatusPage
 from .pages.sessions_page import SessionsPage
 from .pages.settings_page import SettingsPage
@@ -401,6 +402,7 @@ class WorkbenchWindow(QMainWindow):
         editor.session_ready.connect(self._on_session_ready)
         editor.server_status_requested.connect(self._on_server_status_requested)
         editor.events_requested.connect(self._on_events_requested)
+        editor.recording_requested.connect(self._on_recording_requested)
         editor.checks_requested.connect(self._on_checks_requested)
         self._session_editors[session_id] = editor
         self._pages["sessions"] = editor
@@ -486,10 +488,12 @@ class WorkbenchWindow(QMainWindow):
         return page
 
     def _on_monitor_requested(self, node_id: str) -> None:
+        session_id = self._session_id()
         page = self._tool_page(
             "monitor",
             lambda: self._new_tool(MonitorPage(self._runner, self._manager, self)),
         )
+        page.set_tap_provider(lambda: self._tap_for(session_id))
         self.editor_grid.open_editor(self._tool_key("monitor"), "Live monitor", page)
         page.add_node(node_id)
         self._set_status(f"Live monitor opened for {node_id}. Press Start to subscribe.")
@@ -513,6 +517,29 @@ class WorkbenchWindow(QMainWindow):
     def checks_page(self) -> ChecksPage | None:
         page = self._active_tool_page("checks")
         return page if isinstance(page, ChecksPage) else None
+
+    @property
+    def recording_page(self) -> RecordingPage | None:
+        page = self._active_tool_page("recording")
+        return page if isinstance(page, RecordingPage) else None
+
+    def _tap_for(self, session_id: str):
+        """The tap of that session's recording, or ``None`` while nothing records."""
+        page = self._session_pages.get(session_id, {}).get("recording")
+        return page.tap() if isinstance(page, RecordingPage) else None
+
+    def _on_recording_requested(self) -> None:
+        page = self._tool_page(
+            "recording",
+            lambda: self._new_tool(
+                RecordingPage(self._runner, self._manager, self._settings, self)
+            ),
+        )
+        self.editor_grid.open_editor(self._tool_key("recording"), "Recording", page)
+        self._set_status(
+            "Recording editor opened. Name a file and press Start; values and events of this "
+            "session are then stored as they arrive."
+        )
 
     def _on_checks_requested(self) -> None:
         page = self._tool_page(
@@ -541,10 +568,12 @@ class WorkbenchWindow(QMainWindow):
         page.read()
 
     def _on_events_requested(self) -> None:
+        session_id = self._session_id()
         page = self._tool_page(
             "events",
             lambda: self._new_tool(EventsPage(self._runner, self._manager, self)),
         )
+        page.set_tap_provider(lambda: self._tap_for(session_id))
         self.editor_grid.open_editor(self._tool_key("events"), "Live events", page)
         self._set_status("Live events opened. Choose a notifier node and press Start.")
 

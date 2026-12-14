@@ -46,6 +46,7 @@ class SessionsPage(QWidget):
     session_ready = Signal(object)  # SessionContext
     server_status_requested = Signal()
     events_requested = Signal()
+    recording_requested = Signal()
     checks_requested = Signal()
     status_changed = Signal(str)
 
@@ -91,6 +92,9 @@ class SessionsPage(QWidget):
         self.events_button = QPushButton("Events…", self)
         self.events_button.clicked.connect(self._on_events_clicked)
         self.events_button.setEnabled(False)
+        self.recording_button = QPushButton("Recording…", self)
+        self.recording_button.clicked.connect(self._on_recording_clicked)
+        self.recording_button.setEnabled(True)
         self.checks_button = QPushButton("Checks…", self)
         self.checks_button.clicked.connect(self._on_checks_clicked)
         self.checks_button.setEnabled(False)
@@ -101,6 +105,7 @@ class SessionsPage(QWidget):
         buttons.addWidget(self.disconnect_button)
         buttons.addWidget(self.server_status_button)
         buttons.addWidget(self.events_button)
+        buttons.addWidget(self.recording_button)
         buttons.addWidget(self.checks_button)
         buttons.addStretch(1)
 
@@ -239,6 +244,10 @@ class SessionsPage(QWidget):
             self._set_status("Connect a session before reading the server status.")
             return
         self.server_status_requested.emit()
+
+    def _on_recording_clicked(self) -> None:
+        """Recording needs no connection: it stores what this session observes."""
+        self.recording_requested.emit()
 
     def _on_events_clicked(self) -> None:
         if not self._context.is_connected:

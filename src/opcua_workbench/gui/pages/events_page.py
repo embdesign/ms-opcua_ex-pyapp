@@ -144,6 +144,7 @@ class EventsPage(QWidget):
         self._key = ""
 
         notice = TabNotice(SUMMARY, DETAIL, self)
+        self._tap_provider: object = None
 
         self.source_edit = QLineEdit(DEFAULT_SOURCE_NODE, self)
         self.source_edit.setPlaceholderText(f"NodeId of an event notifier, e.g. {DEFAULT_SOURCE_NODE}")
@@ -222,6 +223,15 @@ class EventsPage(QWidget):
         self._refresh_controls()
 
     # -- facts ------------------------------------------------------------
+    def set_tap_provider(self, provider) -> None:
+        """The recording tap of this session (``None`` while nothing is recorded)."""
+        self._tap_provider = provider
+
+    def _tap(self):
+        if self._tap_provider is None:
+            return None
+        return self._tap_provider()
+
     @property
     def is_listening(self) -> bool:
         return self._listening
@@ -306,6 +316,9 @@ class EventsPage(QWidget):
         self._set_status(f"Listening for events of {watched}.")
 
     def _on_event(self, record: EventRecord) -> None:
+        tap = self._tap()
+        if tap is not None:
+            tap.note_event(record)
         self.model.append(record)
         self.items_label.setText(
             f"{self.model.rowCount()} event(s) shown (keep {self.keep_spin.value()})"

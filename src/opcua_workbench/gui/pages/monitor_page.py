@@ -142,6 +142,7 @@ class MonitorPage(QWidget):
         self._key = ""
 
         notice = TabNotice(SUMMARY, DETAIL, self)
+        self._tap_provider: object = None
 
         self.node_edit = QLineEdit(self)
         self.node_edit.setPlaceholderText("NodeId, e.g. ns=2;s=Temperature")
@@ -230,6 +231,15 @@ class MonitorPage(QWidget):
         self._refresh_controls()
 
     # -- facts ------------------------------------------------------------
+    def set_tap_provider(self, provider) -> None:
+        """The recording tap of this session (``None`` while nothing is recorded)."""
+        self._tap_provider = provider
+
+    def _tap(self):
+        if self._tap_provider is None:
+            return None
+        return self._tap_provider()
+
     @property
     def is_monitoring(self) -> bool:
         return self._monitoring
@@ -333,6 +343,9 @@ class MonitorPage(QWidget):
         self._set_status(f"Monitoring {len(ok)} node(s); {len(refused)} refused.")
 
     def _on_sample(self, sample: MonitorSample) -> None:
+        tap = self._tap()
+        if tap is not None:
+            tap.note_value(sample)
         self.model.append(sample)
         self.items_label.setText(
             f"{self.model.rowCount()} notification(s) shown of {self.model.rowCount()} received "

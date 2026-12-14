@@ -236,7 +236,7 @@ src/opcua_workbench/
 - **Phase 3**: complete — settings registry and searchable editor, command palette and shortcut
   report, projects, model/view logs, focus/accessibility, system theme, switchable sessions, a full
   page set per session (multi-monitor behaviour unverified on this host).
-- **Phase 4**: SQLite WAL storage core and the tap (landed), the recording page, replay, retention
+- **Phase 4**: SQLite WAL storage core, the tap and the recording page (landed), replay, retention
   and streamed export.
 - **Phase 5**: guarded writes/calls, sequences, Qt-free CLIs, architecture tests.
 - **Phase 6**: full gates, Windows tests, bundles, release workflow, native checks.
@@ -352,4 +352,13 @@ src/opcua_workbench/
   its internals.
 - Tests: 177 unit + 73 integration (250 total), including every conversion, the credential-stripped
   event fields and the session lifecycle.
-- No GUI action starts a recording yet: attaching the tap belongs to the recording page.
+
+**Phase 4 — third increment (2026-12-13)**
+
+- The **Recording** editor (`gui/pages/recording_page.py`, opened from Sessions) starts and stops one
+  `RecordingSession` per session, shows the live counters from `stats()` and lists every `gaps` row.
+  The session's monitor and event editors are given a tap provider, so a value or event is stored as
+  it arrives — before any GUI truncation. `RecordingStore.flush()` now waits for an in-flight batch as
+  well as an empty queue (the race that made a store test flake under load).
+- Tests: 177 unit + 75 integration (252 total), including an end-to-end recording of demo monitor
+  values with the document identity, row counts and gaps checked afterwards.

@@ -29,7 +29,7 @@ it, never import it, never edit it. The DCP project is likewise untouched. The s
   core (versioned SQLite WAL document, one writer thread, transactional batches, drop-newest
   backpressure with persisted gap evidence), the tap that turns observations into rows before any
   GUI truncation, and the **Recording** editor (press **Recording…** on the Sessions page) whose tap
-  the session's monitor and event editors feed. 177 unit and 75 integration tests pass, ruff and
+  the session's monitor and event editors feed. 177 unit and 77 integration tests pass, ruff and
   mypy are clean and the customization validator exits 0. Replay, retention and streamed export are
   next; do not advertise a later phase as done before its gates are green.
 

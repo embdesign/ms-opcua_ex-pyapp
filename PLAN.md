@@ -360,5 +360,6 @@ src/opcua_workbench/
   The session's monitor and event editors are given a tap provider, so a value or event is stored as
   it arrives — before any GUI truncation. `RecordingStore.flush()` now waits for an in-flight batch as
   well as an empty queue (the race that made a store test flake under load).
-- Tests: 177 unit + 75 integration (252 total), including an end-to-end recording of demo monitor
-  values with the document identity, row counts and gaps checked afterwards.
+- Tests: 177 unit + 77 integration (254 total), including an end-to-end recording of demo monitor
+  values with the document identity, row counts and gaps checked afterwards, and the demo-server
+  helper reporting a crashed start with its output instead of an anonymous timeout.

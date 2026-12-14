@@ -23,7 +23,7 @@ Phase 0, Phase 1 and **Phase 2 are complete** (ten increments: bounded download 
   storage core, the tap and the Recording editor are in place (`docs/recording-format.md`); replay,
   retention and export are next.
 
-- 252 tests pass (177 unit, 75 integration); ruff and mypy are clean; the customization validator
+- 254 tests pass (177 unit, 77 integration); ruff and mypy are clean; the customization validator
   exits 0.
 - `uv run opcua-workbench --version` prints `0.1.0`.
 - `QT_QPA_PLATFORM=offscreen uv run opcua-workbench --self-check` starts and exits cleanly.

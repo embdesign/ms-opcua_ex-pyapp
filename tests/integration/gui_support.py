@@ -17,15 +17,40 @@ def free_port() -> int:
         return int(sock.getsockname()[1])
 
 
-def wait_for_port(port: int, timeout: float = 60.0) -> None:
+def wait_for_port(
+    port: int,
+    timeout: float = 60.0,
+    process: subprocess.Popen[str] | None = None,
+) -> None:
+    """Wait until ``port`` accepts a connection.
+
+    With ``process``, a server that exited is reported immediately with its output and exit
+    code instead of waiting out the budget and then failing as an anonymous timeout; an
+    expired budget on a *live* process says the host was slow, so it is not mistaken for a
+    broken server.
+    """
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         try:
             with socket.create_connection(("127.0.0.1", port), timeout=0.5):
                 return
         except OSError:
+            if process is not None and process.poll() is not None:
+                output, _ = process.communicate(timeout=10)
+                raise RuntimeError(
+                    f"the demo server exited with code {process.returncode} before opening "
+                    f"127.0.0.1:{port}:\n{output}"
+                ) from None
             time.sleep(0.05)
-    raise TimeoutError(f"127.0.0.1:{port} did not open within {timeout:.0f} s")
+    raise TimeoutError(
+        f"127.0.0.1:{port} did not open within {timeout:.0f} s"
+        + (
+            "; the demo server is still running, so the host is slow rather than the server "
+            "broken"
+            if process is not None
+            else ""
+        )
+    )
 
 
 def start_demo_server_process(port: int, *args: str, no_updates: bool = True) -> subprocess.Popen[str]:
@@ -40,7 +65,7 @@ def start_demo_server_process(port: int, *args: str, no_updates: bool = True) ->
         stderr=subprocess.STDOUT,
         text=True,
     )
-    wait_for_port(port)
+    wait_for_port(port, process=process)
     return process
 
 

@@ -128,7 +128,7 @@ All notable changes to this project are documented here. The format follows
 - Demo server with `opcua-wb-demo-server`, plus `--version` and `--self-check` flags on the GUI.
 - CI workflow (ruff, mypy, validator, unit matrix 3.11–3.13, offscreen Linux suite, Windows unit)
   and the Qt runtime composite action.
-- 252 unit and integration tests (177 unit, 75 integration), including the end-to-end GUI slices,
+- 254 unit and integration tests (177 unit, 77 integration), including the end-to-end GUI slices,
   the streaming monitor and event cases, the condition-state and history reads, the trend view, the
   functional checks, the NodeSet2 round-trip, the settings editor, the command palette, the project
   round trip, the log bound, focus cycling, the accessible names, the theme resolution, session

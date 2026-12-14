@@ -320,6 +320,16 @@ uv run --with pyinstaller==6.22.3 pyinstaller --noconfirm --clean --distpath dis
   must stay conflict-free — `conflicts()` is a test assertion, never a warning
   to ignore. No widget may install a competing shortcut, and the single
   Ctrl+C copy binding stays `WidgetWithChildrenShortcut`.
+- **A narrow pane never clips.** A dense horizontal control row (label + field
+  + buttons) is a `gui/flow_layout.py::FlowLayout`, not a `QHBoxLayout`, so it
+  wraps to a new line when a pane is narrowed by a resize or an editor split
+  instead of truncating a label or button; a stretched field still fills its
+  line. A single-line status/header label is a `gui/elided_label.py::ElidedLabel`,
+  which keeps the full text in `text()` and the tooltip and paints an elided
+  copy when too narrow — never a plain `QLabel` that clips mid-word. These are
+  display-only (no device activity). `scripts/probe_layout.py` measures the
+  symptom offscreen at several window sizes; a new dense row or status label
+  that clips is a regression (the clipped-text count must stay 0).
 - **Accessible names are part of the widget.** Every glyph-only activity
   button, dock, chip, status/error label and `ModelTable` carries a
   non-empty `accessibleName` that describes the widget (a bar button's name

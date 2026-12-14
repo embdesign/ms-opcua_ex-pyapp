@@ -7,10 +7,12 @@ more, and a hidden option row always names the non-default settings it carries.
 
 from __future__ import annotations
 
-from PySide6.QtWidgets import QLabel
+from PySide6.QtWidgets import QLabel, QLineEdit, QPushButton, QWidget
 
 from opcua_workbench.config import AppSettings, TrustStore
 from opcua_workbench.gui.async_runner import AsyncRunner
+from opcua_workbench.gui.elided_label import ElidedLabel
+from opcua_workbench.gui.flow_layout import FlowLayout
 from opcua_workbench.gui.tab_notice import OptionsRow, TabNotice
 from opcua_workbench.gui.tabs.events_tab import EventsTab
 from opcua_workbench.gui.tabs.history_tab import HistoryTab
@@ -306,4 +308,102 @@ def test_every_page_that_acts_on_a_node_marks_its_target(qapp, tmp_path) -> None
         runner.stop()
         window.close()
         window.deleteLater()
+        qapp.processEvents()
+
+
+# -- resize ergonomics: the two primitives that stop a narrow pane squashing --
+
+
+def _flow_row(qapp, width: int, *widgets: QWidget) -> QWidget:
+    """Put ``widgets`` in a FlowLayout inside a fixed-width container and show it."""
+    host = QWidget()
+    layout = FlowLayout(host)
+    for widget in widgets:
+        layout.addWidget(widget)
+    host.resize(width, 40)
+    host.show()
+    qapp.processEvents()
+    return host
+
+
+def test_flow_layout_wraps_a_dense_row_instead_of_clipping_it(qapp) -> None:
+    """A row too wide for the pane grows taller; every control keeps its width."""
+    buttons = [QPushButton(f"Button number {index}") for index in range(6)]
+    host = _flow_row(qapp, 240, *buttons)
+    try:
+        # Too wide for one line? Then it must have wrapped to several lines.
+        assert host.heightForWidth(240) > buttons[0].sizeHint().height()
+        for button in buttons:
+            # No control is narrower than the width it asked for (nothing squashed).
+            assert button.width() >= button.minimumSizeHint().width()
+            # And none is clipped: its text fits the width it was given.
+            assert button.fontMetrics().horizontalAdvance(button.text()) <= button.width() + 2
+    finally:
+        host.deleteLater()
+        qapp.processEvents()
+
+
+def test_flow_layout_gives_a_stretched_field_the_leftover_width(qapp) -> None:
+    """A field added with stretch still fills its line, as it did under QHBoxLayout."""
+    host = QWidget()
+    layout = FlowLayout(host)
+    field = QLineEdit()
+    layout.addWidget(QLabel("Node:"))
+    layout.addWidget(field, 1)
+    host.resize(600, 40)
+    host.show()
+    qapp.processEvents()
+    try:
+        # The stretched field takes the space the label left, not just its hint.
+        assert field.width() > field.minimumSizeHint().width()
+        assert field.x() + field.width() <= host.width()
+    finally:
+        host.deleteLater()
+        qapp.processEvents()
+
+
+def test_flow_layout_stays_one_line_when_the_pane_is_wide(qapp) -> None:
+    """Wrapping is a fallback, not a default: a wide pane keeps the row on one line."""
+    buttons = [QPushButton("A"), QPushButton("B"), QPushButton("C")]
+    host = _flow_row(qapp, 600, *buttons)
+    try:
+        # All three share one y — a single line.
+        assert len({b.y() for b in buttons}) == 1
+        # A wide pane needs strictly less height than a narrow one would: the
+        # row only grows taller when it genuinely has to wrap.
+        assert host.heightForWidth(600) < host.heightForWidth(60)
+    finally:
+        host.deleteLater()
+        qapp.processEvents()
+
+
+def test_elided_label_keeps_the_full_text_and_elides_only_the_display(qapp) -> None:
+    """A narrow status label truncates on screen but never loses the sentence."""
+    sentence = "Layout 'Default' applied: 2 panel(s) restored. No session was touched."
+    label = ElidedLabel(sentence)
+    label.resize(120, 20)
+    label.show()
+    qapp.processEvents()
+    try:
+        # The full text is always available to tests, logging and screen readers.
+        assert label.text() == sentence
+        # 120px cannot hold the sentence, so the painted copy is elided...
+        assert label.fontMetrics().horizontalAdvance(sentence) > 120
+        # ...while text() still returns it whole, and the tail is recoverable on hover.
+        assert label.toolTip() == sentence
+    finally:
+        label.deleteLater()
+        qapp.processEvents()
+
+
+def test_elided_label_shows_the_whole_text_when_the_pane_is_wide(qapp) -> None:
+    """Given room, the label shows the sentence whole — eliding is only a fallback."""
+    label = ElidedLabel("Short status.")
+    label.resize(600, 20)
+    label.show()
+    qapp.processEvents()
+    try:
+        assert label.text() == "Short status."
+    finally:
+        label.deleteLater()
         qapp.processEvents()

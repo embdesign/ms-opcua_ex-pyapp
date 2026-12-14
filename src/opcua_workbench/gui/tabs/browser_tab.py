@@ -14,7 +14,6 @@ from PySide6.QtWidgets import (
     QApplication,
     QCheckBox,
     QComboBox,
-    QHBoxLayout,
     QHeaderView,
     QLabel,
     QLineEdit,
@@ -49,6 +48,7 @@ from ...opcua.attributes import format_attribute_value
 from ...opcua.browse import parse_node_id
 from ...opcua.client_service import OpcUaService
 from ..async_runner import AsyncRunner
+from ..flow_layout import FlowLayout
 from ..models_table import Cell, ModelTable
 from ..tab_notice import TabNotice
 from ..table_clipboard import install_copy_support
@@ -147,7 +147,7 @@ class BrowserTab(WorkbenchPage):
             )
         )
 
-        toolbar = QHBoxLayout()
+        toolbar = FlowLayout()
         self.start_combo = QComboBox()
         for label, node_id in START_NODES:
             self.start_combo.addItem(label, node_id)
@@ -187,7 +187,7 @@ class BrowserTab(WorkbenchPage):
         toolbar.addWidget(self.download_btn)
         layout.addLayout(toolbar)
 
-        filter_row = QHBoxLayout()
+        filter_row = FlowLayout()
         self.browse_type_combo = QComboBox()
         for label, node_id in BROWSE_REFERENCE_TYPES:
             self.browse_type_combo.addItem(label, node_id)
@@ -275,7 +275,7 @@ class BrowserTab(WorkbenchPage):
         value_page = QWidget()
         value_layout = QVBoxLayout(value_page)
         value_layout.setContentsMargins(8, 8, 8, 8)
-        row = QHBoxLayout()
+        row = FlowLayout()
         self.read_value_btn = QPushButton("Read value")
         self.read_value_btn.clicked.connect(self._on_read_value)
         self.value_meta = QLabel("No value read.")
@@ -297,7 +297,7 @@ class BrowserTab(WorkbenchPage):
         self.value_engineering.hide()
         value_layout.addWidget(self.value_engineering)
 
-        options_row = QHBoxLayout()
+        options_row = FlowLayout()
         self.index_range_edit = QLineEdit()
         self.index_range_edit.setPlaceholderText("IndexRange, e.g. 1:3 or 0,2 (empty = whole value)")
         self.index_range_edit.setToolTip(

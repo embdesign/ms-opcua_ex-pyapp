@@ -28,7 +28,6 @@ from PySide6.QtWidgets import (
     QComboBox,
     QDoubleSpinBox,
     QFileDialog,
-    QHBoxLayout,
     QHeaderView,
     QLabel,
     QLineEdit,
@@ -68,6 +67,7 @@ from ...project import MonitorState
 from ...recording import RecordingTap
 from ...trend import TrendSeries, append_live_point
 from ..async_runner import AsyncRunner
+from ..flow_layout import FlowLayout
 from ..models_table import Cell, CoalescedRepaint, ModelTable
 from ..tab_notice import TabNotice
 from ..theme import ERROR, mono_font
@@ -156,7 +156,7 @@ class MonitorTab(WorkbenchPage):
             )
         )
 
-        items_row = QHBoxLayout()
+        items_row = FlowLayout()
         self.node_edit = QLineEdit()
         self.node_edit.setPlaceholderText("ns=2;s=Temperature")
         self.node_edit.returnPressed.connect(self._on_add)
@@ -173,7 +173,7 @@ class MonitorTab(WorkbenchPage):
         items_row.addWidget(self.clear_items_btn)
         layout.addLayout(items_row)
 
-        controls = QHBoxLayout()
+        controls = FlowLayout()
         self.publishing_spin = QDoubleSpinBox()
         self.publishing_spin.setRange(MIN_PUBLISHING_INTERVAL_MS, MAX_PUBLISHING_INTERVAL_MS)
         self.publishing_spin.setDecimals(0)
@@ -228,7 +228,7 @@ class MonitorTab(WorkbenchPage):
         controls.addWidget(self.max_rows_spin)
         layout.addLayout(controls)
 
-        filter_row = QHBoxLayout()
+        filter_row = FlowLayout()
         self.trigger_combo = QComboBox()
         self.trigger_combo.addItems(list(DATA_CHANGE_TRIGGERS))
         self.trigger_combo.setCurrentText("StatusValue")

@@ -30,7 +30,6 @@ from PySide6.QtWidgets import (
     QDateTimeEdit,
     QDoubleSpinBox,
     QFileDialog,
-    QHBoxLayout,
     QHeaderView,
     QLabel,
     QLineEdit,
@@ -68,6 +67,7 @@ from ...opcua.client_service import OpcUaService
 from ...operator_text import guarded_operations_disabled_text, history_update_confirmation
 from ...trend import build_trend_series
 from ..async_runner import AsyncRunner
+from ..flow_layout import FlowLayout
 from ..models_table import Cell, ModelTable
 from ..selection_marker import SelectionMarker
 from ..tab_notice import OptionsRow, TabNotice
@@ -169,7 +169,7 @@ class HistoryTab(WorkbenchPage):
         self.disabled_banner.setVisible(False)
         layout.addWidget(self.disabled_banner)
 
-        node_row = QHBoxLayout()
+        node_row = FlowLayout()
         self.node_edit = QLineEdit()
         self.node_edit.setPlaceholderText("ns=2;s=Temperature")
         self.node_edit.returnPressed.connect(self._on_read)
@@ -183,7 +183,7 @@ class HistoryTab(WorkbenchPage):
         node_row.addWidget(self.selection_marker)
         layout.addLayout(node_row)
 
-        range_row = QHBoxLayout()
+        range_row = FlowLayout()
         self.from_check = QCheckBox("From")
         self.from_check.toggled.connect(self._update_controls)
         self.from_edit = QDateTimeEdit()

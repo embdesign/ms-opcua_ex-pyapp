@@ -39,7 +39,6 @@ from PySide6.QtWidgets import (
     QDateTimeEdit,
     QDoubleSpinBox,
     QFileDialog,
-    QHBoxLayout,
     QHeaderView,
     QInputDialog,
     QLabel,
@@ -95,6 +94,7 @@ from ...operator_text import (
 )
 from ...recording import RecordingTap
 from ..async_runner import AsyncRunner
+from ..flow_layout import FlowLayout
 from ..models_table import Cell, ModelTable
 from ..selection_marker import SelectionMarker
 from ..tab_notice import OptionsRow, TabNotice
@@ -211,7 +211,7 @@ class EventsTab(WorkbenchPage):
         self.disabled_banner.setVisible(False)
         layout.addWidget(self.disabled_banner)
 
-        source_row = QHBoxLayout()
+        source_row = FlowLayout()
         self.source_edit = QLineEdit(SERVER_OBJECT_NODE_ID)
         self.source_edit.setPlaceholderText(SERVER_OBJECT_NODE_ID)
         self.source_edit.setToolTip(
@@ -236,7 +236,7 @@ class EventsTab(WorkbenchPage):
         source_row.addWidget(SelectionMarker(self.source_edit, self._selection_provider))
         layout.addLayout(source_row)
 
-        controls = QHBoxLayout()
+        controls = FlowLayout()
         self.event_type_edit = QLineEdit()
         self.event_type_edit.setPlaceholderText("BaseEventType — every event (default)")
         self.event_type_edit.setToolTip(
@@ -387,7 +387,7 @@ class EventsTab(WorkbenchPage):
         details_box = QWidget()
         details_layout = QVBoxLayout(details_box)
         details_layout.setContentsMargins(0, 0, 0, 0)
-        details_header = QHBoxLayout()
+        details_header = FlowLayout()
         details_header.addWidget(QLabel("Selected event — every field the subscription selected"))
         details_header.addStretch(1)
         self.read_states_btn = QPushButton("Read states")
@@ -410,7 +410,7 @@ class EventsTab(WorkbenchPage):
         # the method is resolved below the condition node by its standard browse
         # name, so a condition that does not expose one simply refuses. They sit
         # behind the master enable (see ``_update_condition_buttons``).
-        condition_row = QHBoxLayout()
+        condition_row = FlowLayout()
         condition_row.addWidget(QLabel("Condition actions:"))
         condition_tooltips = {
             "acknowledge": "Calls the condition's Acknowledge method once, after an explicit confirmation.",

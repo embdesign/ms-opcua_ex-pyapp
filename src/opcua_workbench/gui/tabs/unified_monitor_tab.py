@@ -19,7 +19,6 @@ from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QComboBox,
-    QHBoxLayout,
     QHeaderView,
     QLabel,
     QPlainTextEdit,
@@ -32,6 +31,7 @@ from PySide6.QtWidgets import (
 
 from ...defaults import MAX_KEEP_ROWS, MIN_KEEP_ROWS
 from ...models import MonitorNotification, iso_utc
+from ..flow_layout import FlowLayout
 from ..models_table import Cell, ModelTable
 from ..tab_notice import TabNotice
 from ..theme import ERROR, mono_font
@@ -149,7 +149,7 @@ class UnifiedMonitorTab(WorkbenchPage):
             )
         )
 
-        controls = QHBoxLayout()
+        controls = FlowLayout()
         self.filter_combo = QComboBox()
         self.filter_combo.setMinimumWidth(200)
         self.filter_combo.currentIndexChanged.connect(self._on_filter_changed)
@@ -182,7 +182,9 @@ class UnifiedMonitorTab(WorkbenchPage):
         left = QWidget()
         left_layout = QVBoxLayout(left)
         left_layout.setContentsMargins(0, 0, 0, 0)
-        left_layout.addWidget(QLabel("Monitored items of all sessions — latest value (updated in place)"))
+        items_header = QLabel("Monitored items of all sessions — latest value (updated in place)")
+        items_header.setWordWrap(True)
+        left_layout.addWidget(items_header)
         self.items_table = ModelTable(
             ["Session", "NodeId", "Status", "Latest value", "Source timestamp", "Count"],
             mono_columns=(1, 3),

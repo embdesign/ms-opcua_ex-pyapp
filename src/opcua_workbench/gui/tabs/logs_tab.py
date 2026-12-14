@@ -34,6 +34,7 @@ from PySide6.QtWidgets import (
 
 from ...logging_setup import get_log_bus
 from ..async_runner import AsyncRunner
+from ..flow_layout import FlowLayout
 from ..tab_notice import TabNotice
 from ..theme import mono_font
 
@@ -92,7 +93,7 @@ class LogsTab(QWidget):
         layout = QVBoxLayout(page)
         layout.setContentsMargins(8, 8, 8, 8)
 
-        toolbar = QHBoxLayout()
+        toolbar = FlowLayout()
         toolbar.addWidget(QLabel("Minimum level:"))
         self.level_combo = QComboBox()
         for label, level in _LEVELS:

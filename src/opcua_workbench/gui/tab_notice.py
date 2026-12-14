@@ -18,7 +18,9 @@ Both are layout-only: nothing here sends, reads or decides.
 
 from __future__ import annotations
 
-from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QWidget
+from PySide6.QtWidgets import QLabel, QPushButton, QWidget
+
+from .flow_layout import FlowLayout
 
 #: Arrow glyphs of the options toggle (collapsed / expanded).
 _COLLAPSED = "▸"
@@ -77,7 +79,9 @@ class OptionsRow:
         self._label = label
         self._summary = ""
         self.widget = QWidget(parent)
-        self.layout = QHBoxLayout(self.widget)
+        # A flow layout so a wide options row wraps instead of clipping its
+        # labels/fields when the pane is narrowed (see gui/flow_layout.py).
+        self.layout = FlowLayout(self.widget)
         self.layout.setContentsMargins(0, 0, 0, 0)
         self.layout.setSpacing(8)
         self.widget.setVisible(False)

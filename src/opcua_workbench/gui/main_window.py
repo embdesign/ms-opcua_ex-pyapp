@@ -49,6 +49,7 @@ from .async_runner import AsyncRunner
 from .command_palette import CommandPalette
 from .dock_registry import DockRegistry
 from .editor_grid import EditorGridController
+from .elided_label import ElidedLabel
 from .focus import FocusMemory, first_focusable
 from .session_workspace import SESSION_PAGES, SessionWorkspace
 from .settings_dialog import SettingsDialog
@@ -276,8 +277,10 @@ class MainWindow(QMainWindow):
         self.addDockWidget(Qt.BottomDockWidgetArea, self.log_dock)
         self.inspector_dock.setMinimumWidth(320)
 
-        # Status bar.
-        self.status_message = QLabel("Ready.")
+        # Status bar. The message is an ElidedLabel: a long sentence (a layout
+        # report, a project path) must never clip mid-word when the window is
+        # narrow — it elides and the full text stays in the tooltip and text().
+        self.status_message = ElidedLabel("Ready.")
         self.status_message.setAccessibleName("Status message")
         self.statusBar().addWidget(self.status_message, 1)
         self.session_label = QLabel("no session")

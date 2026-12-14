@@ -113,6 +113,11 @@ def test_the_auto_reconnect_box_reflects_and_persists_the_setting(qapp, tmp_path
         monkeypatch.setattr(AppSettings, "save", lambda self, path=None: saved.append(True))
 
         assert page.auto_reconnect_check.isChecked() == bool(window._settings.auto_reconnect)
+        # Drive from a known state: an ambient (shared) settings.json could
+        # already hold either value, and Qt only emits ``toggled`` — and so only
+        # saves — on a real change. Start from "on" so the toggle below is real.
+        page.auto_reconnect_check.setChecked(True)
+        saved.clear()
         page.auto_reconnect_check.setChecked(False)
         assert window._settings.auto_reconnect is False
         assert saved == [True]

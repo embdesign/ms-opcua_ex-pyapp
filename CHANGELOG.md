@@ -631,3 +631,23 @@ the installed distribution metadata (`pyproject.toml` is the only place to bump 
   **not** bundled — see `packaging/README.md`.
 - Locally on Linux all three specs build and smoke-test green (measured
   225 MB GUI / 68 MB / 68 MB); the Windows paths run only in CI.
+
+### Fixed — resize ergonomics
+- Narrowing the window (or splitting two sessions side by side) no longer
+  squashes the interface. Dense control rows — the Monitor, Events, History,
+  Browser, Logs and unified-monitor toolbars and the collapsible option rows —
+  now use a wrapping `FlowLayout` (`gui/flow_layout.py`): when a pane is too
+  narrow for one line the row grows taller instead of clipping a label or
+  button mid-word. A stretched field still fills its line, so a wide pane looks
+  exactly as before.
+- The status-bar message is an `ElidedLabel` (`gui/elided_label.py`): a long
+  sentence (a layout report, a project path) elides with an ellipsis and keeps
+  the full text in its tooltip and `text()`, rather than clipping silently.
+- A headless probe (`scripts/probe_layout.py`) measures the symptom across the
+  window at several sizes; the clipped-text count went from 96 to 0. Five
+  regression tests in `tests/integration/test_gui_layout.py` pin the wrapping
+  and eliding behaviour.
+- Fixed a latent test-order dependency surfaced by the new tests: the
+  auto-reconnect persistence test assumed the box started "on", but an earlier
+  test in the same session could persist it "off" into the shared test config,
+  making the toggle a no-op. The test now drives from a known state.

@@ -51,6 +51,7 @@ from .pages.monitor_page import MonitorPage
 from .pages.not_built_page import NotBuiltPage
 from .pages.recording_page import RecordingPage
 from .pages.recordings_page import RecordingsPage
+from .pages.sequence_page import SequencePage
 from .pages.server_status_page import ServerStatusPage
 from .pages.sessions_page import SessionsPage
 from .pages.settings_page import SettingsPage
@@ -63,7 +64,7 @@ _logger = logging.getLogger(__name__)
 EDITOR_KEY_PREFIX = "activity:"
 
 #: Activities whose pages belong to one session and are never shared between panes.
-SESSION_BOUND_PAGES = frozenset({"sessions", "address_space", "write"})
+SESSION_BOUND_PAGES = frozenset({"sessions", "address_space", "write", "sequences"})
 
 
 class WorkbenchWindow(QMainWindow):
@@ -402,6 +403,18 @@ class WorkbenchWindow(QMainWindow):
             )
             write.status_changed.connect(self._set_status)
             page = write
+        elif spec.id == "sequences":
+            session_id = self._session_id()
+            sequence = SequencePage(
+                self._runner,
+                self._manager,
+                self._settings,
+                self,
+                context=context,
+                tap_provider=lambda: self._tap_for(session_id),
+            )
+            sequence.status_changed.connect(self._set_status)
+            page = sequence
         else:  # pragma: no cover - SESSION_BOUND_PAGES lists what exists
             page = NotBuiltPage(spec, self)
         pages[spec.id] = page
@@ -554,9 +567,10 @@ class WorkbenchWindow(QMainWindow):
         if key != "guarded_operations_enabled":
             return
         for pages in self._session_pages.values():
-            page = pages.get("write")
-            if isinstance(page, WritePage):
-                page.refresh_master_enable()
+            for key_name in ("write", "sequences"):
+                page = pages.get(key_name)
+                if isinstance(page, (WritePage, SequencePage)):
+                    page.refresh_master_enable()
 
     def _active_recording_paths(self) -> set[Path]:
         """Recordings a session is still writing: retention must never touch them."""
@@ -840,7 +854,7 @@ class WorkbenchWindow(QMainWindow):
             self,
             "About OPC UA Workbench",
             f"OPC UA Workbench {__version__}\n\n"
-            "Browse and inspect an OPC UA address space with an honest, read-only client.\n\n"
+            "Browse and inspect an OPC UA address space with an honest client.\n\n"
             f"{GUARDED_SURFACE_NOTE}",
         )
 

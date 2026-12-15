@@ -46,3 +46,18 @@ def test_the_write_and_call_confirmations_state_what_cannot_be_undone() -> None:
     assert "ns=2;s=M" in call and "1.5" in call
     assert "cannot undo or recall it" in call
     assert "no arguments" in operator_text.method_call_confirmation("o", "m", "")
+
+
+def test_the_sequence_texts_name_the_guard_the_gate_and_no_rollback() -> None:
+    disabled = operator_text.sequence_guarded_disabled_text()
+    assert operator_text.GUARDED_SETTING_NAME in disabled
+    assert "send nothing" in disabled
+    run = operator_text.sequence_run_confirmation("demo", 3, True)
+    assert "demo" in run and "3 step(s)" in run
+    assert "gate is taken first and released afterwards" in run
+    assert "cannot be undone" in run
+    assert "nothing is rolled back" in run
+    assert "gate" not in operator_text.sequence_run_confirmation("demo", 1, False)
+    cancelled = operator_text.sequence_cancelled_text()
+    assert "attempted to release the gate" in cancelled
+    assert "did not roll back" in cancelled

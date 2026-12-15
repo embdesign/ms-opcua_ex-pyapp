@@ -4,23 +4,23 @@ A desktop OPC UA client for engineering work, built with Python, PySide6 and `as
 It opens a dockable workbench, browses an address space lazily, and shows every attribute with its
 own status instead of pretending an unreadable fact is empty.
 
-**Status: Phase 4 complete** — connect → browse → inspect works against the bundled demo server, and
-the read-only engineering workflows (bounded download, JSON/CSV/NodeSet2 export/import, comparison,
-diagnostics, live monitor, live events, condition state, history, trends, checks and reports) are in
-place. No page of this build writes to a device yet; activities whose phase has not landed (Sequences)
-say exactly what is missing. Phase 4 (recording) is complete: a versioned SQLite WAL document, the
+**Status: Phase 5 in progress** — connect → browse → inspect works against the bundled demo server,
+and the read-only engineering workflows (bounded download, JSON/CSV/NodeSet2 export/import,
+comparison, diagnostics, live monitor, live events, condition state, history, trends, checks and
+reports) are in place. Phase 4 (recording) is complete: a versioned SQLite WAL document, the
 tap that turns observations into rows, a **Recording** editor (press **Recording…** on the Sessions
 page) whose document records the session's monitor values and events, a replay of that document
 (pause, seek, 0.5×–10× speed) that reads the file only and never contacts a server, a streamed
 JSON/CSV export whose coverage block names its gaps, and a **Recordings** library whose retention is
 off by default and removes only the files of a plan you confirm. Phase 5 has started: the one write
 path types a value or a method's arguments from the server itself, previews it, sends exactly once
-and reads the value back as evidence, and the guarded **Write & call** page (`Alt+7`) is the only
-surface that sends — after you enable "Allow guarded operations" (off by default) and confirm each
-single write or call. Sequences are documents (`opcua-workbench-sequence`): a dry run describes
-them without a session, and a run takes its gate, performs its steps once each through that same
-write path, and always releases the gate. The Sequences page, node management, file transfers and
-the headless write commands are not built yet.
+and reads the value back as evidence, and the guarded **Write & call** page (`Alt+7`) sends only
+after you enable "Allow guarded operations" (off by default) and confirm each single write or call.
+Sequences are documents (`opcua-workbench-sequence`): a dry run describes them without a session,
+and the **Sequences** page loads a document, dry-runs it, and runs it behind the same master enable
+and its own confirmation; a run takes its gate, performs its steps once each through that same
+write path, always releases the gate and can be cancelled. Node management, file transfers and the
+headless write commands are not built yet.
 
 ## Requirements
 
@@ -151,10 +151,10 @@ node the server answers with a Null value is shown as **not stated**, never as z
 
 ## What this build deliberately does not do
 
-- No writes of any kind: no value write, method call, node management, file transfer or
-  HistoryUpdate, and no Phase 5 guarded operation. There is no write path in the code. Recordings
-  and Sequences state that they are not built. NodeSet2 import restores the model a document
-  describes — nodes, classes, names, references — never values and never an endpoint.
+- No node management, metadata writes, explicit restore, FileType transfer or HistoryUpdate yet.
+  Value writes and method calls exist only through the guarded Write & call and Sequences pages
+  (master enable off by default, one confirmed send each). NodeSet2 import restores the model a
+  document describes — nodes, classes, names, references — never values and never an endpoint.
 - No secure connection yet: endpoint discovery and selection exist and a secure request is refused
   rather than downgraded, but the certificate-approval dialog arrives with the security work.
 

@@ -14,9 +14,9 @@ EQUIPMENT_WARNING = (
 )
 
 GUARDED_SURFACE_NOTE = (
-    "This build changes a device only through the guarded Write & call page: enable \"Allow guarded "
-    "operations\" in Settings, preview the typed value or method call, then confirm it. Each send is "
-    "one request, never retried and never rolled back. Node management, file transfers, sequences and "
+    "This build changes a device only through the guarded Write & call page and the Sequences page: "
+    "enable \"Allow guarded operations\" in Settings, preview or dry-run first, then confirm. Each "
+    "send is one request, never retried and never rolled back. Node management, file transfers and "
     "the headless write commands are not built yet."
 )
 
@@ -84,6 +84,38 @@ def guarded_operations_disabled_text() -> str:
 def guarded_operation_skipped_text(operation: str) -> str:
     return (
         f"{operation} was not sent because guarded operations are off. Nothing reached the server."
+    )
+
+
+def sequence_guarded_disabled_text() -> str:
+    """Why the run control is off on the Sequences page."""
+    return (
+        f"Guarded operations are off: enable \"{GUARDED_SETTING_NAME}\" in Settings to run a "
+        "sequence. Loading and a dry run stay available and send nothing."
+    )
+
+
+def sequence_run_confirmation(name: str, steps: int, has_gate: bool) -> str:
+    """State exactly what one sequence run will do, and what it cannot undo."""
+    gate = (
+        " Its gate is taken first and released afterwards, even after a failure or a cancellation."
+        if has_gate
+        else ""
+    )
+    return (
+        f"Run sequence {name!r} ({steps} step(s))?{gate}\n\n"
+        "A sequence writes values and calls methods on the equipment it addresses. Each write and "
+        "call is sent once and cannot be undone or recalled; a failed step aborts the run, the "
+        "remaining steps are not sent and nothing is rolled back."
+    )
+
+
+def sequence_cancelled_text() -> str:
+    """What a cancelled sequence run did and did not do."""
+    return (
+        "The sequence run was cancelled. This client attempted to release the gate, but it did not "
+        "roll back any write or call that already ran; read the nodes or the equipment before "
+        "retrying."
     )
 
 

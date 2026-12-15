@@ -9,28 +9,27 @@ Build the workbench described in `PROMPT.md`. Phase 1 is done when one complete 
 the demo server (connect → browse → inspect → disconnect), the window shows the activity bar, an
 editor grid and the Inspector/Log docks, and every gate is green.
 
-## Current status (2026-12-13)
+## Current status (2026-12-15)
 
-Phase 0, Phase 1 and **Phase 2 are complete** (ten increments: bounded download + JSON/CSV export;
-  offline snapshot comparison with a JSON report; ServerStatus diagnostics with a status snapshot;
-  a user-started live monitor; a user-started live event subscription; an on-demand condition-state
-  read; a bounded raw history read; a trend view of the values already read; read-only functional
-  checks with versioned JSON/HTML reports; NodeSet2 export/import). **Phase 3 is in progress**: the
-  settings registry with its searchable editor, the command registry with its palette and the
-  Phase 3 is **complete** (settings registry, command palette, projects, bounded Log dock,
-  focus/accessibility, system theme, switchable sessions, a full page set per session; native
-  multi-monitor behaviour is the only untested item). **Phase 4 is complete**: the `recording/`
-  storage core, the tap, the Recording editor, the replay (pause/seek/speed, file only), the
-  streamed JSON/CSV export with its coverage block and the Recordings library with its
-  confirmed retention plan are in place (`docs/recording-format.md`). **Phase 5 has started**: the one
-  write path (`opcua/write_service.py`) types a value from the node, previews it, sends once and reads
-  it back, behind a keyword-only `WriteAuthority`, and the guarded **Write & call** page (`Alt+7`)
-  sits behind the default-off "Allow guarded operations" master enable. Sequences have a pure
-  document (`sequence_document.py`, with a dry run) and a device-neutral runner
-  (`opcua/sequence_runner.py`) with gate release in `finally`. Node management, file transfers, the
-  Sequences page and the Qt-free CLIs are next.
+Phase 0, Phase 1 and **Phase 2 are complete** (bounded download + JSON/CSV export; offline snapshot
+comparison with a JSON report; ServerStatus diagnostics; a user-started live monitor and event
+subscription; condition-state and bounded raw history reads; a trend view; read-only functional
+checks with versioned JSON/HTML reports; NodeSet2 export/import). **Phase 3 is complete** (settings
+registry and searchable editor, command registry with palette, projects, bounded Log dock,
+focus/accessibility, system theme, switchable sessions, a full page set per session; native
+multi-monitor behaviour is the only untested item). **Phase 4 is complete**: the `recording/`
+storage core, the tap, the Recording editor, the replay (pause/seek/speed, file only), the streamed
+JSON/CSV export with its coverage block and the Recordings library with its confirmed retention
+plan are in place (`docs/recording-format.md`). **Phase 5 has started**: the one write path
+(`opcua/write_service.py`) types a value from the node, previews it, sends once and reads it back,
+behind a keyword-only `WriteAuthority`; the guarded **Write & call** page (`Alt+7`) sits behind the
+default-off "Allow guarded operations" master enable; sequences have a pure document
+(`sequence_document.py`, with a dry run), a device-neutral runner (`opcua/sequence_runner.py`) with
+gate release in `finally`, and a per-session **Sequences** page (`gui/pages/sequence_page.py`) that
+loads, dry-runs and confirmed-runs a document with a cancel control. Node management, file
+transfers, the Qt-free CLIs and the remaining guarded surfaces are next.
 
-- 369 tests pass (278 unit, 91 integration); ruff and mypy are clean; the customization validator
+- 374 tests pass (279 unit, 95 integration); ruff and mypy are clean; the customization validator
   exits 0.
 - `uv run opcua-workbench --version` prints `0.1.0`.
 - `QT_QPA_PLATFORM=offscreen uv run opcua-workbench --self-check` starts and exits cleanly.

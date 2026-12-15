@@ -1,11 +1,11 @@
 # AGENTS.md — working rules for this repository
 
-Scope: `/home/user/wdr/py/ms-opcua_exds-pyapp` (distribution `opcua-workbench`, package
-`opcua_workbench`). Read this before changing code. Record only facts verified in this tree.
+Scope: this repository (distribution `opcua-workbench`, package `opcua_workbench`). Read this
+before changing code. Record only facts verified in this tree.
 
 The product contract and delivery phases live in `PROMPT.md`. The agent workflow (roles, skills,
-validation) lives in `docs/agent-workflow.md`. The reference project
-`/home/user/wdr/py/ms-opcua-pyapp` (OPC UA Explorer) is **read-only**: copy proven patterns from
+validation) lives in `docs/agent-workflow.md`. The reference project `ms-opcua-pyapp` (OPC UA
+Explorer, a sibling checkout next to this repository) is **read-only**: copy proven patterns from
 it, never import it, never edit it. The DCP project is likewise untouched. The sibling clone
 `ms-opcua_exqn-pyapp` is a separate, independent run and is **not read at all**.
 
@@ -21,20 +21,21 @@ it, never import it, never edit it. The DCP project is likewise untouched. The s
   their phases; `tests/unit/test_cli_registration.py` keeps modules, entry points and docs in step.
   The version is read from installed distribution metadata, so `pyproject.toml` + `uv sync` is the
   only place to bump it.
-- Status: **Phase 5 in progress (verified 2026-12-15)** — Phases 1–4 are complete. Phase 5 has three
+- Status: **Phase 5 in progress (verified 2026-12-15)** — Phases 1–4 are complete. Phase 5 has four
   increments: the one write path (`opcua/write_service.py` with `models/writes.py` — values and method
   calls, preview, one send, read-back evidence, keyword-only `WriteAuthority`); the guarded
   **Write & call** page (`gui/pages/write_page.py`, activity `write`, `Alt+7`) behind the default-off
-  `AppSettings.guarded_operations_enabled` master enable; and sequences — a pure document
+  `AppSettings.guarded_operations_enabled` master enable; sequences — a pure document
   (`sequence_document.py`: `${name}` inputs, `assert` preconditions, a gate of `on`/`off`/`verify`,
   steps of `call`/`delay`/`write`/`expect`, a dry run, and a named refusal for anything this build
   cannot run) plus a device-neutral runner (`opcua/sequence_runner.py`) that releases the gate in
-  `finally`, sends every change through the one write path and refuses a second concurrent run.
+  `finally`, sends every change through the one write path and refuses a second concurrent run; and
+  the **Sequences** page (`gui/pages/sequence_page.py`, one page per session) that loads a document,
+  dry-runs it, and runs it behind the same master enable, its own confirmation and a cancel control.
   Architecture tests cover the one request builder and the absence of a defaulted authority.
-  278 unit and 91 integration tests pass, ruff and mypy are clean and the customization validator
-  exits 0. The Sequences page, node management, FileType transfers, the Qt-free CLIs and the
-  remaining guarded surfaces are next; do not advertise a later phase as done before its gates are
-  green.
+  279 unit and 95 integration tests pass, ruff and mypy are clean and the customization validator
+  exits 0. Node management, FileType transfers, the Qt-free CLIs and the remaining guarded surfaces
+  are next; do not advertise a later phase as done before its gates are green.
 
 ## Commands (verified)
 
@@ -227,9 +228,5 @@ uv run opcua-wb-demo-server                   # local demo server on a free port
   must not reintroduce `QTreeWidgetItem` churn (the browser uses a `QAbstractItemModel` on purpose).
 - Qt compresses some layouts below their minimum when a page does not fit; put a page in a
   `QScrollArea` rather than shrinking rows, and remember that `QScrollArea.sizeHint()` is tiny.
-- Do not log passwords, private-key passwords, certificate bytes or trust decisions.es live in `PROMPT.md`. The agent workflow (roles, skills,
-validation) lives in `docs/agent-workflow.md`. The reference project
-`/home/user/wdr/py/ms-opcua-pyapp` (OPC UA Explorer) is **read-only**: copy proven patterns from
-it, never import it, never edit it. The DCP project is likewise untouched. The sibling clone
-`ms-opcua_exqn-pyapp` is a separate, independent run and is **not read at all**.
+- Do not log passwords, private-key passwords, certificate bytes or trust decisions.
 

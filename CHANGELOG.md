@@ -7,6 +7,23 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Phase 5 (fourth increment): the **Sequences** page (`gui/pages/sequence_page.py`, one page per
+  session) loads an `opcua-workbench-sequence` document, shows its declared inputs (overridable), and
+  dry-runs it without a session or a send. A run sits behind the default-off guarded-operations
+  master enable and its own confirmation with the texts in `operator_text.py`; it goes through
+  `WorkbenchService.run_sequence`, shows every step and gate outcome, can be cancelled, and records
+  its result and guard refusal as audit rows. A cancelled run says the gate release was attempted
+  and that nothing was rolled back.
+- Phase 5 (third increment): sequence documents (`sequence_document.py`) and the device-neutral
+  runner (`opcua/sequence_runner.py`) — `${name}` inputs, `assert` preconditions, a gate of
+  `on`/`off`/`verify`, steps of `call`/`delay`/`write`/`expect`, a dry run, gate release in `finally`,
+  type-aware expectations, and refusals by name for anything this build cannot run.
+- Phase 5 (second increment): the guarded **Write & call** page (`Alt+7`) behind the default-off
+  "Allow guarded operations" master enable, per-send confirmations, audit rows, and the demo
+  server's writable `Setpoint` and `AddToSetpoint` method.
+- Phase 5 (first increment): the one write path (`opcua/write_service.py`, `models/writes.py`) with
+  typed previews, method calls, one send, read-back evidence, a keyword-only `WriteAuthority` and
+  architecture tests forbidding a second request builder or a defaulted authority.
 - Phase 4 (third increment): the **Recording** editor (`gui/pages/recording_page.py`, opened from the
   Sessions page) starts and stops one recording per session, shows the live committed/dropped/batch
   counters and lists every gap row. The session's monitor and event editors feed the recording tap as
@@ -128,7 +145,7 @@ All notable changes to this project are documented here. The format follows
 - Demo server with `opcua-wb-demo-server`, plus `--version` and `--self-check` flags on the GUI.
 - CI workflow (ruff, mypy, validator, unit matrix 3.11–3.13, offscreen Linux suite, Windows unit)
   and the Qt runtime composite action.
-- 369 unit and integration tests (278 unit, 91 integration), including the end-to-end GUI slices,
+- 374 unit and integration tests (279 unit, 95 integration), including the end-to-end GUI slices,
   the streaming monitor and event cases, the condition-state and history reads, the trend view, the
   functional checks, the NodeSet2 round-trip, the settings editor, the command palette, the project
   round trip, the log bound, focus cycling, the accessible names, the theme resolution, session
@@ -137,7 +154,8 @@ All notable changes to this project are documented here. The format follows
   an offline replay of a recording file, the streamed export's coverage block, the retention plan's
   reasons and confirmed deletion, the one write path's typing and read-back evidence, the guarded
   Write & call page's preview, confirmation and refusal, the sequence document's refusals and dry
-  run, the runner's gate ordering and release, plus the Qt stability guard.
+  run, the runner's gate ordering and release, the Sequences page's dry run, guard, confirmation,
+  cancellation and cancelled-run honesty, plus the Qt stability guard.
 ### Security
 
 - Passwords and private-key passwords are memory-only, redacted in logs, and refused by every

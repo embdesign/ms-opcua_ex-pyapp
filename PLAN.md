@@ -461,7 +461,8 @@ src/opcua_workbench/
 - Three verified asyncua facts were corrected in `docs/api-verification.md` while wiring this: a Call
   request needs `ua.Variant` arguments (not raw values), `ua.AccessLevel` is an enum of bit *indices*
   (the mask is built by shifting), and asyncua ships two different `Argument` classes so the reader is
-  duck-typed. The About text now says what is true: the page is the only device-changing surface.
+  duck-typed. The About text now says what is true: the Write & call page is one device-changing
+  surface, guarded by the master enable.
 - Tests: 248 unit + 88 integration (336 total), including the guard's live refresh, the skipped
   audit row, a confirmed write read back from the demo server, a declined confirmation, a wrong
   argument count refused at the preview and a confirmed call returning `12.5`.
@@ -488,3 +489,19 @@ src/opcua_workbench/
   runner's gate ordering, release-after-failure, release-after-cancellation, skipped optional
   expectation and type-aware comparison, and a real run against the demo server that writes 12.5,
   calls `AddToSetpoint(1.5)` and expects 14.0.
+
+**Phase 5 — fourth increment (2026-12-15)**
+
+- **The Sequences page** (`gui/pages/sequence_page.py`, one page per session, activity `sequences`):
+  loads an `opcua-workbench-sequence` document through `AsyncRunner.submit_call()`, shows its
+  declared inputs as editable fields (defaults prefilled), and dry-runs it without a session or a
+  send. A run sits behind the default-off guarded-operations master enable and its own confirmation
+  with `operator_text.sequence_run_confirmation`; it calls `WorkbenchService.run_sequence`, shows
+  every step and gate outcome, can be cancelled, and records its result and guard refusal as audit
+  rows. A cancelled run says the gate release was attempted and that nothing was rolled back.
+- The shell creates `sequences` per session like `write` and refreshes both guards when the setting
+  changes. About and operator text now name the two guarded surfaces and leave only node management,
+  file transfers and the headless write commands unbuilt.
+- Tests: 279 unit + 95 integration (374 total), adding the sequence page's guarded dry run and input
+  override, refusal of a foreign document, declined and confirmed runs against the demo server, and
+  cancellation of a delayed run.

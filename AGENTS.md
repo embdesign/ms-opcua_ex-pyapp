@@ -21,20 +21,27 @@ it, never import it, never edit it. The DCP project is likewise untouched. The s
   their phases; `tests/unit/test_cli_registration.py` keeps modules, entry points and docs in step.
   The version is read from installed distribution metadata, so `pyproject.toml` + `uv sync` is the
   only place to bump it.
-- Status: **Phase 5 in progress (verified 2026-12-15)** — Phases 1–4 are complete. Phase 5 has four
-  increments: the one write path (`opcua/write_service.py` with `models/writes.py` — values and method
-  calls, preview, one send, read-back evidence, keyword-only `WriteAuthority`); the guarded
-  **Write & call** page (`gui/pages/write_page.py`, activity `write`, `Alt+7`) behind the default-off
+- Status: **Phase 5 in progress (verified 2026-12-15)** — Phases 1–4 are complete. Phase 5 has six
+  increments: the one write path (`opcua/write_service.py` with `models/writes.py` — values,
+  metadata attributes `Description`/`DisplayName`/`BrowseName` and method calls, preview, one send,
+  read-back evidence, keyword-only `WriteAuthority`); the guarded **Write & call** page
+  (`gui/pages/write_page.py`, activity `write`, `Alt+7`) behind the default-off
   `AppSettings.guarded_operations_enabled` master enable; sequences — a pure document
   (`sequence_document.py`: `${name}` inputs, `assert` preconditions, a gate of `on`/`off`/`verify`,
   steps of `call`/`delay`/`write`/`expect`, a dry run, and a named refusal for anything this build
   cannot run) plus a device-neutral runner (`opcua/sequence_runner.py`) that releases the gate in
-  `finally`, sends every change through the one write path and refuses a second concurrent run; and
-  the **Sequences** page (`gui/pages/sequence_page.py`, one page per session) that loads a document,
-  dry-runs it, and runs it behind the same master enable, its own confirmation and a cancel control.
-  Architecture tests cover the one request builder and the absence of a defaulted authority.
-  279 unit and 95 integration tests pass, ruff and mypy are clean and the customization validator
-  exits 0. Node management, FileType transfers, the Qt-free CLIs and the remaining guarded surfaces
+  `finally`, sends every change through the one write path and refuses a second concurrent run; the
+  **Sequences** page (`gui/pages/sequence_page.py`, one page per session) that loads a document,
+  dry-runs it, and runs it behind the same master enable, its own confirmation and a cancel control;
+  **node management** (`models/nodes.py`, `opcua/node_management.py`, `gui/pages/node_page.py`,
+  activity `nodes`, `Alt+8`) — previewed add (Object/Variable with an explicit NodeId and built-in
+  scalar DataType) and delete (one node, never its children; namespace 0 refused), one confirmed
+  send, read-back evidence, keyword-only `WriteAuthority`; and metadata writes (the same Write &
+  call page previews, confirms and sends one `Description`/`DisplayName`/`BrowseName` write with
+  read-back evidence). Architecture tests cover the one request builders and the absence of a
+  defaulted authority.
+  305 unit and 111 integration tests pass, ruff and mypy are clean and the customization validator
+  exits 0. FileType transfers, the Qt-free CLIs, explicit restore and the remaining guarded surfaces
   are next; do not advertise a later phase as done before its gates are green.
 
 ## Commands (verified)
@@ -157,7 +164,11 @@ uv run opcua-wb-demo-server                   # local demo server on a free port
   send nothing; the send buttons follow `AppSettings.guarded_operations_enabled` (default off) through
   `refresh_master_enable()`, a programmatic send while it is off refuses and records a
   `guarded-operation`/`skipped` audit row, and every send asks for its own confirmation with the texts
-  in `operator_text.py`. A new guarded surface must follow the same three layers.
+  in `operator_text.py`. A new guarded surface must follow the same three layers. Node management has
+  its own guarded page (`gui/pages/node_page.py`, activity `nodes`) and its own single path
+  (`opcua/node_management.py` with `models/nodes.py`): one previewed `AddNodesItem` or
+  `DeleteNodesItem`, a keyword-only `WriteAuthority`, one send, read-back evidence; the Sequences page
+  follows the same enable, confirmation and audit rules.
 - **One async bridge.** Only `gui/async_runner.py` bridges asyncio and Qt. Widgets never `await`;
   all OPC UA work runs on the single worker loop and results arrive as plain dataclasses through
   queued signals. Blocking file work goes through `submit_call()`.
@@ -170,10 +181,21 @@ uv run opcua-wb-demo-server                   # local demo server on a free port
   its source may not be empty). `prepare_write()` types the text from the node's own built-in DataType
   (a JSON list for an array node) and reports a `problem` instead of guessing; `send_prepared_write()`
   sends one `Write` for the Value attribute, never retries and reads the value back as evidence.
+  `prepare_metadata_write()`/`send_prepared_metadata_write()` do the same for `Description`,
+  `DisplayName` or `BrowseName` (one `Write`, read back as evidence; other attributes are refused).
   `models/writes.py` owns the vocabulary (`WriteOutcome` = `written`/`refused`/`outcome_unknown`/
-  `not_sent`), `WorkbenchService.write_preview`/`write_node_value` are the only session entry points,
-  and `tests/unit/test_layer_boundaries.py` forbids a second place that builds a write request or a
-  sender whose authority has a default.
+  `not_sent`), `WorkbenchService.write_preview`/`write_node_value`/`metadata_write_preview`/
+  `write_node_metadata` are the only session entry points, and `tests/unit/test_layer_boundaries.py`
+  forbids a second place that builds a write request or a sender whose authority has a default.
+- **One node-management path** (Phase 5). Only `opcua/node_management.py` builds an `AddNodesItem`
+  or `DeleteNodesItem`; both senders take a keyword-only `models.WriteAuthority` (no default), send
+  one item once, never retry and report the server StatusCode plus read-back evidence. A preview
+  reads the parent/node and its children first and refuses a problem (duplicate browse name,
+  unsupported class/DataType, namespace-0 delete). `models/nodes.py` owns the vocabulary
+  (`NodeOutcome` = `created`/`deleted`/`refused`/`outcome_unknown`/`not_sent`),
+  `WorkbenchService.node_add_preview`/`add_node`/`node_delete_preview`/`delete_node` are the only
+  session entry points, and `tests/unit/test_layer_boundaries.py` forbids a second request builder
+  or a defaulted authority.
 - **One recording writer** (Phase 4). `recording/` owns the SQLite WAL database: one writer thread,
   transactional batches, bounded drop-newest backpressure with persisted gap evidence. Only
   `recording/tap.py` turns a domain object into a row, and the GUI reaches a recording only through

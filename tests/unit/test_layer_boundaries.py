@@ -129,7 +129,7 @@ def test_only_write_service_builds_a_write_or_call_request() -> None:
 def test_every_write_sender_requires_an_authority_without_a_default() -> None:
     """A write can never be sent without naming who asked for it."""
     text = (SRC / "opcua" / "write_service.py").read_text(encoding="utf-8")
-    assert text.count("authorization: WriteAuthority") == 2, "both senders take an authority"
+    assert text.count("authorization: WriteAuthority") == 3, "all three senders take an authority"
     assert "authorization: WriteAuthority" in text
     assert "authorization: WriteAuthority | None" not in text
     assert "authorization: WriteAuthority =" not in text
@@ -142,6 +142,29 @@ def test_the_sequence_runner_never_sends_a_request_of_its_own() -> None:
     for forbidden in ("WriteParameters", "CallMethodRequest", "WriteValue", "import asyncua"):
         assert forbidden not in text, f"sequence_runner.py must not contain {forbidden!r}"
     assert "authorization: WriteAuthority" in text
+
+
+def test_only_node_management_builds_a_node_change_request() -> None:
+    """One node-management path: nothing else may build an AddNodes or DeleteNodes request."""
+    pattern = re.compile(
+        r"AddNodesItem\s*\(|DeleteNodesItem\s*\(|NodesToAdd|NodesToDelete|\.add_nodes\s*\(|\.delete_nodes\s*\("
+    )
+    offenders = []
+    for path in sorted(SRC.rglob("*.py")):
+        if path.name == "node_management.py":
+            continue
+        if pattern.search(path.read_text(encoding="utf-8")):
+            offenders.append(str(path.relative_to(SRC)))
+    assert offenders == []
+
+
+def test_every_node_management_sender_requires_an_authority_without_a_default() -> None:
+    """A node change can never be sent without naming who asked for it."""
+    text = (SRC / "opcua" / "node_management.py").read_text(encoding="utf-8")
+    assert text.count("authorization: WriteAuthority") == 2, "both senders take an authority"
+    assert "authorization: WriteAuthority | None" not in text
+    assert "authorization: WriteAuthority =" not in text
+    assert "WriteAuthority()" not in text, "an authority must always be named"
 
 
 def test_the_demo_server_is_the_only_other_writer() -> None:

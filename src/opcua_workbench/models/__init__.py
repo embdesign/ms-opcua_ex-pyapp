@@ -31,12 +31,25 @@ from .graph import BrowseOptions, ChildEntry, NodeAttribute, NodeDetails, clean_
 from .history import HistoryQuery, HistoryResult, HistorySample, default_history_query
 from .layout import LayoutDocument
 from .monitor import MonitorConfig, MonitoredItem, MonitorSample
+from .nodes import (
+    CREATED,
+    DELETED,
+    NODE_DATA_TYPE_NAMES,
+    NODE_OUTCOME_TEXT,
+    SUPPORTED_NODE_CLASSES,
+    NodeAddPreview,
+    NodeAddResult,
+    NodeDeletePreview,
+    NodeDeleteResult,
+    NodeOutcome,
+)
 from .server_status import BuildInfo, OperationLimit, ServerStatusSnapshot
 from .sessions import ConnectionInfo, SessionState
 from .space import AddressSpace, DownloadProgress, Edge, NodeRecord, TraversalConfig
 from .writes import (
     CALL_OUTCOME_TEXT,
     CALLED,
+    METADATA_ATTRIBUTES,
     NOT_SENT,
     OUTCOME_TEXT,
     OUTCOME_UNKNOWN,
@@ -45,6 +58,8 @@ from .writes import (
     CallOutcome,
     CallPreview,
     CallResult,
+    MetadataPreview,
+    MetadataResult,
     WriteAuthority,
     WriteOutcome,
     WritePreview,
@@ -59,6 +74,16 @@ __all__ = [
     "CALL_OUTCOME_TEXT",
     "CHANGED",
     "CHECK_IDS",
+    "CREATED",
+    "DELETED",
+    "NODE_DATA_TYPE_NAMES",
+    "NODE_OUTCOME_TEXT",
+    "SUPPORTED_NODE_CLASSES",
+    "NodeAddPreview",
+    "NodeAddResult",
+    "NodeDeletePreview",
+    "NodeDeleteResult",
+    "NodeOutcome",
     "CHECK_STATUSES",
     "COMPARISON_KINDS",
     "CONDITION_RETAIN_PROPERTY",
@@ -86,7 +111,10 @@ __all__ = [
     "HistoryResult",
     "HistorySample",
     "KIND_LABELS",
+    "METADATA_ATTRIBUTES",
     "LayoutDocument",
+    "MetadataPreview",
+    "MetadataResult",
     "MISSING_IN_CANDIDATE",
     "MonitorConfig",
     "MonitorSample",

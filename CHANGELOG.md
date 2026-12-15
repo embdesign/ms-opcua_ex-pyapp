@@ -7,6 +7,24 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Phase 5 (sixth increment): **metadata writes** on the one write path. `write_service.prepare_metadata_write`
+  reads one attribute (`Description`, `DisplayName` or `BrowseName`) and types the new text (one
+  `Write`, never retried, read back as evidence; any other attribute is refused by name), and the
+  guarded **Write & call** page gains a Metadata write section behind the same default-off master
+  enable and its own confirmation from `operator_text.py`, with audit rows and keyword-only
+  `WriteAuthority`. Writing metadata against the demo server requires the Admin demo username;
+  anonymous receives `BadUserAccessDenied`.
+- Phase 5 (fifth increment): **Node management** (`models/nodes.py`, `opcua/node_management.py`,
+  `gui/pages/node_page.py`, activity **Node management**, `Alt+8`). A preview reads the parent (or
+  the node to delete) and its children once and refuses a duplicate browse name, an unsupported
+  class/DataType or a namespace-0 delete before anything is sent. Add sends one `AddNodesItem`
+  (Object via Organizes/BaseObjectType or Variable via HasComponent/BaseDataVariableType with an
+  explicit NodeId and a built-in scalar DataType), reads the server-returned node back as evidence;
+  delete sends one `DeleteNodesItem` with `DeleteTargetReferences=true`, says that children are not
+  deleted and reports the read-back status. Both sit behind the default-off guarded-operations
+  master enable, ask their own confirmation from `operator_text.py`, record audit rows and require a
+  keyword-only `WriteAuthority`. The demo username is now Admin so node management is exercisable;
+  anonymous stays User.
 - Phase 5 (fourth increment): the **Sequences** page (`gui/pages/sequence_page.py`, one page per
   session) loads an `opcua-workbench-sequence` document, shows its declared inputs (overridable), and
   dry-runs it without a session or a send. A run sits behind the default-off guarded-operations

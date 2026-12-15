@@ -505,3 +505,37 @@ src/opcua_workbench/
 - Tests: 279 unit + 95 integration (374 total), adding the sequence page's guarded dry run and input
   override, refusal of a foreign document, declined and confirmed runs against the demo server, and
   cancellation of a delayed run.
+
+**Phase 5 — fifth increment (2026-12-15)**
+
+- **Node management** (`models/nodes.py`, `opcua/node_management.py`, `gui/pages/node_page.py`,
+  activity `nodes`, `Alt+8`): a preview reads the parent (or node) and its children once and refuses
+  a duplicate browse name, an unsupported class/DataType or a namespace-0 delete. An add is one
+  `AddNodesItem` — Object via Organizes/BaseObjectType or Variable via HasComponent/
+  BaseDataVariableType with read/write access, an explicit requested NodeId and a built-in scalar
+  DataType — read back by the server-returned NodeId; a delete is one `DeleteNodesItem` with
+  `DeleteTargetReferences=true`, says its children are not deleted and reports the read-back status.
+  Both sit behind the default-off guarded-operations master enable, ask their own confirmation in
+  `operator_text.py`, record audit rows and require a keyword-only `WriteAuthority`.
+- The demo username (`demo`/`demo-pass`) is Admin so asyncua's Admin-only NodeManagementService is
+  exercisable; anonymous stays a plain user. Verified asyncua facts (item fields, null NodeId
+  generation, service fault for a non-admin, no cascade delete) are in `docs/api-verification.md`.
+- Architecture tests forbid a second AddNodes/DeleteNodes request builder and require an authority
+  on both senders. Tests: 294 unit + 104 integration (398 total), adding preview refusals, timeout,
+  refusal and service-fault outcomes, read-back evidence, demo add/delete and children left in
+  place, and the page's guarded preview, confirmation, decline and audit row.
+
+**Phase 5 — sixth increment (2026-12-15)**
+
+- **Metadata writes** on the one write path (`write_service.prepare_metadata_write` /
+  `send_prepared_metadata_write`, `models/writes.py` `MetadataPreview`/`MetadataResult`): one
+  `Description`, `DisplayName` or `BrowseName` write per send, typed (`LocalizedText` or
+  `QualifiedName`), never retried, read back as evidence; any other attribute is refused by name.
+  The guarded **Write & call** page gains a Metadata write section behind the same master enable,
+  its own confirmation in `operator_text.py`, audit rows and a keyword-only `WriteAuthority`.
+- The asyncua attribute-server facts (per-item `BadUserAccessDenied` for a non-Admin metadata
+  write, BrowseName/DisplayName reference sync, demo `Line1` BrowseName namespace 0) are recorded in
+  `docs/api-verification.md`.
+- Tests: 305 unit + 111 integration (416 total), adding preview typing/refusals, one-send/read-back
+  evidence, timeout/refusal/unreadable read-back, demo Description/DisplayName/BrowseName writes,
+  anonymous refusal, and the page's guarded preview, confirmation, decline and audit row.

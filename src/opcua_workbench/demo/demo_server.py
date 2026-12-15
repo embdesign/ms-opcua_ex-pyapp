@@ -56,7 +56,11 @@ class DemoHistoryStorage(HistoryDict):
 
 
 class DemoUserManager(UserManager):
-    """Anonymous plus one username; no write role beyond what the server grants."""
+    """Anonymous plus one username: the authenticated demo user is Admin, anonymous is User.
+
+    asyncua's NodeManagementService requires ``UserRole.Admin``, so the demo
+    username exists to exercise node management; anonymous stays a plain user.
+    """
 
     def __init__(self, allow_username: bool = True) -> None:
         super().__init__()
@@ -65,7 +69,7 @@ class DemoUserManager(UserManager):
     def get_user(self, iserver, username=None, password=None, certificate=None):  # noqa: ANN001, ARG002
         if username == DEMO_USERNAME and self.allow_username:
             if password == DEMO_PASSWORD:
-                return User(role=UserRole.User)
+                return User(role=UserRole.Admin)
             return None
         if not username:
             return User(role=UserRole.User)

@@ -41,7 +41,16 @@ def test_search_matches_id_title_and_category() -> None:
 
 def test_every_shipped_activity_has_a_goto_command() -> None:
     ids = set(standard_registry().ids())
-    for activity in ("sessions", "address_space", "compare", "recordings", "sequences", "settings"):
+    for activity in (
+        "sessions",
+        "address_space",
+        "write",
+        "nodes",
+        "compare",
+        "recordings",
+        "sequences",
+        "settings",
+    ):
         assert f"{GOTO_PREFIX}{activity}" in ids
 
 

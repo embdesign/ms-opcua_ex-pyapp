@@ -26,10 +26,18 @@ behind a keyword-only `WriteAuthority`; the guarded **Write & call** page (`Alt+
 default-off "Allow guarded operations" master enable; sequences have a pure document
 (`sequence_document.py`, with a dry run), a device-neutral runner (`opcua/sequence_runner.py`) with
 gate release in `finally`, and a per-session **Sequences** page (`gui/pages/sequence_page.py`) that
-loads, dry-runs and confirmed-runs a document with a cancel control. Node management, file
-transfers, the Qt-free CLIs and the remaining guarded surfaces are next.
+loads, dry-runs and confirmed-runs a document with a cancel control. **Node management** has its own
+guarded page (`gui/pages/node_page.py`, activity `nodes`, `Alt+8`) and single path
+(`opcua/node_management.py`, `models/nodes.py`): previewed add of one Object/Variable with an
+explicit NodeId and built-in scalar DataType, previewed delete of one node (children are not
+deleted; namespace 0 is refused), one confirmed send, read-back evidence and keyword-only
+`WriteAuthority`. **Metadata writes** extend the one write path (`prepare_metadata_write` /
+`send_prepared_metadata_write`) and the **Write & call** page: one `Description`, `DisplayName` or
+`BrowseName` per confirmed send, typed, read back as evidence; other attributes are refused by
+name. File transfers, explicit restore, the Qt-free CLIs and the remaining guarded surfaces are
+next.
 
-- 374 tests pass (279 unit, 95 integration); ruff and mypy are clean; the customization validator
+- 416 tests pass (305 unit, 111 integration); ruff and mypy are clean; the customization validator
   exits 0.
 - `uv run opcua-workbench --version` prints `0.1.0`.
 - `QT_QPA_PLATFORM=offscreen uv run opcua-workbench --self-check` starts and exits cleanly.
@@ -58,9 +66,9 @@ transfers, the Qt-free CLIs and the remaining guarded surfaces are next.
 | Command | Result |
 |---|---|
 | `uv run ruff check src tests scripts` | All checks passed |
-| `uv run mypy` | Success, 29 source files |
-| `uv run pytest tests/unit -q` | 177 passed |
-| `QT_QPA_PLATFORM=offscreen uv run pytest -q` | 252 passed |
+| `uv run mypy` | Success, 35 source files |
+| `uv run pytest tests/unit -q` | 305 passed |
+| `QT_QPA_PLATFORM=offscreen uv run pytest -q` | 416 passed |
 | `python3 scripts/validate_customizations.py` | customizations ok |
 | `uv run opcua-workbench --version` | `0.1.0` |
 | `QT_QPA_PLATFORM=offscreen uv run opcua-workbench --self-check` | exit 0 |
@@ -81,10 +89,19 @@ transfers, the Qt-free CLIs and the remaining guarded surfaces are next.
 
 ## Next actions
 
-1. Phase 5 (guarded writes, sequences and the Qt-free CLIs) — Phase 4 is complete.
-2. Then Phase 5 (guarded writes, sequences and the Qt-free CLIs).
-3. Add the certificate-approval flow before claiming any secure workflow.
-4. Keep the layering tests growing with every new pure module.
+1. Phase 5 remaining: explicit restore, bounded FileType transfers and the Qt-free headless CLIs over
+   the same services.
+2. Add the certificate-approval flow before claiming any secure workflow.
+3. Keep the layering tests growing with every new pure module.
+
+Node-management limits this build states: only Object (Organizes/BaseObjectType) and Variable
+(HasComponent/BaseDataVariableType, read/write access, one built-in scalar DataType) can be added;
+an explicit requested NodeId is required (asyncua generates a namespace-0 id for a null request);
+a namespace-0 node is never deleted, and a delete does not cascade to children. The demo
+`demo`/`demo-pass` username is Admin so node management and metadata writes are exercisable;
+anonymous stays User (one metadata `Write` is refused per item with `BadUserAccessDenied`).
+Metadata writes cover Description, DisplayName and BrowseName only; DataType/ValueRank/access
+levels and WriteMask are not writable from this build.
 
 ## Known issues and review findings (Phase 2)
 

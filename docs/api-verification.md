@@ -140,7 +140,7 @@ Environment: `Python 3.11.2 · asyncua 2.1.0 · PySide6 6.11.3 · uv`.
 | `await server.register_namespace(uri)` | **A coroutine.** Awaiting is required; without it the returned namespace index is a coroutine and every NodeId creation fails. |
 | `Node.add_variable(nodeid, bname, val, varianttype=None, datatype=None)` | `val` is the third positional argument. |
 | `Node.add_property(nodeid, bname, val, varianttype=None, datatype=None)` | Same shape; pass the plain value plus `varianttype`. |
-| `UserManager.get_user(iserver, username=None, password=None, certificate=None)` | Returns `User(role=UserRole.User)` or `None`. |
+| `UserManager.get_user(iserver, username=None, password=None, certificate=None)` | Returns a `User` or `None`. The demo returns `UserRole.Admin` for the authenticated demo username (node management needs Admin) and `UserRole.User` for anonymous. |
 | `User` / `UserRole` | Import from `asyncua.server.user_managers`, not from `asyncua.server.users`. |
 | INFO logging | Loading the standard address space logs thousands of INFO lines; the demo CLI defaults to WARNING so a caller's pipe cannot fill and block startup. |
 
@@ -186,6 +186,28 @@ Environment: `Python 3.11.2 · asyncua 2.1.0 · PySide6 6.11.3 · uv`.
 | `ua.CallMethodResult` | Fields `StatusCode`, `InputArgumentResults` (per-argument StatusCodes), `OutputArguments` (a list of `ua.Variant`), `InputArgumentDiagnosticInfos`. |
 | `ua.Argument` | Fields `Name`, `DataType` (a `ua.NodeId`), `ValueRank`, `ArrayDimensions`, `Description`; this is what a method publishes in its `InputArguments` property. **Two classes exist**: `ua.Argument` (`uaprotocol_hand`) and the decoded `uaprotocol_auto.Argument`; `isinstance` against either silently drops what the server sent, so the reader is duck-typed. |
 | `InputArguments` property | Resolved by browsing the **method** node and matching BrowseName `InputArguments` (the browse name carries no namespace prefix in the result). A method without it publishes no argument list (it is not "zero typed arguments" by inference). |
+
+## Metadata writes (Phase 5)
+
+| API | Verified behaviour |
+|---|---|
+| Attribute ids | `ua.AttributeIds.Description` (5), `DisplayName` (4), `BrowseName` (3). |
+| `ua.WriteValue` for metadata | Setting `AttributeId` and a `DataValue` of `ua.LocalizedText` (Description/DisplayName, `ua.VariantType.LocalizedText`) or `ua.QualifiedName` (BrowseName, `ua.VariantType.QualifiedName`) is accepted by the asyncua server for an Admin user, and the new value reads back. |
+| Non-Value writes and roles | For a non-Admin user (`UserRole.User`), `AttributeService.write` returns per-item `BadUserAccessDenied` for every attribute other than `Value`; this is a per-item StatusCode, not a service fault. Anonymous cannot change metadata on the demo server. |
+| `write_attribute_value` side effect | Writing `BrowseName` or `DisplayName` also syncs the name snapshot in existing `ReferenceDescription`s, so a browse after the write shows the new name. The demo `Line1` object was created with `BrowseName` namespace 0 even though its NodeId is `ns=2;s=Line1`; an unqualified new BrowseName keeps the current namespace. |
+
+## Node management (Phase 5)
+
+| API | Verified behaviour |
+|---|---|
+| `UaSession.add_nodes(items: list[ua.AddNodesItem])` | Coroutine taking a **list** and returning one `ua.AddNodesResult` per item (`StatusCode`, `AddedNodeId`). One item is sent per request. |
+| `UaSession.delete_nodes(params: ua.DeleteNodesParameters)` | Coroutine taking `DeleteNodesParameters(NodesToDelete=[ua.DeleteNodesItem])` and returning one `ua.StatusCode` per item. `DeleteNodesItem` fields: `NodeId`, `DeleteTargetReferences`. |
+| `ua.AddNodesItem` | Fields `ParentNodeId`, `ReferenceTypeId`, `RequestedNewNodeId`, `BrowseName`, `NodeClass`, `NodeAttributes`, `TypeDefinition`. `ObjectAttributes`/`VariableAttributes` default `SpecifiedAttributes` already include `DisplayName`, `Description`, `DataType`, `ValueRank`, `Value`, `AccessLevel`; setting fields works and the demo server reads them back. |
+| `ua.NodeId()` | The null NodeId (`TwoByte 0`), `has_null_identifier() == True`. Against asyncua 2.1.0 an empty `RequestedNewNodeId` is generated in **namespace 0** (observed `ns=0;i=20001`), so this build requires an explicit requested NodeId instead of relying on server assignment. |
+| `ua.QualifiedName` | Constructor order is `QualifiedName(Name, NamespaceIndex)`; `QualifiedName.from_string("2:X")` exists. |
+| Node management role | asyncua's `NodeManagementService` requires `User(role=UserRole.Admin)`; a non-admin add is answered with a **service fault** `BadUserAccessDenied`, which the client receives as `UaStatusCodeError` (not a per-item `AddNodesResult`). `UaStatusCode(exc.code).name` recovers the name. The demo username (`demo`/`demo-pass`) is Admin; anonymous stays User. |
+| Duplicate / existing NodeId | Adding with an existing `RequestedNewNodeId` returns the per-item status `BadNodeIdExists`. asyncua's server duplicate BrowseName check covers `HasProperty` children, so this client's preview checks the parent's children itself and refuses a duplicate BrowseName before sending. |
+| Deleting | `DeleteNodes` with `DeleteTargetReferences=true` removes references from other nodes to the deleted node. It does **not** cascade to children: a child added under a deleted parent remains readable. Deleting an unknown or already-deleted node returns `BadNodeIdUnknown`. |
 
 ## Consequences for the design
 

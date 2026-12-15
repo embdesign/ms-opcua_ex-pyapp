@@ -32,9 +32,12 @@ from typing import Any
 from asyncua import ua
 
 from ..models import (
+    METADATA_ATTRIBUTES,
     CallOutcome,
     CallPreview,
     CallResult,
+    MetadataPreview,
+    MetadataResult,
     WriteAuthority,
     WriteOutcome,
     WritePreview,
@@ -42,6 +45,7 @@ from ..models import (
     isoformat,
 )
 from .node_reader import browse_children, parse_node_id
+from .ua_names import parse_qualified_name, qualified_name, status_name
 
 _logger = logging.getLogger(__name__)
 
@@ -84,6 +88,20 @@ def builtin_name(data_type_id: int | None) -> str:
     if data_type_id is None:
         return "unknown"
     return _BUILTIN_NAMES.get(data_type_id, f"DataType i={data_type_id}")
+
+
+def builtin_type_id(name: str) -> int | None:
+    """The built-in id for a DataType name this build can type, case-insensitively."""
+    wanted = name.strip().lower()
+    for identifier, label in _BUILTIN_NAMES.items():
+        if label.lower() == wanted:
+            return identifier
+    return None
+
+
+def builtin_type_names() -> tuple[str, ...]:
+    """The built-in DataType names this build can type, in id order."""
+    return tuple(_BUILTIN_NAMES[identifier] for identifier in sorted(_BUILTIN_NAMES))
 
 
 def _parse_scalar(text: str, data_type_id: int) -> Any:
@@ -397,6 +415,239 @@ async def _read_back_once(session: Any, node_id: str) -> ua.DataValue | None:
 
 
 # ---------------------------------------------------------------------------
+# Metadata writes (the same single write path)
+# ---------------------------------------------------------------------------
+
+_METADATA_ATTRIBUTE_IDS: dict[str, Any] = {
+    "Description": ua.AttributeIds.Description,
+    "DisplayName": ua.AttributeIds.DisplayName,
+    "BrowseName": ua.AttributeIds.BrowseName,
+}
+
+_METADATA_TYPED_NAMES: dict[str, str] = {
+    "Description": "LocalizedText",
+    "DisplayName": "LocalizedText",
+    "BrowseName": "QualifiedName",
+}
+
+
+def _metadata_attribute_name(name: str) -> str | None:
+    cleaned = str(name or "").strip().lower()
+    for candidate in METADATA_ATTRIBUTES:
+        if candidate.lower() == cleaned:
+            return candidate
+    return None
+
+
+def metadata_text(value: ua.DataValue | None) -> str:
+    """The readable text of a metadata attribute (LocalizedText or QualifiedName)."""
+    if value is None or value.Value is None:
+        return ""
+    payload = value.Value.Value
+    if payload is None:
+        return ""
+    if isinstance(payload, ua.LocalizedText):
+        return str(payload.Text or "")
+    if isinstance(payload, ua.QualifiedName):
+        return qualified_name(payload)
+    return str(payload)
+
+
+async def _read_metadata_attribute(
+    session: Any, node_id: str, attribute_id: ua.AttributeIds
+) -> ua.DataValue | None:
+    params = ua.ReadParameters()
+    item = ua.ReadValueId()
+    item.NodeId = parse_node_id(node_id)
+    item.AttributeId = attribute_id
+    params.NodesToRead.append(item)
+    params.TimestampsToReturn = ua.TimestampsToReturn.Both
+    values = await session.read(params)
+    return values[0] if values else None
+
+
+async def prepare_metadata_write(
+    session: Any, node_id: str, attribute: str, text: str
+) -> MetadataPreview:
+    """Read one metadata attribute once and type the new text; sends nothing.
+
+    This build writes Description, DisplayName and BrowseName only. It reads the
+    current value so the operator sees it before sending, and refuses an unknown
+    attribute or an unreadable one with a ``problem``.
+    """
+    canonical = _metadata_attribute_name(attribute)
+    new_text = str(text)
+    if canonical is None:
+        return MetadataPreview(
+            node_id=node_id,
+            attribute=str(attribute or ""),
+            current_text="",
+            new_text=new_text,
+            typed_name="",
+            problem=(
+                "this build writes only Description, DisplayName or BrowseName, not "
+                f"{str(attribute).strip() or 'an empty attribute'}"
+            ),
+        )
+    target = parse_node_id(node_id)
+    attribute_id = _METADATA_ATTRIBUTE_IDS[canonical]
+    current = await _read_metadata_attribute(session, node_id, attribute_id)
+    if current is None or not _good(current):
+        status = status_name(current.StatusCode) if current is not None else "no result"
+        return MetadataPreview(
+            node_id=node_id,
+            attribute=canonical,
+            current_text="",
+            new_text=new_text,
+            typed_name=_METADATA_TYPED_NAMES[canonical],
+            problem=f"the node's {canonical} could not be read ({status})",
+        )
+    current_text = metadata_text(current)
+    warnings: list[str] = []
+    if canonical == "BrowseName":
+        payload = current.Value.Value if current.Value is not None else None
+        default_namespace = (
+            int(payload.NamespaceIndex) if isinstance(payload, ua.QualifiedName) else 0
+        )
+        try:
+            plain, namespace = parse_qualified_name(new_text, default_namespace)
+        except ValueError as exc:
+            return MetadataPreview(
+                node_id=node_id,
+                attribute=canonical,
+                current_text=current_text,
+                new_text=new_text,
+                typed_name=_METADATA_TYPED_NAMES[canonical],
+                problem=str(exc),
+            )
+        new_text = f"{namespace}:{plain}" if namespace else plain
+    elif not new_text.strip():
+        warnings.append(
+            "the new text is empty; the read-back will show whether the server kept it"
+        )
+    if target.NamespaceIndex == 0:
+        warnings.append(
+            "the node is in namespace 0 (the standard address space); a server may refuse "
+            "or treat it as a standard node"
+        )
+    return MetadataPreview(
+        node_id=node_id,
+        attribute=canonical,
+        current_text=current_text,
+        new_text=new_text,
+        typed_name=_METADATA_TYPED_NAMES[canonical],
+        warnings=tuple(warnings),
+    )
+
+
+def _build_metadata_write_value(preview: MetadataPreview) -> ua.WriteValue:
+    value = ua.WriteValue()
+    value.NodeId = parse_node_id(preview.node_id)
+    value.AttributeId = _METADATA_ATTRIBUTE_IDS[preview.attribute]
+    if preview.attribute == "BrowseName":
+        plain, namespace = parse_qualified_name(preview.new_text, 0)
+        payload = ua.QualifiedName(plain, namespace)
+        variant = ua.Variant(payload, ua.VariantType.QualifiedName)
+    else:
+        payload = ua.LocalizedText(preview.new_text)
+        variant = ua.Variant(payload, ua.VariantType.LocalizedText)
+    value.Value = ua.DataValue(variant)
+    return value
+
+
+async def _metadata_read_back_once(
+    session: Any, node_id: str, attribute_id: ua.AttributeIds
+) -> ua.DataValue | None:
+    try:
+        return await _read_metadata_attribute(session, node_id, attribute_id)
+    except asyncio.CancelledError:
+        raise
+    except Exception as exc:  # a read-back failure must not turn a write into a lie
+        _logger.warning("Reading %s metadata back after a write failed: %s", node_id, exc)
+        return None
+
+
+async def send_prepared_metadata_write(
+    session: Any, preview: MetadataPreview, *, authorization: WriteAuthority
+) -> MetadataResult:
+    """Send one prepared metadata Write once, then read the attribute back."""
+    authority = authorization.describe()
+    if not preview.can_send:
+        raise ValueError(
+            f"The metadata for {preview.node_id} cannot be sent: {preview.problem}"
+        )
+    if preview.attribute not in _METADATA_ATTRIBUTE_IDS:
+        raise ValueError(f"This build cannot write the attribute {preview.attribute!r}.")
+    value = _build_metadata_write_value(preview)
+    params = ua.WriteParameters()
+    params.NodesToWrite = [value]
+    try:
+        statuses = await _write_once(session, params)
+    except TimeoutError:
+        return MetadataResult(
+            node_id=preview.node_id,
+            attribute=preview.attribute,
+            outcome=WriteOutcome.OUTCOME_UNKNOWN,
+            status="timeout",
+            sent_text=preview.new_text,
+            authority=authority,
+            notes=("no answer arrived; read the node again before repeating this",),
+        )
+    status = statuses[0] if statuses else ua.StatusCode(ua.StatusCodes.BadUnexpectedError)
+    if not status.is_good():
+        return MetadataResult(
+            node_id=preview.node_id,
+            attribute=preview.attribute,
+            outcome=WriteOutcome.REFUSED,
+            status=status_name(status),
+            sent_text=preview.new_text,
+            authority=authority,
+        )
+    read_back = await _metadata_read_back_once(
+        session, preview.node_id, _METADATA_ATTRIBUTE_IDS[preview.attribute]
+    )
+    if read_back is None or not _good(read_back):
+        status_text = (
+            status_name(read_back.StatusCode)
+            if read_back is not None
+            else "the read-back was not answered"
+        )
+        return MetadataResult(
+            node_id=preview.node_id,
+            attribute=preview.attribute,
+            outcome=WriteOutcome.WRITTEN,
+            status=status_name(status),
+            sent_text=preview.new_text,
+            read_back_text=None,
+            matches=None,
+            authority=authority,
+            notes=(
+                f"the metadata could not be read back ({status_text}), so the write is not "
+                "shown as confirmed",
+            ),
+        )
+    read_text = metadata_text(read_back)
+    matches = read_text == preview.new_text
+    notes: list[str] = []
+    if not matches:
+        notes.append(
+            "the server accepted the write but reports another value; the read-back is "
+            "evidence, not proof"
+        )
+    return MetadataResult(
+        node_id=preview.node_id,
+        attribute=preview.attribute,
+        outcome=WriteOutcome.WRITTEN,
+        status=status_name(status),
+        sent_text=preview.new_text,
+        read_back_text=read_text,
+        matches=matches,
+        authority=authority,
+        notes=tuple(notes),
+    )
+
+
+# ---------------------------------------------------------------------------
 # Method calls (the same single path)
 # ---------------------------------------------------------------------------
 
@@ -613,10 +864,15 @@ __all__ = [
     "ARRAY_RANKS",
     "INPUT_ARGUMENTS_NAME",
     "builtin_name",
+    "builtin_type_id",
+    "builtin_type_names",
+    "metadata_text",
     "parse_value",
     "prepare_call",
+    "prepare_metadata_write",
     "prepare_write",
     "send_prepared_call",
+    "send_prepared_metadata_write",
     "send_prepared_write",
     "value_text",
 ]

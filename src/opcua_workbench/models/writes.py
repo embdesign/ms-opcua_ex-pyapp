@@ -125,6 +125,68 @@ class WriteResult:
         return "; ".join(parts) + "."
 
 
+#: Metadata attributes this build can write (Value is the separate value write).
+METADATA_ATTRIBUTES: tuple[str, ...] = ("Description", "DisplayName", "BrowseName")
+
+
+@dataclass(frozen=True, slots=True)
+class MetadataPreview:
+    """A metadata attribute change, ready to send or visibly refused."""
+
+    node_id: str
+    attribute: str
+    current_text: str
+    new_text: str
+    typed_name: str
+    problem: str = ""
+    warnings: tuple[str, ...] = field(default_factory=tuple)
+
+    @property
+    def can_send(self) -> bool:
+        return not self.problem
+
+    def describe(self) -> str:
+        head = f"{self.node_id}.{self.attribute} ← {self.new_text!r}"
+        if self.problem:
+            return f"{head}: {self.problem}"
+        detail = f"{head} as {self.typed_name}"
+        if self.current_text:
+            detail += f", currently {self.current_text!r}"
+        return detail
+
+
+@dataclass(frozen=True, slots=True)
+class MetadataResult:
+    """What one metadata write did, with the read-back that followed it."""
+
+    node_id: str
+    attribute: str
+    outcome: WriteOutcome
+    status: str
+    sent_text: str = ""
+    read_back_text: str | None = None
+    matches: bool | None = None
+    authority: str = ""
+    notes: tuple[str, ...] = ()
+
+    @property
+    def wrote(self) -> bool:
+        return self.outcome is WriteOutcome.WRITTEN
+
+    def describe(self) -> str:
+        parts = [
+            f"{self.node_id}.{self.attribute}: {self.outcome.text} ({self.status})"
+        ]
+        if self.sent_text:
+            parts.append(f"sent {self.sent_text!r}")
+        if self.read_back_text is not None:
+            parts.append(f"read back {self.read_back_text!r}")
+        if self.matches is False:
+            parts.append("the read-back differs from what was sent")
+        parts.extend(self.notes)
+        return "; ".join(parts) + "."
+
+
 CALLED = "called"
 
 #: Every outcome a method call can report, in display text.
@@ -209,9 +271,12 @@ class CallResult:
 __all__ = [
     "CALLED",
     "CALL_OUTCOME_TEXT",
+    "METADATA_ATTRIBUTES",
     "CallOutcome",
     "CallPreview",
     "CallResult",
+    "MetadataPreview",
+    "MetadataResult",
     "NOT_SENT",
     "OUTCOME_TEXT",
     "OUTCOME_UNKNOWN",

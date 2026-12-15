@@ -19,8 +19,12 @@ after you enable "Allow guarded operations" (off by default) and confirm each si
 Sequences are documents (`opcua-workbench-sequence`): a dry run describes them without a session,
 and the **Sequences** page loads a document, dry-runs it, and runs it behind the same master enable
 and its own confirmation; a run takes its gate, performs its steps once each through that same
-write path, always releases the gate and can be cancelled. Node management, file transfers and the
-headless write commands are not built yet.
+write path, always releases the gate and can be cancelled. **Node management** (`Alt+8`) previews
+adding one Object or Variable with an explicit NodeId and deleting one node (its children are not
+deleted), behind the same master enable and its own confirmation. The **Write & call** page also
+previews and writes one metadata attribute (`Description`, `DisplayName` or `BrowseName`) with
+read-back evidence. File transfers, explicit restore and the headless write commands are not built
+yet.
 
 ## Requirements
 
@@ -151,10 +155,12 @@ node the server answers with a Null value is shown as **not stated**, never as z
 
 ## What this build deliberately does not do
 
-- No node management, metadata writes, explicit restore, FileType transfer or HistoryUpdate yet.
-  Value writes and method calls exist only through the guarded Write & call and Sequences pages
-  (master enable off by default, one confirmed send each). NodeSet2 import restores the model a
-  document describes — nodes, classes, names, references — never values and never an endpoint.
+- No explicit restore, FileType transfer or HistoryUpdate yet. Value writes, metadata writes
+  (Description, DisplayName, BrowseName), method calls and node management exist only through the
+  guarded Write & call, Sequences and Node management pages (master enable off by default, one
+  confirmed send each); a delete never cascades to children and a namespace-0 node is refused.
+  NodeSet2 import restores the model a document describes — nodes, classes, names, references —
+  never values and never an endpoint.
 - No secure connection yet: endpoint discovery and selection exist and a secure request is refused
   rather than downgraded, but the certificate-approval dialog arrives with the security work.
 

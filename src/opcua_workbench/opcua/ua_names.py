@@ -57,6 +57,17 @@ def qualified_name(value: Any) -> str:
     return str(value or "")
 
 
+def parse_qualified_name(text: str, default_namespace: int = 0) -> tuple[str, int]:
+    """``Name`` or ``2:Name`` → ``(Name, NamespaceIndex)``; empty is refused."""
+    raw = text.strip()
+    if not raw:
+        raise ValueError("a browse name must not be empty")
+    prefix, separator, name = raw.partition(":")
+    if separator and prefix.isdigit() and name.strip():
+        return name.strip(), int(prefix)
+    return raw, default_namespace
+
+
 def localized_text(value: Any) -> str:
     if isinstance(value, ua.LocalizedText):
         return str(value.Text or "")

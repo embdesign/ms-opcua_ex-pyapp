@@ -48,6 +48,7 @@ from .pages.events_page import EventsPage
 from .pages.export_page import ExportPage
 from .pages.history_page import HistoryPage
 from .pages.monitor_page import MonitorPage
+from .pages.node_page import NodePage
 from .pages.not_built_page import NotBuiltPage
 from .pages.recording_page import RecordingPage
 from .pages.recordings_page import RecordingsPage
@@ -64,7 +65,7 @@ _logger = logging.getLogger(__name__)
 EDITOR_KEY_PREFIX = "activity:"
 
 #: Activities whose pages belong to one session and are never shared between panes.
-SESSION_BOUND_PAGES = frozenset({"sessions", "address_space", "write", "sequences"})
+SESSION_BOUND_PAGES = frozenset({"sessions", "address_space", "write", "nodes", "sequences"})
 
 
 class WorkbenchWindow(QMainWindow):
@@ -403,6 +404,18 @@ class WorkbenchWindow(QMainWindow):
             )
             write.status_changed.connect(self._set_status)
             page = write
+        elif spec.id == "nodes":
+            session_id = self._session_id()
+            nodes = NodePage(
+                self._runner,
+                self._manager,
+                self._settings,
+                self,
+                context=context,
+                tap_provider=lambda: self._tap_for(session_id),
+            )
+            nodes.status_changed.connect(self._set_status)
+            page = nodes
         elif spec.id == "sequences":
             session_id = self._session_id()
             sequence = SequencePage(
@@ -567,9 +580,9 @@ class WorkbenchWindow(QMainWindow):
         if key != "guarded_operations_enabled":
             return
         for pages in self._session_pages.values():
-            for key_name in ("write", "sequences"):
+            for key_name in ("write", "nodes", "sequences"):
                 page = pages.get(key_name)
-                if isinstance(page, (WritePage, SequencePage)):
+                if isinstance(page, (WritePage, NodePage, SequencePage)):
                     page.refresh_master_enable()
 
     def _active_recording_paths(self) -> set[Path]:

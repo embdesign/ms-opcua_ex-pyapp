@@ -14,10 +14,10 @@ EQUIPMENT_WARNING = (
 )
 
 GUARDED_SURFACE_NOTE = (
-    "This build changes a device only through the guarded Write & call page and the Sequences page: "
-    "enable \"Allow guarded operations\" in Settings, preview or dry-run first, then confirm. Each "
-    "send is one request, never retried and never rolled back. Node management, file transfers and "
-    "the headless write commands are not built yet."
+    "This build changes a device only through the guarded Write & call page, the Sequences page and "
+    "the Node management page: enable \"Allow guarded operations\" in Settings, preview or dry-run "
+    "first, then confirm. Each send is one request, never retried and never rolled back. Explicit "
+    "restore, file transfers and the headless write commands are not built yet."
 )
 
 NOT_BUILT_PREFIX = "Not built in this version"
@@ -77,7 +77,8 @@ def guarded_operations_disabled_text() -> str:
     """Why the send controls are off, and where the operator turns them on."""
     return (
         f"Guarded operations are off: enable \"{GUARDED_SETTING_NAME}\" in Settings to send the "
-        "value or method call you preview here. Previews stay available and send nothing."
+        "value, method call or metadata change you preview here. Previews stay available and send "
+        "nothing."
     )
 
 
@@ -119,6 +120,43 @@ def sequence_cancelled_text() -> str:
     )
 
 
+def node_management_disabled_text() -> str:
+    """Why the add and delete controls are off on the Node management page."""
+    return (
+        f"Guarded operations are off: enable \"{GUARDED_SETTING_NAME}\" in Settings to add or "
+        "delete a node. Previews stay available and send nothing."
+    )
+
+
+def node_add_confirmation(
+    node_class: str, browse_name: str, parent_id: str, requested_id: str
+) -> str:
+    """State exactly which node one AddNodes request creates, and that it cannot be undone."""
+    target = requested_id or "a NodeId the server assigns"
+    return (
+        f"Add the {node_class} {browse_name!r} under {parent_id} with {target}?\n\n"
+        "Adding a node changes the server's address space immediately. This client sends it once "
+        "and cannot undo it or delete it automatically; removing it later is a separate confirmed "
+        "operation, and a lost answer does not mean the node was not added."
+    )
+
+
+def node_delete_confirmation(node_id: str, child_count: int) -> str:
+    """State exactly which node one DeleteNodes request removes and what it leaves behind."""
+    children = (
+        f" The node has {child_count} child node(s): they are not deleted and may be left without "
+        "a parent."
+        if child_count
+        else " The node has no child nodes."
+    )
+    return (
+        f"Delete the node {node_id}?{children}\n\n"
+        "Deleting a node removes it and the references from other nodes to it, and cannot be undone "
+        "by this client. This client sends the request once; a lost answer does not mean the node "
+        "was not deleted."
+    )
+
+
 def write_value_confirmation(node_id: str, current_text: str, new_text: str) -> str:
     """State exactly what one value write will do, and what it cannot undo."""
     current = current_text if current_text else "a value this client did not read"
@@ -127,6 +165,19 @@ def write_value_confirmation(node_id: str, current_text: str, new_text: str) -> 
         "A write takes effect immediately on the equipment it addresses. This client sends it once, "
         "reads the value back as evidence and cannot undo it; a read-back is evidence, not proof "
         "that the device keeps the value."
+    )
+
+
+def metadata_write_confirmation(
+    node_id: str, attribute: str, current_text: str, new_text: str
+) -> str:
+    """State exactly which metadata attribute changes, and that it cannot be undone."""
+    current = current_text if current_text else "empty"
+    return (
+        f"Write {attribute} {new_text!r} on {node_id} (currently {current!r})?\n\n"
+        "Changing a node's metadata changes what every client sees for that node. This client "
+        "sends it once, reads the attribute back as evidence and cannot undo it; a read-back is "
+        "evidence, not proof that the server keeps it."
     )
 
 

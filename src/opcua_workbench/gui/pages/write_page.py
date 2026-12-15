@@ -1,8 +1,9 @@
-"""Write & call: the one guarded surface for a value write and a method call.
+"""Write & call: the one guarded surface for a value, metadata or method change.
 
 The page is a thin front end over the single write path: it previews through
-``WorkbenchService.write_preview``/``call_preview`` (which send nothing) and sends
-through ``write_node_value``/``invoke_method`` with a named authority.
+``WorkbenchService.write_preview``/``metadata_write_preview``/``call_preview``
+(which send nothing) and sends through ``write_node_value``/``write_node_metadata``/
+``invoke_method`` with a named authority.
 
 Every send sits behind the **guarded-operations master enable**
 (``AppSettings.guarded_operations_enabled``, off by default). While it is off the
@@ -15,30 +16,42 @@ from __future__ import annotations
 
 from PySide6.QtCore import Signal
 from PySide6.QtWidgets import (
+    QComboBox,
     QGroupBox,
     QHBoxLayout,
     QLabel,
     QLineEdit,
     QPlainTextEdit,
     QPushButton,
+    QScrollArea,
     QVBoxLayout,
     QWidget,
 )
 
 from ... import operator_text
 from ...config import AppSettings
-from ...models import CallPreview, CallResult, WriteAuthority, WritePreview, WriteResult
+from ...models import (
+    METADATA_ATTRIBUTES,
+    CallPreview,
+    CallResult,
+    MetadataPreview,
+    MetadataResult,
+    WriteAuthority,
+    WritePreview,
+    WriteResult,
+)
 from ..async_runner import AsyncRunner, TaskHandle
 from ..session_context import SessionContext
 from ..session_manager import SessionManager
 from ..tab_notice import TabNotice
 from .binding import bind_context
 
-SUMMARY = "Preview one value write or method call, confirm it, and see what came back."
+SUMMARY = "Preview one value, metadata or method change, confirm it, and see what came back."
 DETAIL = (
     "Nothing is sent without the guarded-operations master enable and this page's own confirmation. "
-    "A value is typed from the node's own DataType and read back afterwards as evidence; a method's "
-    "arguments are typed from its InputArguments. One send, never retried, never rolled back."
+    "A value is typed from the node's own DataType; a metadata write changes Description, "
+    "DisplayName or BrowseName; a method's arguments are typed from its InputArguments. Every "
+    "attribute is read back afterwards as evidence. One send, never retried, never rolled back."
 )
 
 
@@ -57,7 +70,7 @@ def ask_confirmation(parent: QWidget, title: str, text: str) -> bool:
 
 
 class WritePage(QWidget):
-    """Two previews, two confirmed sends, and the master enable in between."""
+    """Three previews, three confirmed sends, and the master enable in between."""
 
     status_changed = Signal(str)
 
@@ -77,6 +90,7 @@ class WritePage(QWidget):
         self._settings = settings
         self._context: SessionContext | None = None
         self._preview: WritePreview | None = None
+        self._metadata_preview: MetadataPreview | None = None
         self._call_preview: CallPreview | None = None
         self._handle: TaskHandle | None = None
         self._tap_provider = tap_provider
@@ -150,18 +164,56 @@ class WritePage(QWidget):
         call_layout.addLayout(call_row)
         call_layout.addWidget(self.call_preview_label)
 
+        # -- metadata write -----------------------------------------------
+        self.metadata_node_edit = QLineEdit(self)
+        self.metadata_node_edit.setPlaceholderText("Node whose metadata to write")
+        self.metadata_attribute_combo = QComboBox(self)
+        self.metadata_attribute_combo.addItems(METADATA_ATTRIBUTES)
+        self.metadata_value_edit = QLineEdit(self)
+        self.metadata_value_edit.setPlaceholderText("New Description/DisplayName text, or Name / ns:Name")
+        self.metadata_preview_button = QPushButton("Read preview", self)
+        self.metadata_preview_button.clicked.connect(self.preview_metadata)
+        self.metadata_write_button = QPushButton("Write once…", self)
+        self.metadata_write_button.clicked.connect(self.write_metadata)
+        self.metadata_preview_label = QLabel("No preview yet.", self)
+        self.metadata_preview_label.setObjectName("mutedLabel")
+        self.metadata_preview_label.setWordWrap(True)
+
+        metadata_row = QHBoxLayout()
+        metadata_row.addWidget(QLabel("Node", self))
+        metadata_row.addWidget(self.metadata_node_edit, 1)
+        metadata_row.addWidget(QLabel("Attribute", self))
+        metadata_row.addWidget(self.metadata_attribute_combo)
+        metadata_row.addWidget(QLabel("New value", self))
+        metadata_row.addWidget(self.metadata_value_edit, 1)
+        metadata_row.addWidget(self.metadata_preview_button)
+        metadata_row.addWidget(self.metadata_write_button)
+        metadata_box = QGroupBox("Metadata write", self)
+        metadata_layout = QVBoxLayout(metadata_box)
+        metadata_layout.addLayout(metadata_row)
+        metadata_layout.addWidget(self.metadata_preview_label)
+
         self.status_label = QLabel("Pick a node, read a preview, then send.", self)
         self.status_label.setObjectName("mutedLabel")
         self.status_label.setWordWrap(True)
 
-        layout = QVBoxLayout(self)
+        content = QWidget(self)
+        layout = QVBoxLayout(content)
         layout.addWidget(notice)
         layout.addWidget(self.guard_label)
         layout.addWidget(value_box)
+        layout.addWidget(metadata_box)
         layout.addWidget(call_box)
-        layout.addWidget(QLabel("Result", self))
+        layout.addWidget(QLabel("Result", content))
         layout.addWidget(self.result_view, 1)
         layout.addWidget(self.status_label)
+        scroll = QScrollArea(self)
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QScrollArea.Shape.NoFrame)
+        scroll.setWidget(content)
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.addWidget(scroll)
 
         bind_context(self, manager, context)
         self.refresh_master_enable()
@@ -169,6 +221,9 @@ class WritePage(QWidget):
     # -- facts -------------------------------------------------------------
     def preview_state(self) -> WritePreview | None:
         return self._preview
+
+    def metadata_preview_state(self) -> MetadataPreview | None:
+        return self._metadata_preview
 
     def call_preview_state(self) -> CallPreview | None:
         return self._call_preview
@@ -184,6 +239,7 @@ class WritePage(QWidget):
         """Follow the setting: previews always work, sends only when it is on."""
         enabled = self.master_enabled()
         self.send_button.setEnabled(enabled)
+        self.metadata_write_button.setEnabled(enabled)
         self.call_button.setEnabled(enabled)
         self.guard_label.setVisible(not enabled)
         if enabled:
@@ -266,6 +322,73 @@ class WritePage(QWidget):
         self._audit("write", result.outcome.value, result.describe())
         self._set_status(f"{result.outcome.text}.")
         self._preview = None
+
+    # -- metadata write -----------------------------------------------------
+    def preview_metadata(self) -> bool:
+        node_id = self.metadata_node_edit.text().strip()
+        if not node_id:
+            self._set_status("Name the node whose metadata to write before previewing.")
+            return False
+        if not self._connected():
+            self._set_status("Connect a session before previewing a metadata write.")
+            return False
+        context = self._manager.active
+        assert context is not None
+        attribute = self.metadata_attribute_combo.currentText()
+        text = self.metadata_value_edit.text()
+
+        async def factory() -> MetadataPreview:
+            return await context.service.metadata_write_preview(node_id, attribute, text)
+
+        self._submit(factory, on_done=self._on_metadata_preview, on_error=self._on_error)
+        return True
+
+    def _on_metadata_preview(self, preview: MetadataPreview) -> None:
+        self._metadata_preview = preview
+        text = preview.describe()
+        if preview.warnings:
+            text += "\n" + "\n".join(f"Note: {warning}" for warning in preview.warnings)
+        self.metadata_preview_label.setText(text)
+        if preview.problem:
+            self._set_status(f"The metadata cannot be sent: {preview.problem}")
+        else:
+            self._set_status("Preview ready; nothing has been sent.")
+
+    def write_metadata(self) -> bool:
+        if not self.master_enabled():
+            self._refuse_guarded("metadata write")
+            return False
+        preview = self._metadata_preview
+        if preview is None:
+            self._set_status("Read a preview first; this page never writes unchecked metadata.")
+            return False
+        if not preview.can_send:
+            self._set_status(f"The metadata cannot be sent: {preview.problem}")
+            return False
+        if not ask_confirmation(
+            self,
+            "Write this metadata?",
+            operator_text.metadata_write_confirmation(
+                preview.node_id, preview.attribute, preview.current_text, preview.new_text
+            ),
+        ):
+            self._set_status("Nothing was sent: the metadata write was not confirmed.")
+            return False
+        context = self._manager.active
+        assert context is not None
+        authority = WriteAuthority("operator-dialog", "Write & call page")
+
+        async def factory() -> MetadataResult:
+            return await context.service.write_node_metadata(preview, authorization=authority)
+
+        self._submit(factory, on_done=self._on_metadata_written, on_error=self._on_error)
+        return True
+
+    def _on_metadata_written(self, result: MetadataResult) -> None:
+        self.result_view.setPlainText(result.describe())
+        self._audit("metadata-write", result.outcome.value, result.describe())
+        self._set_status(f"{result.outcome.text}.")
+        self._metadata_preview = None
 
     # -- method call --------------------------------------------------------
     def preview_call(self) -> bool:

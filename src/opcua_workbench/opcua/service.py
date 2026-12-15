@@ -27,9 +27,15 @@ from ..models import (
     EventConfig,
     HistoryQuery,
     HistoryResult,
+    MetadataPreview,
+    MetadataResult,
     MonitorConfig,
     MonitoredItem,
     NamespaceEntry,
+    NodeAddPreview,
+    NodeAddResult,
+    NodeDeletePreview,
+    NodeDeleteResult,
     NodeDetails,
     ServerStatusSnapshot,
     SessionState,
@@ -44,6 +50,7 @@ from . import (
     condition_state,
     diagnostics,
     history_service,
+    node_management,
     node_reader,
     sequence_runner,
     traversal,
@@ -276,6 +283,28 @@ class WorkbenchService:
             session, preview, authorization=authorization
         )
 
+    async def metadata_write_preview(
+        self, node_id: str, attribute: str, text: str
+    ) -> MetadataPreview:
+        """Read one metadata attribute and type the new text (sends nothing)."""
+        client = self._require_client()
+        session = getattr(client.uaclient, "session", None)
+        if session is None:
+            raise ConnectionFailedError("The session is not open on the client.")
+        return await write_service.prepare_metadata_write(session, node_id, attribute, text)
+
+    async def write_node_metadata(
+        self, preview: MetadataPreview, *, authorization: WriteAuthority
+    ) -> MetadataResult:
+        """Send one prepared metadata Write once and read the attribute back."""
+        client = self._require_client()
+        session = getattr(client.uaclient, "session", None)
+        if session is None:
+            raise ConnectionFailedError("The session is not open on the client.")
+        return await write_service.send_prepared_metadata_write(
+            session, preview, authorization=authorization
+        )
+
     async def call_preview(
         self, object_id: str, method_id: str, arguments: list[str] | None = None
     ) -> CallPreview:
@@ -295,6 +324,64 @@ class WorkbenchService:
         if session is None:
             raise ConnectionFailedError("The session is not open on the client.")
         return await write_service.send_prepared_call(
+            session, preview, authorization=authorization
+        )
+
+    # -- node management (the same guarded vocabulary) ---------------------
+    async def node_add_preview(
+        self,
+        *,
+        parent_id: str,
+        browse_name: str,
+        node_class: str = "Object",
+        requested_id: str = "",
+        data_type_name: str = "Double",
+        value_text: str = "",
+    ) -> NodeAddPreview:
+        """Validate one candidate node against the parent (reads only, sends nothing)."""
+        client = self._require_client()
+        session = getattr(client.uaclient, "session", None)
+        if session is None:
+            raise ConnectionFailedError("The session is not open on the client.")
+        return await node_management.prepare_add_node(
+            session,
+            parent_id=parent_id,
+            browse_name=browse_name,
+            node_class=node_class,
+            requested_id=requested_id,
+            data_type_name=data_type_name,
+            value_text=value_text,
+        )
+
+    async def add_node(
+        self, preview: NodeAddPreview, *, authorization: WriteAuthority
+    ) -> NodeAddResult:
+        """Send one prepared AddNodes item once and read the added node back."""
+        client = self._require_client()
+        session = getattr(client.uaclient, "session", None)
+        if session is None:
+            raise ConnectionFailedError("The session is not open on the client.")
+        return await node_management.send_prepared_add(
+            session, preview, authorization=authorization
+        )
+
+    async def node_delete_preview(self, node_id: str) -> NodeDeletePreview:
+        """Read one node and its children once; sends nothing."""
+        client = self._require_client()
+        session = getattr(client.uaclient, "session", None)
+        if session is None:
+            raise ConnectionFailedError("The session is not open on the client.")
+        return await node_management.prepare_delete_node(session, node_id)
+
+    async def delete_node(
+        self, preview: NodeDeletePreview, *, authorization: WriteAuthority
+    ) -> NodeDeleteResult:
+        """Send one prepared DeleteNodes item once and read the node back."""
+        client = self._require_client()
+        session = getattr(client.uaclient, "session", None)
+        if session is None:
+            raise ConnectionFailedError("The session is not open on the client.")
+        return await node_management.send_prepared_delete(
             session, preview, authorization=authorization
         )
 

@@ -39,3 +39,7 @@ class BrowseError(WorkbenchError):
 
 class ExportError(WorkbenchError):
     """A document could not be built or written, or has an unsupported format."""
+
+
+class SequenceError(WorkbenchError):
+    """A sequence document is malformed, newer than this build, or asks for a step this build cannot run."""

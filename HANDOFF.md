@@ -25,10 +25,12 @@ Phase 0, Phase 1 and **Phase 2 are complete** (ten increments: bounded download 
   confirmed retention plan are in place (`docs/recording-format.md`). **Phase 5 has started**: the one
   write path (`opcua/write_service.py`) types a value from the node, previews it, sends once and reads
   it back, behind a keyword-only `WriteAuthority`, and the guarded **Write & call** page (`Alt+7`)
-  sits behind the default-off "Allow guarded operations" master enable. Node management, file
-  transfers, sequences and the Qt-free CLIs are next.
+  sits behind the default-off "Allow guarded operations" master enable. Sequences have a pure
+  document (`sequence_document.py`, with a dry run) and a device-neutral runner
+  (`opcua/sequence_runner.py`) with gate release in `finally`. Node management, file transfers, the
+  Sequences page and the Qt-free CLIs are next.
 
-- 336 tests pass (248 unit, 88 integration); ruff and mypy are clean; the customization validator
+- 369 tests pass (278 unit, 91 integration); ruff and mypy are clean; the customization validator
   exits 0.
 - `uv run opcua-workbench --version` prints `0.1.0`.
 - `QT_QPA_PLATFORM=offscreen uv run opcua-workbench --self-check` starts and exits cleanly.

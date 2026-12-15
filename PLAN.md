@@ -465,3 +465,26 @@ src/opcua_workbench/
 - Tests: 248 unit + 88 integration (336 total), including the guard's live refresh, the skipped
   audit row, a confirmed write read back from the demo server, a declined confirmation, a wrong
   argument count refused at the preview and a confirmed call returning `12.5`.
+
+**Phase 5 — third increment (2026-12-15)**
+
+- **Sequence documents** (`sequence_document.py`, pure): a versioned `opcua-workbench-sequence`
+  document with `${name}` inputs, `assert` preconditions, a gate (`on`/`off`/`verify`) and steps of
+  kinds `call`, `delay`, `write` and `expect` (with an optional `tolerance` and `optional` flag).
+  `dry_run()` describes the whole run without a session. Everything this build cannot do is refused
+  **by name** when the document is read — an unknown step kind, a browse `path`, a `method_name`
+  lookup, a gate `keepalive`/`every_s`, `on_failure: continue` — never skipped quietly at run time.
+- **The runner** (`opcua/sequence_runner.py`): preconditions first (a failing one stops the run before
+  the gate is taken), the gate taken and verified, the steps in order, the gate released in a
+  `finally` — including after a failure and after a cancellation — with the release outcome reported.
+  The first failed step aborts the run; nothing is retried or rolled back. Every write and call goes
+  through the one write path with the caller's `WriteAuthority`, and the boundary test forbids the
+  runner from building a request of its own. `WorkbenchService.run_sequence` refuses a second
+  concurrent run in one session.
+- Expectations compare by the **node's own type** (the DataType comes from `write_preview`): a Double
+  `10.0` equals `10`, a tolerance widens a numeric comparison, and anything else is exact text — so a
+  String `10` never matches `10.0`.
+- Tests: 278 unit + 91 integration (369 total), including the document's refusals and dry run, the
+  runner's gate ordering, release-after-failure, release-after-cancellation, skipped optional
+  expectation and type-aware comparison, and a real run against the demo server that writes 12.5,
+  calls `AddToSetpoint(1.5)` and expects 14.0.

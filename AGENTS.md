@@ -21,15 +21,20 @@ it, never import it, never edit it. The DCP project is likewise untouched. The s
   their phases; `tests/unit/test_cli_registration.py` keeps modules, entry points and docs in step.
   The version is read from installed distribution metadata, so `pyproject.toml` + `uv sync` is the
   only place to bump it.
-- Status: **Phase 5 in progress (verified 2026-12-14)** — Phases 1–4 are complete. Phase 5 has two
+- Status: **Phase 5 in progress (verified 2026-12-15)** — Phases 1–4 are complete. Phase 5 has three
   increments: the one write path (`opcua/write_service.py` with `models/writes.py` — values and method
-  calls, preview, one send, read-back evidence, keyword-only `WriteAuthority`), and the guarded
+  calls, preview, one send, read-back evidence, keyword-only `WriteAuthority`); the guarded
   **Write & call** page (`gui/pages/write_page.py`, activity `write`, `Alt+7`) behind the default-off
-  `AppSettings.guarded_operations_enabled` master enable. Both are covered by architecture tests
-  (one request builder, no defaulted authority). 248 unit and 88 integration tests pass, ruff and
-  mypy are clean and the customization validator exits 0. Node management, FileType transfers,
-  sequences, the Qt-free CLIs and the remaining guarded surfaces are next; do not advertise a later
-  phase as done before its gates are green.
+  `AppSettings.guarded_operations_enabled` master enable; and sequences — a pure document
+  (`sequence_document.py`: `${name}` inputs, `assert` preconditions, a gate of `on`/`off`/`verify`,
+  steps of `call`/`delay`/`write`/`expect`, a dry run, and a named refusal for anything this build
+  cannot run) plus a device-neutral runner (`opcua/sequence_runner.py`) that releases the gate in
+  `finally`, sends every change through the one write path and refuses a second concurrent run.
+  Architecture tests cover the one request builder and the absence of a defaulted authority.
+  278 unit and 91 integration tests pass, ruff and mypy are clean and the customization validator
+  exits 0. The Sequences page, node management, FileType transfers, the Qt-free CLIs and the
+  remaining guarded surfaces are next; do not advertise a later phase as done before its gates are
+  green.
 
 ## Commands (verified)
 

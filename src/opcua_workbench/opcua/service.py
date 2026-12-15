@@ -13,7 +13,7 @@ from asyncua import Client
 
 from ..config import ConnectionSettings, TrustStore
 from ..defaults import DEFAULT_APPLICATION_URI
-from ..errors import ConnectionFailedError, SecurityError
+from ..errors import ConnectionFailedError, SecurityError, SequenceError
 from ..models import (
     AddressSpace,
     BrowseOptions,
@@ -38,11 +38,22 @@ from ..models import (
     WritePreview,
     WriteResult,
 )
-from . import checks, condition_state, diagnostics, history_service, node_reader, traversal, write_service
+from ..sequence_document import SequenceDocument
+from . import (
+    checks,
+    condition_state,
+    diagnostics,
+    history_service,
+    node_reader,
+    sequence_runner,
+    traversal,
+    write_service,
+)
 from .client_factory import discover as discover_impl
 from .client_factory import fingerprint_of, normalise_url, open_session, safe_disconnect, select_endpoint
 from .event_session import EventCallback, LiveEvents
 from .monitor_session import LiveMonitor, SampleCallback
+from .sequence_runner import SequenceRun
 
 _logger = logging.getLogger(__name__)
 
@@ -65,6 +76,7 @@ class WorkbenchService:
         self._discovery: DiscoveryResult | None = None
         self._monitor: LiveMonitor | None = None
         self._events: LiveEvents | None = None
+        self._sequence_running = False
         self._state = SessionState.CLOSED
 
     # -- facts ------------------------------------------------------------
@@ -285,6 +297,26 @@ class WorkbenchService:
         return await write_service.send_prepared_call(
             session, preview, authorization=authorization
         )
+
+    async def run_sequence(
+        self,
+        document: SequenceDocument,
+        *,
+        values: dict[str, str] | None = None,
+        authorization: WriteAuthority,
+    ) -> SequenceRun:
+        """Run one sequence document once; a second concurrent run is refused."""
+        if self._sequence_running:
+            raise SequenceError(
+                "A sequence is already running in this session; wait for it to finish."
+            )
+        self._sequence_running = True
+        try:
+            return await sequence_runner.run_sequence(
+                self, document, values=values, authorization=authorization
+            )
+        finally:
+            self._sequence_running = False
 
     async def run_checks(self) -> CheckRun:
         """Run the read-only functional checks once (no write, no retry)."""

@@ -17,8 +17,10 @@ off by default and removes only the files of a plan you confirm. Phase 5 has sta
 path types a value or a method's arguments from the server itself, previews it, sends exactly once
 and reads the value back as evidence, and the guarded **Write & call** page (`Alt+7`) is the only
 surface that sends — after you enable "Allow guarded operations" (off by default) and confirm each
-single write or call. Node management, file transfers, sequences and the headless write commands are
-not built yet.
+single write or call. Sequences are documents (`opcua-workbench-sequence`): a dry run describes
+them without a session, and a run takes its gate, performs its steps once each through that same
+write path, and always releases the gate. The Sequences page, node management, file transfers and
+the headless write commands are not built yet.
 
 ## Requirements
 

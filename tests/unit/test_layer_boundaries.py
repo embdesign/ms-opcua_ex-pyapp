@@ -24,6 +24,7 @@ PURE_MODULES = (
     "opcua_workbench.settings_registry",
     "opcua_workbench.exporters",
     "opcua_workbench.recording",
+    "opcua_workbench.sequence_document",
 )
 
 
@@ -133,6 +134,14 @@ def test_every_write_sender_requires_an_authority_without_a_default() -> None:
     assert "authorization: WriteAuthority | None" not in text
     assert "authorization: WriteAuthority =" not in text
     assert "WriteAuthority()" not in text, "an authority must always be named"
+
+
+def test_the_sequence_runner_never_sends_a_request_of_its_own() -> None:
+    """A sequence sends through the one write path, never with a request of its own."""
+    text = (SRC / "opcua" / "sequence_runner.py").read_text(encoding="utf-8")
+    for forbidden in ("WriteParameters", "CallMethodRequest", "WriteValue", "import asyncua"):
+        assert forbidden not in text, f"sequence_runner.py must not contain {forbidden!r}"
+    assert "authorization: WriteAuthority" in text
 
 
 def test_the_demo_server_is_the_only_other_writer() -> None:

@@ -655,3 +655,13 @@ the installed distribution metadata (`pyproject.toml` is the only place to bump 
   `XDG_CONFIG_HOME`, which `config_dir()` ignores on Windows (it reads
   `APPDATA`), so the assertion could never hold on a Windows runner. It now
   pins both variables to one directory, as `tests/conftest.py` does.
+
+### Fixed — stuck-writer shutdown test under parallel load
+- `test_a_stuck_writer_produces_partial_shutdown_never_a_hang` flaked under
+  `pytest -n auto`: its fixed 3.0 s bound on `close()` was tight against the
+  designed budget (the join timeout plus two close-path writes refused after
+  the short close busy timeout), and the sqlite busy-handler sleeps overshoot
+  on a loaded host. The test now proves the contract directly — the writer
+  thread is still parked when `close()` returns — and keeps a bound that still
+  catches the regression it guards (dropping the close-path PRAGMAs would make
+  each close write wait out the full 5 s writer timeout).

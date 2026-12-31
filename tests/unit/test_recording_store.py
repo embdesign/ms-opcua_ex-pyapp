@@ -403,10 +403,21 @@ def test_a_stuck_writer_produces_partial_shutdown_never_a_hang(path: str) -> Non
         store.submit(_sample(i))
     try:
         assert block.wait(5.0), "the writer never reached its first batch"
+        writer = store._thread  # the parked thread is the subject of the test
+        assert writer is not None
         started = time.monotonic()
         info = store.close(timeout=0.3)  # the writer is parked inside its first batch
-        # close() must return promptly after its join timeout, not wait out a lock.
-        assert time.monotonic() - started < 3.0
+        elapsed = time.monotonic() - started
+        # close() must return promptly after its join timeout, never wait out the
+        # lock the parked writer holds. The designed budget is the join timeout
+        # plus the two close-path writes refused after the short close busy
+        # timeout (defaults.RECORDING_CLOSE_BUSY_TIMEOUT_MS); the bound below
+        # still catches the regression of dropping CLOSE_PRAGMAS, which would
+        # make each close-path write wait out the full 5 s writer timeout.
+        assert elapsed < 8.0, f"close() waited {elapsed:.1f}s on the stuck writer"
+        # The strongest proof, independent of host load: the writer was still
+        # parked when close() returned — shutdown never waited for it.
+        assert writer.is_alive(), "close() must not wait out the parked writer"
         assert info.state == SegmentState.PARTIAL.value
         assert info.close_reason == CloseReason.SHUTDOWN.value
         # The parked writer holds the write lock, so the close path cannot

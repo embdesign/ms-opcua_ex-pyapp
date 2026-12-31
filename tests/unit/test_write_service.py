@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import uuid
 from datetime import UTC, datetime
 
 import pytest
@@ -11,7 +12,9 @@ from asyncua import ua
 from opcua_workbench.models import WriteAuthority, WriteOutcome
 from opcua_workbench.opcua.write_service import (
     parse_value,
+    prepare_restore,
     prepare_write,
+    restorable_text,
     send_prepared_write,
     value_text,
 )
@@ -262,3 +265,95 @@ def test_value_text_shows_the_payload_and_bounds_it() -> None:
     long_text = ua.DataValue(ua.Variant("x" * 400, ua.VariantType.String))
     assert len(value_text(long_text)) == 200
     assert value_text(long_text).endswith("…")
+
+
+def _value(payload: object, variant_type: ua.VariantType, *, is_array: bool = False) -> ua.DataValue:
+    return ua.DataValue(ua.Variant(payload, variant_type, is_array=is_array))
+
+
+@pytest.mark.parametrize(
+    ("payload", "data_type", "variant", "expected"),
+    [
+        (True, 1, ua.VariantType.Boolean, "true"),
+        (-12, 2, ua.VariantType.SByte, "-12"),
+        (2.5, 10, ua.VariantType.Float, "2.5"),
+        ("plain text", 12, ua.VariantType.String, "plain text"),
+    ],
+)
+def test_a_previous_scalar_round_trips_through_the_one_parser(
+    payload, data_type, variant, expected
+) -> None:
+    text = restorable_text(_value(payload, variant), data_type, -1)
+    assert text == expected
+    assert parse_value(text, data_type, -1) == payload
+
+
+def test_datetime_guid_and_bytestring_previous_values_are_restorable() -> None:
+    moment = datetime(2026, 12, 31, 10, 0, tzinfo=UTC)
+    assert parse_value(restorable_text(_value(moment, ua.VariantType.DateTime), 13, -1), 13, -1) == moment
+    guid = uuid.UUID("00000000-0000-0000-0000-000000000001")
+    assert restorable_text(_value(guid, ua.VariantType.Guid), 14, -1) == str(guid)
+    assert restorable_text(_value(b"\x0a\x1b", ua.VariantType.ByteString), 15, -1) == "0a1b"
+
+
+def test_an_array_previous_value_is_a_json_list_the_array_parse_accepts() -> None:
+    strings = _value(["a", "b"], ua.VariantType.String, is_array=True)
+    text = restorable_text(strings, 12, 0)
+    assert text == '["a", "b"]'
+    assert parse_value(text, 12, 0) == ["a", "b"]
+    numbers = _value([1, 2, 3], ua.VariantType.Int32, is_array=True)
+    assert restorable_text(numbers, 6, 1) == "[1, 2, 3]"
+
+
+def test_a_value_this_build_cannot_type_is_not_offered_for_restore() -> None:
+    assert restorable_text(None, 11, -1) == ""
+    builtin = _value(1.5, ua.VariantType.Double)
+    assert restorable_text(builtin, 1234, -1) == ""
+    assert restorable_text(_value("not a number", ua.VariantType.String), 11, -1) == ""
+    mismatched = _value([1.0], ua.VariantType.Double, is_array=True)
+    assert restorable_text(mismatched, 11, -1) == ""
+
+
+def test_a_preview_records_the_restorable_text_of_the_value_it_read() -> None:
+    session = FakeSession(data_type=11, current=10.0)
+    preview = asyncio.run(prepare_write(session, "ns=2;s=Setpoint", "12.5"))
+    assert preview.current_text == "10.0"
+    assert preview.restorable_text == "10.0"
+    unknown = FakeSession(data_type=1234, current=0)
+    refused = asyncio.run(prepare_write(unknown, "ns=2;s=Enum", "1"))
+    assert refused.restorable_text == ""
+
+
+def test_an_explicit_restore_is_the_same_typed_write_of_the_previous_value() -> None:
+    session = FakeSession(data_type=11, current=12.5)
+    preview = asyncio.run(
+        prepare_restore(
+            session, "ns=2;s=Setpoint", "10.0", previous_source="2026-12-31T10:00:00Z"
+        )
+    )
+    assert preview.can_send
+    assert preview.previous_text == "10.0"
+    assert preview.previous_source == "2026-12-31T10:00:00Z"
+    assert preview.write.typed_name == "Double"
+    assert preview.write.current_text == "12.5"
+    assert "Restore ns=2;s=Setpoint to '10.0'" in preview.describe()
+    assert "read 2026-12-31T10:00:00Z" in preview.describe()
+    assert session.write_calls == 0, "a restore preview never sends"
+
+    result = asyncio.run(
+        send_prepared_write(session, preview.write, authorization=_authority())
+    )
+    assert session.write_calls == 1, "a restore is one more write, never retried"
+    assert result.wrote is True
+    assert result.read_back_text == "10.0"
+
+
+def test_a_previous_value_that_no_longer_types_is_refused_before_anything_is_sent() -> None:
+    session = FakeSession(data_type=11, current=12.5)
+    preview = asyncio.run(prepare_restore(session, "ns=2;s=Setpoint", "not a number"))
+    assert preview.can_send is False
+    assert "needs a number" in preview.problem
+    assert preview.problem in preview.describe()
+    with pytest.raises(ValueError):
+        asyncio.run(send_prepared_write(session, preview.write, authorization=_authority()))
+    assert session.write_calls == 0

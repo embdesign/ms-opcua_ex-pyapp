@@ -52,3 +52,26 @@ def test_setup_logging_installs_the_bus_once() -> None:
     assert bus is bus_again
     handlers = [handler for handler in logging.getLogger().handlers if isinstance(handler, LogBus)]
     assert handlers == [bus]
+
+
+def test_the_redaction_filter_can_be_attached_to_a_foreign_handler() -> None:
+    """The CLI's stderr handler asks for the same redactor instead of building one."""
+    import io
+
+    from opcua_workbench.logging_setup import redaction_filter
+
+    register_secret(SENTINEL)
+    stream = io.StringIO()
+    handler = logging.StreamHandler(stream)
+    handler.addFilter(redaction_filter())
+    logger = logging.getLogger("opcua_workbench.test.foreign")
+    logger.propagate = False
+    logger.setLevel(logging.DEBUG)
+    logger.addHandler(handler)
+    try:
+        logger.info("opening with %s", SENTINEL)
+    finally:
+        logger.removeHandler(handler)
+    text = stream.getvalue()
+    assert "opening with" in text
+    assert SENTINEL not in text

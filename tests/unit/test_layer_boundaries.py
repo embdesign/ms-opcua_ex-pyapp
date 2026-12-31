@@ -25,6 +25,7 @@ PURE_MODULES = (
     "opcua_workbench.exporters",
     "opcua_workbench.recording",
     "opcua_workbench.sequence_document",
+    "opcua_workbench.certificates",
 )
 
 
@@ -60,6 +61,28 @@ def test_only_the_client_factory_constructs_a_client() -> None:
         if pattern.search(path.read_text(encoding="utf-8")):
             offenders.append(path.name)
     assert offenders == []
+
+
+def test_a_server_certificate_is_approved_in_one_place() -> None:
+    """The dialog only asks; the Sessions page is the one GUI approval decision."""
+    askers = [
+        path.name
+        for path in sorted((SRC / "gui").rglob("*.py"))
+        if path.name != "certificate_dialog.py"
+        and "ask_certificate_approval(" in path.read_text(encoding="utf-8")
+    ]
+    assert askers == ["sessions_page.py"]
+    writers = [
+        path.name
+        for path in sorted((SRC / "gui").rglob("*.py"))
+        if "trust_store.add(" in path.read_text(encoding="utf-8")
+    ]
+    assert writers == ["sessions_page.py"]
+    certificate_gui = (
+        SRC / "gui" / "certificate_dialog.py"
+    ).read_text(encoding="utf-8")
+    assert "certificate_approval_text" in certificate_gui
+    assert "is_trusted" not in certificate_gui, "the dialog shows one certificate; it decides nothing"
 
 
 def test_the_gui_does_not_import_asyncua() -> None:
@@ -175,3 +198,75 @@ def test_the_demo_server_is_the_only_other_writer() -> None:
         if "write_service" in text:
             offenders.append(str(path.relative_to(SRC)))
     assert offenders == []
+
+
+def test_only_file_transfer_uses_the_file_type_open_modes() -> None:
+    """One device-file path: only file_transfer.py (and the demo server) names OpenFileMode."""
+    pattern = re.compile(r"OpenFileMode")
+    offenders = []
+    for path in sorted(SRC.rglob("*.py")):
+        if path.name in {"file_transfer.py", "demo_server.py"}:
+            continue
+        if pattern.search(path.read_text(encoding="utf-8")):
+            offenders.append(str(path.relative_to(SRC)))
+    assert offenders == []
+
+
+def test_the_headless_commands_use_the_one_service_and_never_build_a_request() -> None:
+    """Every ``cli*`` module calls WorkbenchService; none constructs a client or a request."""
+    forbidden = (
+        "Client(",
+        "WriteParameters",
+        "CallMethodRequest",
+        "OpenFileMode",
+        ".add_nodes(",
+        ".delete_nodes(",
+        "create_subscription",
+        "subscribe_events",
+    )
+    offenders = []
+    for path in sorted(SRC.glob("cli*.py")):
+        text = path.read_text(encoding="utf-8")
+        for needle in forbidden:
+            if needle in text:
+                offenders.append(f"{path.name}: {needle}")
+    assert offenders == []
+
+
+def test_the_guard_is_decided_in_one_place() -> None:
+    """Only ``cli.require_guard`` reads the master enable; a command invents no rule of its own."""
+    for path in sorted(SRC.glob("cli*.py")):
+        text = path.read_text(encoding="utf-8")
+        if path.name != "cli.py":
+            assert "guarded_operations_enabled" not in text, path.name
+            assert "WriteAuthority(" not in text, f"{path.name} must use the guard's authority"
+    for name in ("cli_write.py", "cli_nodes.py", "cli_file.py", "cli_sequence.py"):
+        assert "cli.require_guard" in (SRC / name).read_text(encoding="utf-8"), name
+
+
+def test_the_explicit_restore_reuses_the_one_write_sender() -> None:
+    """A restore is the same single write, never a second request builder."""
+    text = (SRC / "opcua" / "service.py").read_text(encoding="utf-8")
+    assert "async def restore_node_value" in text
+    snippet = text.split("async def restore_node_value", 1)[1].split("async def", 1)[0]
+    assert "write_service.send_prepared_write" in snippet
+    assert "WriteParameters" not in snippet
+    assert "WriteValue" not in snippet
+
+
+def test_every_file_transfer_sender_requires_an_authority_without_a_default() -> None:
+    """A device-file write can never be sent without naming who asked for it."""
+    text = (SRC / "opcua" / "file_transfer.py").read_text(encoding="utf-8")
+    assert text.count("authorization: WriteAuthority") >= 1
+    assert "authorization: WriteAuthority | None" not in text
+    assert "authorization: WriteAuthority =" not in text
+    assert "WriteAuthority()" not in text, "an authority must always be named"
+
+
+def test_the_file_transfer_sends_only_through_the_one_write_path() -> None:
+    """Every FileType method call is prepared and sent by write_service, never rebuilt."""
+    text = (SRC / "opcua" / "file_transfer.py").read_text(encoding="utf-8")
+    assert "write_service.prepare_call" in text
+    assert "write_service.send_prepared_call" in text
+    for forbidden in ("CallMethodRequest", "session.call(", "WriteParameters"):
+        assert forbidden not in text, f"file_transfer.py must not contain {forbidden!r}"

@@ -1,0 +1,3315 @@
+{
+  "format": "opcua-workbench-address-space",
+  "format_version": 1,
+  "note": "A bounded observation; read summary.complete before treating it as an inventory.",
+  "source": {
+    "endpoint_url": "opc.tcp://127.0.0.1:4840",
+    "start_node_ids": [
+      "i=85"
+    ],
+    "downloaded_at": "2026-12-31T14:42:09.915149+00:00",
+    "traversal": {
+      "max_nodes": 200,
+      "max_depth": 3,
+      "max_references_per_node": 2000,
+      "include_values": false,
+      "include_description": false
+    }
+  },
+  "namespaces": [
+    {
+      "index": 0,
+      "uri": "http://opcfoundation.org/UA/"
+    },
+    {
+      "index": 1,
+      "uri": "urn:freeopcua:python:server"
+    },
+    {
+      "index": 2,
+      "uri": "urn:opcua-workbench:demo"
+    }
+  ],
+  "summary": {
+    "nodes": 169,
+    "references": 168,
+    "values_included": false,
+    "descriptions_included": false,
+    "complete": true,
+    "limits_hit": false,
+    "cancelled": false,
+    "nodes_inaccessible": 0,
+    "references_not_included": 190,
+    "errors": 0
+  },
+  "nodes": [
+    {
+      "node_id": "i=85",
+      "browse_name": "Objects",
+      "display_name": "Objects",
+      "node_class": "Object",
+      "data_type": "",
+      "value_rank": "",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 0,
+      "unavailable": {
+        "AccessLevel": "BadAttributeIdInvalid",
+        "UserAccessLevel": "BadAttributeIdInvalid"
+      },
+      "errors": []
+    },
+    {
+      "node_id": "i=31915",
+      "browse_name": "Locations",
+      "display_name": "Locations",
+      "node_class": "Object",
+      "data_type": "",
+      "value_rank": "",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 1,
+      "unavailable": {
+        "AccessLevel": "BadAttributeIdInvalid",
+        "UserAccessLevel": "BadAttributeIdInvalid"
+      },
+      "errors": []
+    },
+    {
+      "node_id": "i=2253",
+      "browse_name": "Server",
+      "display_name": "Server",
+      "node_class": "Object",
+      "data_type": "",
+      "value_rank": "",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 1,
+      "unavailable": {
+        "AccessLevel": "BadAttributeIdInvalid",
+        "UserAccessLevel": "BadAttributeIdInvalid"
+      },
+      "errors": []
+    },
+    {
+      "node_id": "i=23470",
+      "browse_name": "Aliases",
+      "display_name": "Aliases",
+      "node_class": "Object",
+      "data_type": "",
+      "value_rank": "",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 1,
+      "unavailable": {
+        "AccessLevel": "BadAttributeIdInvalid",
+        "UserAccessLevel": "BadAttributeIdInvalid"
+      },
+      "errors": []
+    },
+    {
+      "node_id": "ns=2;s=Line1",
+      "browse_name": "Line1",
+      "display_name": "Line1",
+      "node_class": "Object",
+      "data_type": "",
+      "value_rank": "",
+      "namespace_uri": "urn:opcua-workbench:demo",
+      "depth": 1,
+      "unavailable": {
+        "AccessLevel": "BadAttributeIdInvalid",
+        "UserAccessLevel": "BadAttributeIdInvalid"
+      },
+      "errors": []
+    },
+    {
+      "node_id": "ns=2;s=DeviceConfig",
+      "browse_name": "DeviceConfig",
+      "display_name": "DeviceConfig",
+      "node_class": "Object",
+      "data_type": "",
+      "value_rank": "",
+      "namespace_uri": "urn:opcua-workbench:demo",
+      "depth": 1,
+      "unavailable": {
+        "AccessLevel": "BadAttributeIdInvalid",
+        "UserAccessLevel": "BadAttributeIdInvalid"
+      },
+      "errors": []
+    },
+    {
+      "node_id": "ns=2;s=DemoAlarm",
+      "browse_name": "DemoAlarm",
+      "display_name": "DemoAlarm",
+      "node_class": "Object",
+      "data_type": "",
+      "value_rank": "",
+      "namespace_uri": "urn:opcua-workbench:demo",
+      "depth": 1,
+      "unavailable": {
+        "AccessLevel": "BadAttributeIdInvalid",
+        "UserAccessLevel": "BadAttributeIdInvalid"
+      },
+      "errors": []
+    },
+    {
+      "node_id": "i=2254",
+      "browse_name": "ServerArray",
+      "display_name": "ServerArray",
+      "node_class": "Variable",
+      "data_type": "i=12",
+      "value_rank": "1 (one dimension)",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 2,
+      "unavailable": {},
+      "errors": []
+    },
+    {
+      "node_id": "i=2255",
+      "browse_name": "NamespaceArray",
+      "display_name": "NamespaceArray",
+      "node_class": "Variable",
+      "data_type": "i=12",
+      "value_rank": "1 (one dimension)",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 2,
+      "unavailable": {},
+      "errors": []
+    },
+    {
+      "node_id": "i=15004",
+      "browse_name": "UrisVersion",
+      "display_name": "UrisVersion",
+      "node_class": "Variable",
+      "data_type": "i=20998",
+      "value_rank": "-1 (scalar)",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 2,
+      "unavailable": {},
+      "errors": []
+    },
+    {
+      "node_id": "i=2256",
+      "browse_name": "ServerStatus",
+      "display_name": "ServerStatus",
+      "node_class": "Variable",
+      "data_type": "i=862",
+      "value_rank": "-1 (scalar)",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 2,
+      "unavailable": {},
+      "errors": []
+    },
+    {
+      "node_id": "i=2267",
+      "browse_name": "ServiceLevel",
+      "display_name": "ServiceLevel",
+      "node_class": "Variable",
+      "data_type": "i=3",
+      "value_rank": "-1 (scalar)",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 2,
+      "unavailable": {},
+      "errors": []
+    },
+    {
+      "node_id": "i=2994",
+      "browse_name": "Auditing",
+      "display_name": "Auditing",
+      "node_class": "Variable",
+      "data_type": "i=1",
+      "value_rank": "-1 (scalar)",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 2,
+      "unavailable": {},
+      "errors": []
+    },
+    {
+      "node_id": "i=12885",
+      "browse_name": "EstimatedReturnTime",
+      "display_name": "EstimatedReturnTime",
+      "node_class": "Variable",
+      "data_type": "i=13",
+      "value_rank": "-1 (scalar)",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 2,
+      "unavailable": {},
+      "errors": []
+    },
+    {
+      "node_id": "i=17634",
+      "browse_name": "LocalTime",
+      "display_name": "LocalTime",
+      "node_class": "Variable",
+      "data_type": "i=8912",
+      "value_rank": "-1 (scalar)",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 2,
+      "unavailable": {},
+      "errors": []
+    },
+    {
+      "node_id": "i=2268",
+      "browse_name": "ServerCapabilities",
+      "display_name": "ServerCapabilities",
+      "node_class": "Object",
+      "data_type": "",
+      "value_rank": "",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 2,
+      "unavailable": {
+        "AccessLevel": "BadAttributeIdInvalid",
+        "UserAccessLevel": "BadAttributeIdInvalid"
+      },
+      "errors": []
+    },
+    {
+      "node_id": "i=2274",
+      "browse_name": "ServerDiagnostics",
+      "display_name": "ServerDiagnostics",
+      "node_class": "Object",
+      "data_type": "",
+      "value_rank": "",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 2,
+      "unavailable": {
+        "AccessLevel": "BadAttributeIdInvalid",
+        "UserAccessLevel": "BadAttributeIdInvalid"
+      },
+      "errors": []
+    },
+    {
+      "node_id": "i=2295",
+      "browse_name": "VendorServerInfo",
+      "display_name": "VendorServerInfo",
+      "node_class": "Object",
+      "data_type": "",
+      "value_rank": "",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 2,
+      "unavailable": {
+        "AccessLevel": "BadAttributeIdInvalid",
+        "UserAccessLevel": "BadAttributeIdInvalid"
+      },
+      "errors": []
+    },
+    {
+      "node_id": "i=2296",
+      "browse_name": "ServerRedundancy",
+      "display_name": "ServerRedundancy",
+      "node_class": "Object",
+      "data_type": "",
+      "value_rank": "",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 2,
+      "unavailable": {
+        "AccessLevel": "BadAttributeIdInvalid",
+        "UserAccessLevel": "BadAttributeIdInvalid"
+      },
+      "errors": []
+    },
+    {
+      "node_id": "i=11715",
+      "browse_name": "Namespaces",
+      "display_name": "Namespaces",
+      "node_class": "Object",
+      "data_type": "",
+      "value_rank": "",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 2,
+      "unavailable": {
+        "AccessLevel": "BadAttributeIdInvalid",
+        "UserAccessLevel": "BadAttributeIdInvalid"
+      },
+      "errors": []
+    },
+    {
+      "node_id": "i=11492",
+      "browse_name": "GetMonitoredItems",
+      "display_name": "GetMonitoredItems",
+      "node_class": "Method",
+      "data_type": "",
+      "value_rank": "",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 2,
+      "unavailable": {
+        "AccessLevel": "BadAttributeIdInvalid",
+        "UserAccessLevel": "BadAttributeIdInvalid"
+      },
+      "errors": []
+    },
+    {
+      "node_id": "i=12873",
+      "browse_name": "ResendData",
+      "display_name": "ResendData",
+      "node_class": "Method",
+      "data_type": "",
+      "value_rank": "",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 2,
+      "unavailable": {
+        "AccessLevel": "BadAttributeIdInvalid",
+        "UserAccessLevel": "BadAttributeIdInvalid"
+      },
+      "errors": []
+    },
+    {
+      "node_id": "i=12749",
+      "browse_name": "SetSubscriptionDurable",
+      "display_name": "SetSubscriptionDurable",
+      "node_class": "Method",
+      "data_type": "",
+      "value_rank": "",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 2,
+      "unavailable": {
+        "AccessLevel": "BadAttributeIdInvalid",
+        "UserAccessLevel": "BadAttributeIdInvalid"
+      },
+      "errors": []
+    },
+    {
+      "node_id": "i=12886",
+      "browse_name": "RequestServerStateChange",
+      "display_name": "RequestServerStateChange",
+      "node_class": "Method",
+      "data_type": "",
+      "value_rank": "",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 2,
+      "unavailable": {
+        "AccessLevel": "BadAttributeIdInvalid",
+        "UserAccessLevel": "BadAttributeIdInvalid"
+      },
+      "errors": []
+    },
+    {
+      "node_id": "i=17594",
+      "browse_name": "Dictionaries",
+      "display_name": "Dictionaries",
+      "node_class": "Object",
+      "data_type": "",
+      "value_rank": "",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 2,
+      "unavailable": {
+        "AccessLevel": "BadAttributeIdInvalid",
+        "UserAccessLevel": "BadAttributeIdInvalid"
+      },
+      "errors": []
+    },
+    {
+      "node_id": "i=32530",
+      "browse_name": "Quantities",
+      "display_name": "Quantities",
+      "node_class": "Object",
+      "data_type": "",
+      "value_rank": "",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 2,
+      "unavailable": {
+        "AccessLevel": "BadAttributeIdInvalid",
+        "UserAccessLevel": "BadAttributeIdInvalid"
+      },
+      "errors": []
+    },
+    {
+      "node_id": "i=32637",
+      "browse_name": "DefaultHAConfiguration",
+      "display_name": "DefaultHAConfiguration",
+      "node_class": "Object",
+      "data_type": "",
+      "value_rank": "",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 2,
+      "unavailable": {
+        "AccessLevel": "BadAttributeIdInvalid",
+        "UserAccessLevel": "BadAttributeIdInvalid"
+      },
+      "errors": []
+    },
+    {
+      "node_id": "i=32754",
+      "browse_name": "DefaultHEConfiguration",
+      "display_name": "DefaultHEConfiguration",
+      "node_class": "Object",
+      "data_type": "",
+      "value_rank": "",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 2,
+      "unavailable": {
+        "AccessLevel": "BadAttributeIdInvalid",
+        "UserAccessLevel": "BadAttributeIdInvalid"
+      },
+      "errors": []
+    },
+    {
+      "node_id": "i=12637",
+      "browse_name": "ServerConfiguration",
+      "display_name": "ServerConfiguration",
+      "node_class": "Object",
+      "data_type": "",
+      "value_rank": "",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 2,
+      "unavailable": {
+        "AccessLevel": "BadAttributeIdInvalid",
+        "UserAccessLevel": "BadAttributeIdInvalid"
+      },
+      "errors": []
+    },
+    {
+      "node_id": "i=14443",
+      "browse_name": "PublishSubscribe",
+      "display_name": "PublishSubscribe",
+      "node_class": "Object",
+      "data_type": "",
+      "value_rank": "",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 2,
+      "unavailable": {
+        "AccessLevel": "BadAttributeIdInvalid",
+        "UserAccessLevel": "BadAttributeIdInvalid"
+      },
+      "errors": []
+    },
+    {
+      "node_id": "i=24226",
+      "browse_name": "Resources",
+      "display_name": "Resources",
+      "node_class": "Object",
+      "data_type": "",
+      "value_rank": "",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 2,
+      "unavailable": {
+        "AccessLevel": "BadAttributeIdInvalid",
+        "UserAccessLevel": "BadAttributeIdInvalid"
+      },
+      "errors": []
+    },
+    {
+      "node_id": "i=19372",
+      "browse_name": "ServerLog",
+      "display_name": "ServerLog",
+      "node_class": "Object",
+      "data_type": "",
+      "value_rank": "",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 2,
+      "unavailable": {
+        "AccessLevel": "BadAttributeIdInvalid",
+        "UserAccessLevel": "BadAttributeIdInvalid"
+      },
+      "errors": []
+    },
+    {
+      "node_id": "i=23476",
+      "browse_name": "FindAlias",
+      "display_name": "FindAlias",
+      "node_class": "Method",
+      "data_type": "",
+      "value_rank": "",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 2,
+      "unavailable": {
+        "AccessLevel": "BadAttributeIdInvalid",
+        "UserAccessLevel": "BadAttributeIdInvalid"
+      },
+      "errors": []
+    },
+    {
+      "node_id": "i=32852",
+      "browse_name": "LastChange",
+      "display_name": "LastChange",
+      "node_class": "Variable",
+      "data_type": "i=20998",
+      "value_rank": "-1 (scalar)",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 2,
+      "unavailable": {},
+      "errors": []
+    },
+    {
+      "node_id": "i=23479",
+      "browse_name": "TagVariables",
+      "display_name": "TagVariables",
+      "node_class": "Object",
+      "data_type": "",
+      "value_rank": "",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 2,
+      "unavailable": {
+        "AccessLevel": "BadAttributeIdInvalid",
+        "UserAccessLevel": "BadAttributeIdInvalid"
+      },
+      "errors": []
+    },
+    {
+      "node_id": "i=23488",
+      "browse_name": "Topics",
+      "display_name": "Topics",
+      "node_class": "Object",
+      "data_type": "",
+      "value_rank": "",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 2,
+      "unavailable": {
+        "AccessLevel": "BadAttributeIdInvalid",
+        "UserAccessLevel": "BadAttributeIdInvalid"
+      },
+      "errors": []
+    },
+    {
+      "node_id": "ns=2;s=Temperature",
+      "browse_name": "Temperature",
+      "display_name": "Temperature",
+      "node_class": "Variable",
+      "data_type": "i=11",
+      "value_rank": "-1 (scalar)",
+      "namespace_uri": "urn:opcua-workbench:demo",
+      "depth": 2,
+      "unavailable": {},
+      "errors": []
+    },
+    {
+      "node_id": "ns=2;s=Speed",
+      "browse_name": "Speed",
+      "display_name": "Speed",
+      "node_class": "Variable",
+      "data_type": "i=11",
+      "value_rank": "-1 (scalar)",
+      "namespace_uri": "urn:opcua-workbench:demo",
+      "depth": 2,
+      "unavailable": {},
+      "errors": []
+    },
+    {
+      "node_id": "ns=2;s=Pressure",
+      "browse_name": "Pressure",
+      "display_name": "Pressure",
+      "node_class": "Variable",
+      "data_type": "i=11",
+      "value_rank": "-1 (scalar)",
+      "namespace_uri": "urn:opcua-workbench:demo",
+      "depth": 2,
+      "unavailable": {},
+      "errors": []
+    },
+    {
+      "node_id": "ns=2;s=Samples",
+      "browse_name": "Samples",
+      "display_name": "Samples",
+      "node_class": "Variable",
+      "data_type": "i=11",
+      "value_rank": "0 (one or more dimensions)",
+      "namespace_uri": "urn:opcua-workbench:demo",
+      "depth": 2,
+      "unavailable": {},
+      "errors": []
+    },
+    {
+      "node_id": "ns=2;s=HistoryValue",
+      "browse_name": "HistoryValue",
+      "display_name": "HistoryValue",
+      "node_class": "Variable",
+      "data_type": "i=11",
+      "value_rank": "-1 (scalar)",
+      "namespace_uri": "urn:opcua-workbench:demo",
+      "depth": 2,
+      "unavailable": {},
+      "errors": []
+    },
+    {
+      "node_id": "ns=2;s=Setpoint",
+      "browse_name": "Setpoint",
+      "display_name": "Setpoint",
+      "node_class": "Variable",
+      "data_type": "i=11",
+      "value_rank": "-1 (scalar)",
+      "namespace_uri": "urn:opcua-workbench:demo",
+      "depth": 2,
+      "unavailable": {},
+      "errors": []
+    },
+    {
+      "node_id": "ns=2;s=AddToSetpoint",
+      "browse_name": "AddToSetpoint",
+      "display_name": "AddToSetpoint",
+      "node_class": "Method",
+      "data_type": "",
+      "value_rank": "",
+      "namespace_uri": "urn:opcua-workbench:demo",
+      "depth": 2,
+      "unavailable": {
+        "AccessLevel": "BadAttributeIdInvalid",
+        "UserAccessLevel": "BadAttributeIdInvalid"
+      },
+      "errors": []
+    },
+    {
+      "node_id": "ns=2;s=Size",
+      "browse_name": "Size",
+      "display_name": "Size",
+      "node_class": "Variable",
+      "data_type": "i=9",
+      "value_rank": "-1 (scalar)",
+      "namespace_uri": "urn:opcua-workbench:demo",
+      "depth": 2,
+      "unavailable": {},
+      "errors": []
+    },
+    {
+      "node_id": "ns=2;s=OpenCount",
+      "browse_name": "OpenCount",
+      "display_name": "OpenCount",
+      "node_class": "Variable",
+      "data_type": "i=5",
+      "value_rank": "-1 (scalar)",
+      "namespace_uri": "urn:opcua-workbench:demo",
+      "depth": 2,
+      "unavailable": {},
+      "errors": []
+    },
+    {
+      "node_id": "ns=2;s=Name",
+      "browse_name": "Name",
+      "display_name": "Name",
+      "node_class": "Variable",
+      "data_type": "i=12",
+      "value_rank": "-1 (scalar)",
+      "namespace_uri": "urn:opcua-workbench:demo",
+      "depth": 2,
+      "unavailable": {},
+      "errors": []
+    },
+    {
+      "node_id": "ns=2;s=DeviceFile",
+      "browse_name": "DeviceFile",
+      "display_name": "DeviceFile",
+      "node_class": "Object",
+      "data_type": "",
+      "value_rank": "",
+      "namespace_uri": "urn:opcua-workbench:demo",
+      "depth": 2,
+      "unavailable": {
+        "AccessLevel": "BadAttributeIdInvalid",
+        "UserAccessLevel": "BadAttributeIdInvalid"
+      },
+      "errors": []
+    },
+    {
+      "node_id": "ns=2;s=EnabledState",
+      "browse_name": "EnabledState",
+      "display_name": "EnabledState",
+      "node_class": "Variable",
+      "data_type": "i=1",
+      "value_rank": "-1 (scalar)",
+      "namespace_uri": "urn:opcua-workbench:demo",
+      "depth": 2,
+      "unavailable": {},
+      "errors": []
+    },
+    {
+      "node_id": "ns=2;s=AckedState",
+      "browse_name": "AckedState",
+      "display_name": "AckedState",
+      "node_class": "Variable",
+      "data_type": "i=1",
+      "value_rank": "-1 (scalar)",
+      "namespace_uri": "urn:opcua-workbench:demo",
+      "depth": 2,
+      "unavailable": {},
+      "errors": []
+    },
+    {
+      "node_id": "ns=2;s=Retain",
+      "browse_name": "Retain",
+      "display_name": "Retain",
+      "node_class": "Variable",
+      "data_type": "i=1",
+      "value_rank": "-1 (scalar)",
+      "namespace_uri": "urn:opcua-workbench:demo",
+      "depth": 2,
+      "unavailable": {},
+      "errors": []
+    },
+    {
+      "node_id": "i=2257",
+      "browse_name": "StartTime",
+      "display_name": "StartTime",
+      "node_class": "Variable",
+      "data_type": "i=294",
+      "value_rank": "-1 (scalar)",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 3,
+      "unavailable": {},
+      "errors": []
+    },
+    {
+      "node_id": "i=2258",
+      "browse_name": "CurrentTime",
+      "display_name": "CurrentTime",
+      "node_class": "Variable",
+      "data_type": "i=294",
+      "value_rank": "-1 (scalar)",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 3,
+      "unavailable": {},
+      "errors": []
+    },
+    {
+      "node_id": "i=2259",
+      "browse_name": "State",
+      "display_name": "State",
+      "node_class": "Variable",
+      "data_type": "i=852",
+      "value_rank": "-1 (scalar)",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 3,
+      "unavailable": {},
+      "errors": []
+    },
+    {
+      "node_id": "i=2260",
+      "browse_name": "BuildInfo",
+      "display_name": "BuildInfo",
+      "node_class": "Variable",
+      "data_type": "i=338",
+      "value_rank": "-1 (scalar)",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 3,
+      "unavailable": {},
+      "errors": []
+    },
+    {
+      "node_id": "i=2992",
+      "browse_name": "SecondsTillShutdown",
+      "display_name": "SecondsTillShutdown",
+      "node_class": "Variable",
+      "data_type": "i=7",
+      "value_rank": "-1 (scalar)",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 3,
+      "unavailable": {},
+      "errors": []
+    },
+    {
+      "node_id": "i=2993",
+      "browse_name": "ShutdownReason",
+      "display_name": "ShutdownReason",
+      "node_class": "Variable",
+      "data_type": "i=21",
+      "value_rank": "-1 (scalar)",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 3,
+      "unavailable": {},
+      "errors": []
+    },
+    {
+      "node_id": "i=2269",
+      "browse_name": "ServerProfileArray",
+      "display_name": "ServerProfileArray",
+      "node_class": "Variable",
+      "data_type": "i=12",
+      "value_rank": "1 (one dimension)",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 3,
+      "unavailable": {},
+      "errors": []
+    },
+    {
+      "node_id": "i=2271",
+      "browse_name": "LocaleIdArray",
+      "display_name": "LocaleIdArray",
+      "node_class": "Variable",
+      "data_type": "i=295",
+      "value_rank": "1 (one dimension)",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 3,
+      "unavailable": {},
+      "errors": []
+    },
+    {
+      "node_id": "i=2272",
+      "browse_name": "MinSupportedSampleRate",
+      "display_name": "MinSupportedSampleRate",
+      "node_class": "Variable",
+      "data_type": "i=290",
+      "value_rank": "-1 (scalar)",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 3,
+      "unavailable": {},
+      "errors": []
+    },
+    {
+      "node_id": "i=2735",
+      "browse_name": "MaxBrowseContinuationPoints",
+      "display_name": "MaxBrowseContinuationPoints",
+      "node_class": "Variable",
+      "data_type": "i=5",
+      "value_rank": "-1 (scalar)",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 3,
+      "unavailable": {},
+      "errors": []
+    },
+    {
+      "node_id": "i=2736",
+      "browse_name": "MaxQueryContinuationPoints",
+      "display_name": "MaxQueryContinuationPoints",
+      "node_class": "Variable",
+      "data_type": "i=5",
+      "value_rank": "-1 (scalar)",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 3,
+      "unavailable": {},
+      "errors": []
+    },
+    {
+      "node_id": "i=2737",
+      "browse_name": "MaxHistoryContinuationPoints",
+      "display_name": "MaxHistoryContinuationPoints",
+      "node_class": "Variable",
+      "data_type": "i=5",
+      "value_rank": "-1 (scalar)",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 3,
+      "unavailable": {},
+      "errors": []
+    },
+    {
+      "node_id": "i=3704",
+      "browse_name": "SoftwareCertificates",
+      "display_name": "SoftwareCertificates",
+      "node_class": "Variable",
+      "data_type": "i=344",
+      "value_rank": "1 (one dimension)",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 3,
+      "unavailable": {},
+      "errors": []
+    },
+    {
+      "node_id": "i=11702",
+      "browse_name": "MaxArrayLength",
+      "display_name": "MaxArrayLength",
+      "node_class": "Variable",
+      "data_type": "i=7",
+      "value_rank": "-1 (scalar)",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 3,
+      "unavailable": {},
+      "errors": []
+    },
+    {
+      "node_id": "i=11703",
+      "browse_name": "MaxStringLength",
+      "display_name": "MaxStringLength",
+      "node_class": "Variable",
+      "data_type": "i=7",
+      "value_rank": "-1 (scalar)",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 3,
+      "unavailable": {},
+      "errors": []
+    },
+    {
+      "node_id": "i=12911",
+      "browse_name": "MaxByteStringLength",
+      "display_name": "MaxByteStringLength",
+      "node_class": "Variable",
+      "data_type": "i=7",
+      "value_rank": "-1 (scalar)",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 3,
+      "unavailable": {},
+      "errors": []
+    },
+    {
+      "node_id": "i=11704",
+      "browse_name": "OperationLimits",
+      "display_name": "OperationLimits",
+      "node_class": "Object",
+      "data_type": "",
+      "value_rank": "",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 3,
+      "unavailable": {
+        "AccessLevel": "BadAttributeIdInvalid",
+        "UserAccessLevel": "BadAttributeIdInvalid"
+      },
+      "errors": []
+    },
+    {
+      "node_id": "i=2996",
+      "browse_name": "ModellingRules",
+      "display_name": "ModellingRules",
+      "node_class": "Object",
+      "data_type": "",
+      "value_rank": "",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 3,
+      "unavailable": {
+        "AccessLevel": "BadAttributeIdInvalid",
+        "UserAccessLevel": "BadAttributeIdInvalid"
+      },
+      "errors": []
+    },
+    {
+      "node_id": "i=2997",
+      "browse_name": "AggregateFunctions",
+      "display_name": "AggregateFunctions",
+      "node_class": "Object",
+      "data_type": "",
+      "value_rank": "",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 3,
+      "unavailable": {
+        "AccessLevel": "BadAttributeIdInvalid",
+        "UserAccessLevel": "BadAttributeIdInvalid"
+      },
+      "errors": []
+    },
+    {
+      "node_id": "i=24095",
+      "browse_name": "MaxSessions",
+      "display_name": "MaxSessions",
+      "node_class": "Variable",
+      "data_type": "i=7",
+      "value_rank": "-1 (scalar)",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 3,
+      "unavailable": {},
+      "errors": []
+    },
+    {
+      "node_id": "i=24096",
+      "browse_name": "MaxSubscriptions",
+      "display_name": "MaxSubscriptions",
+      "node_class": "Variable",
+      "data_type": "i=7",
+      "value_rank": "-1 (scalar)",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 3,
+      "unavailable": {},
+      "errors": []
+    },
+    {
+      "node_id": "i=24097",
+      "browse_name": "MaxMonitoredItems",
+      "display_name": "MaxMonitoredItems",
+      "node_class": "Variable",
+      "data_type": "i=7",
+      "value_rank": "-1 (scalar)",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 3,
+      "unavailable": {},
+      "errors": []
+    },
+    {
+      "node_id": "i=24098",
+      "browse_name": "MaxSubscriptionsPerSession",
+      "display_name": "MaxSubscriptionsPerSession",
+      "node_class": "Variable",
+      "data_type": "i=7",
+      "value_rank": "-1 (scalar)",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 3,
+      "unavailable": {},
+      "errors": []
+    },
+    {
+      "node_id": "i=24104",
+      "browse_name": "MaxMonitoredItemsPerSubscription",
+      "display_name": "MaxMonitoredItemsPerSubscription",
+      "node_class": "Variable",
+      "data_type": "i=7",
+      "value_rank": "-1 (scalar)",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 3,
+      "unavailable": {},
+      "errors": []
+    },
+    {
+      "node_id": "i=24099",
+      "browse_name": "MaxSelectClauseParameters",
+      "display_name": "MaxSelectClauseParameters",
+      "node_class": "Variable",
+      "data_type": "i=7",
+      "value_rank": "-1 (scalar)",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 3,
+      "unavailable": {},
+      "errors": []
+    },
+    {
+      "node_id": "i=24100",
+      "browse_name": "MaxWhereClauseParameters",
+      "display_name": "MaxWhereClauseParameters",
+      "node_class": "Variable",
+      "data_type": "i=7",
+      "value_rank": "-1 (scalar)",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 3,
+      "unavailable": {},
+      "errors": []
+    },
+    {
+      "node_id": "i=31916",
+      "browse_name": "MaxMonitoredItemsQueueSize",
+      "display_name": "MaxMonitoredItemsQueueSize",
+      "node_class": "Variable",
+      "data_type": "i=7",
+      "value_rank": "-1 (scalar)",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 3,
+      "unavailable": {},
+      "errors": []
+    },
+    {
+      "node_id": "i=24101",
+      "browse_name": "ConformanceUnits",
+      "display_name": "ConformanceUnits",
+      "node_class": "Variable",
+      "data_type": "i=20",
+      "value_rank": "1 (one dimension)",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 3,
+      "unavailable": {},
+      "errors": []
+    },
+    {
+      "node_id": "i=15606",
+      "browse_name": "RoleSet",
+      "display_name": "RoleSet",
+      "node_class": "Object",
+      "data_type": "",
+      "value_rank": "",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 3,
+      "unavailable": {
+        "AccessLevel": "BadAttributeIdInvalid",
+        "UserAccessLevel": "BadAttributeIdInvalid"
+      },
+      "errors": []
+    },
+    {
+      "node_id": "i=11192",
+      "browse_name": "HistoryServerCapabilities",
+      "display_name": "HistoryServerCapabilities",
+      "node_class": "Object",
+      "data_type": "",
+      "value_rank": "",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 3,
+      "unavailable": {
+        "AccessLevel": "BadAttributeIdInvalid",
+        "UserAccessLevel": "BadAttributeIdInvalid"
+      },
+      "errors": []
+    },
+    {
+      "node_id": "i=2275",
+      "browse_name": "ServerDiagnosticsSummary",
+      "display_name": "ServerDiagnosticsSummary",
+      "node_class": "Variable",
+      "data_type": "i=859",
+      "value_rank": "-1 (scalar)",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 3,
+      "unavailable": {},
+      "errors": []
+    },
+    {
+      "node_id": "i=2289",
+      "browse_name": "SamplingIntervalDiagnosticsArray",
+      "display_name": "SamplingIntervalDiagnosticsArray",
+      "node_class": "Variable",
+      "data_type": "i=856",
+      "value_rank": "1 (one dimension)",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 3,
+      "unavailable": {},
+      "errors": []
+    },
+    {
+      "node_id": "i=2290",
+      "browse_name": "SubscriptionDiagnosticsArray",
+      "display_name": "SubscriptionDiagnosticsArray",
+      "node_class": "Variable",
+      "data_type": "i=874",
+      "value_rank": "1 (one dimension)",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 3,
+      "unavailable": {},
+      "errors": []
+    },
+    {
+      "node_id": "i=3706",
+      "browse_name": "SessionsDiagnosticsSummary",
+      "display_name": "SessionsDiagnosticsSummary",
+      "node_class": "Object",
+      "data_type": "",
+      "value_rank": "",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 3,
+      "unavailable": {
+        "AccessLevel": "BadAttributeIdInvalid",
+        "UserAccessLevel": "BadAttributeIdInvalid"
+      },
+      "errors": []
+    },
+    {
+      "node_id": "i=2294",
+      "browse_name": "EnabledFlag",
+      "display_name": "EnabledFlag",
+      "node_class": "Variable",
+      "data_type": "i=1",
+      "value_rank": "-1 (scalar)",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 3,
+      "unavailable": {},
+      "errors": []
+    },
+    {
+      "node_id": "i=3709",
+      "browse_name": "RedundancySupport",
+      "display_name": "RedundancySupport",
+      "node_class": "Variable",
+      "data_type": "i=851",
+      "value_rank": "-1 (scalar)",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 3,
+      "unavailable": {},
+      "errors": []
+    },
+    {
+      "node_id": "i=11313",
+      "browse_name": "RedundantServerArray",
+      "display_name": "RedundantServerArray",
+      "node_class": "Variable",
+      "data_type": "i=853",
+      "value_rank": "1 (one dimension)",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 3,
+      "unavailable": {},
+      "errors": []
+    },
+    {
+      "node_id": "i=15957",
+      "browse_name": "http://opcfoundation.org/UA/",
+      "display_name": "http://opcfoundation.org/UA/",
+      "node_class": "Object",
+      "data_type": "",
+      "value_rank": "",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 3,
+      "unavailable": {
+        "AccessLevel": "BadAttributeIdInvalid",
+        "UserAccessLevel": "BadAttributeIdInvalid"
+      },
+      "errors": []
+    },
+    {
+      "node_id": "i=11493",
+      "browse_name": "InputArguments",
+      "display_name": "InputArguments",
+      "node_class": "Variable",
+      "data_type": "i=296",
+      "value_rank": "1 (one dimension)",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 3,
+      "unavailable": {},
+      "errors": []
+    },
+    {
+      "node_id": "i=11494",
+      "browse_name": "OutputArguments",
+      "display_name": "OutputArguments",
+      "node_class": "Variable",
+      "data_type": "i=296",
+      "value_rank": "1 (one dimension)",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 3,
+      "unavailable": {},
+      "errors": []
+    },
+    {
+      "node_id": "i=12874",
+      "browse_name": "InputArguments",
+      "display_name": "InputArguments",
+      "node_class": "Variable",
+      "data_type": "i=296",
+      "value_rank": "1 (one dimension)",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 3,
+      "unavailable": {},
+      "errors": []
+    },
+    {
+      "node_id": "i=12750",
+      "browse_name": "InputArguments",
+      "display_name": "InputArguments",
+      "node_class": "Variable",
+      "data_type": "i=296",
+      "value_rank": "1 (one dimension)",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 3,
+      "unavailable": {},
+      "errors": []
+    },
+    {
+      "node_id": "i=12751",
+      "browse_name": "OutputArguments",
+      "display_name": "OutputArguments",
+      "node_class": "Variable",
+      "data_type": "i=296",
+      "value_rank": "1 (one dimension)",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 3,
+      "unavailable": {},
+      "errors": []
+    },
+    {
+      "node_id": "i=12887",
+      "browse_name": "InputArguments",
+      "display_name": "InputArguments",
+      "node_class": "Variable",
+      "data_type": "i=296",
+      "value_rank": "1 (one dimension)",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 3,
+      "unavailable": {},
+      "errors": []
+    },
+    {
+      "node_id": "i=32643",
+      "browse_name": "AggregateFunctions",
+      "display_name": "AggregateFunctions",
+      "node_class": "Object",
+      "data_type": "",
+      "value_rank": "",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 3,
+      "unavailable": {
+        "AccessLevel": "BadAttributeIdInvalid",
+        "UserAccessLevel": "BadAttributeIdInvalid"
+      },
+      "errors": []
+    },
+    {
+      "node_id": "i=32644",
+      "browse_name": "Stepped",
+      "display_name": "Stepped",
+      "node_class": "Variable",
+      "data_type": "i=1",
+      "value_rank": "-1 (scalar)",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 3,
+      "unavailable": {},
+      "errors": []
+    },
+    {
+      "node_id": "i=32645",
+      "browse_name": "Definition",
+      "display_name": "Definition",
+      "node_class": "Variable",
+      "data_type": "i=12",
+      "value_rank": "-1 (scalar)",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 3,
+      "unavailable": {},
+      "errors": []
+    },
+    {
+      "node_id": "i=32646",
+      "browse_name": "MaxTimeInterval",
+      "display_name": "MaxTimeInterval",
+      "node_class": "Variable",
+      "data_type": "i=290",
+      "value_rank": "-1 (scalar)",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 3,
+      "unavailable": {},
+      "errors": []
+    },
+    {
+      "node_id": "i=32647",
+      "browse_name": "MinTimeInterval",
+      "display_name": "MinTimeInterval",
+      "node_class": "Variable",
+      "data_type": "i=290",
+      "value_rank": "-1 (scalar)",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 3,
+      "unavailable": {},
+      "errors": []
+    },
+    {
+      "node_id": "i=32648",
+      "browse_name": "ExceptionDeviation",
+      "display_name": "ExceptionDeviation",
+      "node_class": "Variable",
+      "data_type": "i=11",
+      "value_rank": "-1 (scalar)",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 3,
+      "unavailable": {},
+      "errors": []
+    },
+    {
+      "node_id": "i=32649",
+      "browse_name": "ExceptionDeviationFormat",
+      "display_name": "ExceptionDeviationFormat",
+      "node_class": "Variable",
+      "data_type": "i=890",
+      "value_rank": "-1 (scalar)",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 3,
+      "unavailable": {},
+      "errors": []
+    },
+    {
+      "node_id": "i=32650",
+      "browse_name": "StartOfArchive",
+      "display_name": "StartOfArchive",
+      "node_class": "Variable",
+      "data_type": "i=294",
+      "value_rank": "-1 (scalar)",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 3,
+      "unavailable": {},
+      "errors": []
+    },
+    {
+      "node_id": "i=32656",
+      "browse_name": "StartOfOnlineArchive",
+      "display_name": "StartOfOnlineArchive",
+      "node_class": "Variable",
+      "data_type": "i=294",
+      "value_rank": "-1 (scalar)",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 3,
+      "unavailable": {},
+      "errors": []
+    },
+    {
+      "node_id": "i=32682",
+      "browse_name": "ServerTimestampSupported",
+      "display_name": "ServerTimestampSupported",
+      "node_class": "Variable",
+      "data_type": "i=1",
+      "value_rank": "-1 (scalar)",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 3,
+      "unavailable": {},
+      "errors": []
+    },
+    {
+      "node_id": "i=32752",
+      "browse_name": "MaxTimeStoredValues",
+      "display_name": "MaxTimeStoredValues",
+      "node_class": "Variable",
+      "data_type": "i=290",
+      "value_rank": "-1 (scalar)",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 3,
+      "unavailable": {},
+      "errors": []
+    },
+    {
+      "node_id": "i=32753",
+      "browse_name": "MaxCountStoredValues",
+      "display_name": "MaxCountStoredValues",
+      "node_class": "Variable",
+      "data_type": "i=7",
+      "value_rank": "-1 (scalar)",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 3,
+      "unavailable": {},
+      "errors": []
+    },
+    {
+      "node_id": "i=32638",
+      "browse_name": "AggregateConfiguration",
+      "display_name": "AggregateConfiguration",
+      "node_class": "Object",
+      "data_type": "",
+      "value_rank": "",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 3,
+      "unavailable": {
+        "AccessLevel": "BadAttributeIdInvalid",
+        "UserAccessLevel": "BadAttributeIdInvalid"
+      },
+      "errors": []
+    },
+    {
+      "node_id": "i=32755",
+      "browse_name": "EventTypes",
+      "display_name": "EventTypes",
+      "node_class": "Object",
+      "data_type": "",
+      "value_rank": "",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 3,
+      "unavailable": {
+        "AccessLevel": "BadAttributeIdInvalid",
+        "UserAccessLevel": "BadAttributeIdInvalid"
+      },
+      "errors": []
+    },
+    {
+      "node_id": "i=32756",
+      "browse_name": "StartOfArchive",
+      "display_name": "StartOfArchive",
+      "node_class": "Variable",
+      "data_type": "i=294",
+      "value_rank": "-1 (scalar)",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 3,
+      "unavailable": {},
+      "errors": []
+    },
+    {
+      "node_id": "i=32757",
+      "browse_name": "StartOfOnlineArchive",
+      "display_name": "StartOfOnlineArchive",
+      "node_class": "Variable",
+      "data_type": "i=294",
+      "value_rank": "-1 (scalar)",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 3,
+      "unavailable": {},
+      "errors": []
+    },
+    {
+      "node_id": "i=25706",
+      "browse_name": "ApplicationUri",
+      "display_name": "ApplicationUri",
+      "node_class": "Variable",
+      "data_type": "i=23751",
+      "value_rank": "-1 (scalar)",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 3,
+      "unavailable": {},
+      "errors": []
+    },
+    {
+      "node_id": "i=25725",
+      "browse_name": "ProductUri",
+      "display_name": "ProductUri",
+      "node_class": "Variable",
+      "data_type": "i=23751",
+      "value_rank": "-1 (scalar)",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 3,
+      "unavailable": {},
+      "errors": []
+    },
+    {
+      "node_id": "i=25707",
+      "browse_name": "ApplicationType",
+      "display_name": "ApplicationType",
+      "node_class": "Variable",
+      "data_type": "i=307",
+      "value_rank": "-1 (scalar)",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 3,
+      "unavailable": {},
+      "errors": []
+    },
+    {
+      "node_id": "i=12710",
+      "browse_name": "ServerCapabilities",
+      "display_name": "ServerCapabilities",
+      "node_class": "Variable",
+      "data_type": "i=12",
+      "value_rank": "1 (one dimension)",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 3,
+      "unavailable": {},
+      "errors": []
+    },
+    {
+      "node_id": "i=12639",
+      "browse_name": "SupportedPrivateKeyFormats",
+      "display_name": "SupportedPrivateKeyFormats",
+      "node_class": "Variable",
+      "data_type": "i=12",
+      "value_rank": "1 (one dimension)",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 3,
+      "unavailable": {},
+      "errors": []
+    },
+    {
+      "node_id": "i=12640",
+      "browse_name": "MaxTrustListSize",
+      "display_name": "MaxTrustListSize",
+      "node_class": "Variable",
+      "data_type": "i=7",
+      "value_rank": "-1 (scalar)",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 3,
+      "unavailable": {},
+      "errors": []
+    },
+    {
+      "node_id": "i=12641",
+      "browse_name": "MulticastDnsEnabled",
+      "display_name": "MulticastDnsEnabled",
+      "node_class": "Variable",
+      "data_type": "i=1",
+      "value_rank": "-1 (scalar)",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 3,
+      "unavailable": {},
+      "errors": []
+    },
+    {
+      "node_id": "i=23597",
+      "browse_name": "HasSecureElement",
+      "display_name": "HasSecureElement",
+      "node_class": "Variable",
+      "data_type": "i=1",
+      "value_rank": "-1 (scalar)",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 3,
+      "unavailable": {},
+      "errors": []
+    },
+    {
+      "node_id": "i=13737",
+      "browse_name": "UpdateCertificate",
+      "display_name": "UpdateCertificate",
+      "node_class": "Method",
+      "data_type": "",
+      "value_rank": "",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 3,
+      "unavailable": {
+        "AccessLevel": "BadAttributeIdInvalid",
+        "UserAccessLevel": "BadAttributeIdInvalid"
+      },
+      "errors": []
+    },
+    {
+      "node_id": "i=12740",
+      "browse_name": "ApplyChanges",
+      "display_name": "ApplyChanges",
+      "node_class": "Method",
+      "data_type": "",
+      "value_rank": "",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 3,
+      "unavailable": {
+        "AccessLevel": "BadAttributeIdInvalid",
+        "UserAccessLevel": "BadAttributeIdInvalid"
+      },
+      "errors": []
+    },
+    {
+      "node_id": "i=25708",
+      "browse_name": "CancelChanges",
+      "display_name": "CancelChanges",
+      "node_class": "Method",
+      "data_type": "",
+      "value_rank": "",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 3,
+      "unavailable": {
+        "AccessLevel": "BadAttributeIdInvalid",
+        "UserAccessLevel": "BadAttributeIdInvalid"
+      },
+      "errors": []
+    },
+    {
+      "node_id": "i=12737",
+      "browse_name": "CreateSigningRequest",
+      "display_name": "CreateSigningRequest",
+      "node_class": "Method",
+      "data_type": "",
+      "value_rank": "",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 3,
+      "unavailable": {
+        "AccessLevel": "BadAttributeIdInvalid",
+        "UserAccessLevel": "BadAttributeIdInvalid"
+      },
+      "errors": []
+    },
+    {
+      "node_id": "i=12777",
+      "browse_name": "GetRejectedList",
+      "display_name": "GetRejectedList",
+      "node_class": "Method",
+      "data_type": "",
+      "value_rank": "",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 3,
+      "unavailable": {
+        "AccessLevel": "BadAttributeIdInvalid",
+        "UserAccessLevel": "BadAttributeIdInvalid"
+      },
+      "errors": []
+    },
+    {
+      "node_id": "i=25709",
+      "browse_name": "ResetToServerDefaults",
+      "display_name": "ResetToServerDefaults",
+      "node_class": "Method",
+      "data_type": "",
+      "value_rank": "",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 3,
+      "unavailable": {
+        "AccessLevel": "BadAttributeIdInvalid",
+        "UserAccessLevel": "BadAttributeIdInvalid"
+      },
+      "errors": []
+    },
+    {
+      "node_id": "i=14053",
+      "browse_name": "CertificateGroups",
+      "display_name": "CertificateGroups",
+      "node_class": "Object",
+      "data_type": "",
+      "value_rank": "",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 3,
+      "unavailable": {
+        "AccessLevel": "BadAttributeIdInvalid",
+        "UserAccessLevel": "BadAttributeIdInvalid"
+      },
+      "errors": []
+    },
+    {
+      "node_id": "i=32336",
+      "browse_name": "TransactionDiagnostics",
+      "display_name": "TransactionDiagnostics",
+      "node_class": "Object",
+      "data_type": "",
+      "value_rank": "",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 3,
+      "unavailable": {
+        "AccessLevel": "BadAttributeIdInvalid",
+        "UserAccessLevel": "BadAttributeIdInvalid"
+      },
+      "errors": []
+    },
+    {
+      "node_id": "i=15892",
+      "browse_name": "ConfigurationFile",
+      "display_name": "ConfigurationFile",
+      "node_class": "Object",
+      "data_type": "",
+      "value_rank": "",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 3,
+      "unavailable": {
+        "AccessLevel": "BadAttributeIdInvalid",
+        "UserAccessLevel": "BadAttributeIdInvalid"
+      },
+      "errors": []
+    },
+    {
+      "node_id": "i=18155",
+      "browse_name": "KeyCredentialConfiguration",
+      "display_name": "KeyCredentialConfiguration",
+      "node_class": "Object",
+      "data_type": "",
+      "value_rank": "",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 3,
+      "unavailable": {
+        "AccessLevel": "BadAttributeIdInvalid",
+        "UserAccessLevel": "BadAttributeIdInvalid"
+      },
+      "errors": []
+    },
+    {
+      "node_id": "i=17732",
+      "browse_name": "AuthorizationServices",
+      "display_name": "AuthorizationServices",
+      "node_class": "Object",
+      "data_type": "",
+      "value_rank": "",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 3,
+      "unavailable": {
+        "AccessLevel": "BadAttributeIdInvalid",
+        "UserAccessLevel": "BadAttributeIdInvalid"
+      },
+      "errors": []
+    },
+    {
+      "node_id": "i=24290",
+      "browse_name": "UserManagement",
+      "display_name": "UserManagement",
+      "node_class": "Object",
+      "data_type": "",
+      "value_rank": "",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 3,
+      "unavailable": {
+        "AccessLevel": "BadAttributeIdInvalid",
+        "UserAccessLevel": "BadAttributeIdInvalid"
+      },
+      "errors": []
+    },
+    {
+      "node_id": "i=15215",
+      "browse_name": "GetSecurityKeys",
+      "display_name": "GetSecurityKeys",
+      "node_class": "Method",
+      "data_type": "",
+      "value_rank": "",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 3,
+      "unavailable": {
+        "AccessLevel": "BadAttributeIdInvalid",
+        "UserAccessLevel": "BadAttributeIdInvalid"
+      },
+      "errors": []
+    },
+    {
+      "node_id": "i=15440",
+      "browse_name": "GetSecurityGroup",
+      "display_name": "GetSecurityGroup",
+      "node_class": "Method",
+      "data_type": "",
+      "value_rank": "",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 3,
+      "unavailable": {
+        "AccessLevel": "BadAttributeIdInvalid",
+        "UserAccessLevel": "BadAttributeIdInvalid"
+      },
+      "errors": []
+    },
+    {
+      "node_id": "i=15443",
+      "browse_name": "SecurityGroups",
+      "display_name": "SecurityGroups",
+      "node_class": "Object",
+      "data_type": "",
+      "value_rank": "",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 3,
+      "unavailable": {
+        "AccessLevel": "BadAttributeIdInvalid",
+        "UserAccessLevel": "BadAttributeIdInvalid"
+      },
+      "errors": []
+    },
+    {
+      "node_id": "i=25440",
+      "browse_name": "KeyPushTargets",
+      "display_name": "KeyPushTargets",
+      "node_class": "Object",
+      "data_type": "",
+      "value_rank": "",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 3,
+      "unavailable": {
+        "AccessLevel": "BadAttributeIdInvalid",
+        "UserAccessLevel": "BadAttributeIdInvalid"
+      },
+      "errors": []
+    },
+    {
+      "node_id": "i=17364",
+      "browse_name": "SetSecurityKeys",
+      "display_name": "SetSecurityKeys",
+      "node_class": "Method",
+      "data_type": "",
+      "value_rank": "",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 3,
+      "unavailable": {
+        "AccessLevel": "BadAttributeIdInvalid",
+        "UserAccessLevel": "BadAttributeIdInvalid"
+      },
+      "errors": []
+    },
+    {
+      "node_id": "i=17366",
+      "browse_name": "AddConnection",
+      "display_name": "AddConnection",
+      "node_class": "Method",
+      "data_type": "",
+      "value_rank": "",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 3,
+      "unavailable": {
+        "AccessLevel": "BadAttributeIdInvalid",
+        "UserAccessLevel": "BadAttributeIdInvalid"
+      },
+      "errors": []
+    },
+    {
+      "node_id": "i=17369",
+      "browse_name": "RemoveConnection",
+      "display_name": "RemoveConnection",
+      "node_class": "Method",
+      "data_type": "",
+      "value_rank": "",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 3,
+      "unavailable": {
+        "AccessLevel": "BadAttributeIdInvalid",
+        "UserAccessLevel": "BadAttributeIdInvalid"
+      },
+      "errors": []
+    },
+    {
+      "node_id": "i=23685",
+      "browse_name": "DataSetClasses",
+      "display_name": "DataSetClasses",
+      "node_class": "Object",
+      "data_type": "",
+      "value_rank": "",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 3,
+      "unavailable": {
+        "AccessLevel": "BadAttributeIdInvalid",
+        "UserAccessLevel": "BadAttributeIdInvalid"
+      },
+      "errors": []
+    },
+    {
+      "node_id": "i=17481",
+      "browse_name": "SupportedTransportProfiles",
+      "display_name": "SupportedTransportProfiles",
+      "node_class": "Variable",
+      "data_type": "i=12",
+      "value_rank": "1 (one dimension)",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 3,
+      "unavailable": {},
+      "errors": []
+    },
+    {
+      "node_id": "i=25480",
+      "browse_name": "DefaultDatagramPublisherId",
+      "display_name": "DefaultDatagramPublisherId",
+      "node_class": "Variable",
+      "data_type": "i=9",
+      "value_rank": "-1 (scalar)",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 3,
+      "unavailable": {},
+      "errors": []
+    },
+    {
+      "node_id": "i=25481",
+      "browse_name": "ConfigurationVersion",
+      "display_name": "ConfigurationVersion",
+      "node_class": "Variable",
+      "data_type": "i=20998",
+      "value_rank": "-1 (scalar)",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 3,
+      "unavailable": {},
+      "errors": []
+    },
+    {
+      "node_id": "i=32403",
+      "browse_name": "DefaultSecurityKeyServices",
+      "display_name": "DefaultSecurityKeyServices",
+      "node_class": "Variable",
+      "data_type": "i=312",
+      "value_rank": "1 (one dimension)",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 3,
+      "unavailable": {},
+      "errors": []
+    },
+    {
+      "node_id": "i=32404",
+      "browse_name": "ConfigurationProperties",
+      "display_name": "ConfigurationProperties",
+      "node_class": "Variable",
+      "data_type": "i=14533",
+      "value_rank": "1 (one dimension)",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 3,
+      "unavailable": {},
+      "errors": []
+    },
+    {
+      "node_id": "i=17371",
+      "browse_name": "PublishedDataSets",
+      "display_name": "PublishedDataSets",
+      "node_class": "Object",
+      "data_type": "",
+      "value_rank": "",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 3,
+      "unavailable": {
+        "AccessLevel": "BadAttributeIdInvalid",
+        "UserAccessLevel": "BadAttributeIdInvalid"
+      },
+      "errors": []
+    },
+    {
+      "node_id": "i=23658",
+      "browse_name": "SubscribedDataSets",
+      "display_name": "SubscribedDataSets",
+      "node_class": "Object",
+      "data_type": "",
+      "value_rank": "",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 3,
+      "unavailable": {
+        "AccessLevel": "BadAttributeIdInvalid",
+        "UserAccessLevel": "BadAttributeIdInvalid"
+      },
+      "errors": []
+    },
+    {
+      "node_id": "i=25451",
+      "browse_name": "PubSubConfiguration",
+      "display_name": "PubSubConfiguration",
+      "node_class": "Object",
+      "data_type": "",
+      "value_rank": "",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 3,
+      "unavailable": {
+        "AccessLevel": "BadAttributeIdInvalid",
+        "UserAccessLevel": "BadAttributeIdInvalid"
+      },
+      "errors": []
+    },
+    {
+      "node_id": "i=17405",
+      "browse_name": "Status",
+      "display_name": "Status",
+      "node_class": "Object",
+      "data_type": "",
+      "value_rank": "",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 3,
+      "unavailable": {
+        "AccessLevel": "BadAttributeIdInvalid",
+        "UserAccessLevel": "BadAttributeIdInvalid"
+      },
+      "errors": []
+    },
+    {
+      "node_id": "i=17409",
+      "browse_name": "Diagnostics",
+      "display_name": "Diagnostics",
+      "node_class": "Object",
+      "data_type": "",
+      "value_rank": "",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 3,
+      "unavailable": {
+        "AccessLevel": "BadAttributeIdInvalid",
+        "UserAccessLevel": "BadAttributeIdInvalid"
+      },
+      "errors": []
+    },
+    {
+      "node_id": "i=23678",
+      "browse_name": "PubSubCapablities",
+      "display_name": "PubSubCapabilities",
+      "node_class": "Object",
+      "data_type": "",
+      "value_rank": "",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 3,
+      "unavailable": {
+        "AccessLevel": "BadAttributeIdInvalid",
+        "UserAccessLevel": "BadAttributeIdInvalid"
+      },
+      "errors": []
+    },
+    {
+      "node_id": "i=24227",
+      "browse_name": "Communication",
+      "display_name": "Communication",
+      "node_class": "Object",
+      "data_type": "",
+      "value_rank": "",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 3,
+      "unavailable": {
+        "AccessLevel": "BadAttributeIdInvalid",
+        "UserAccessLevel": "BadAttributeIdInvalid"
+      },
+      "errors": []
+    },
+    {
+      "node_id": "i=19378",
+      "browse_name": "Logs",
+      "display_name": "Logs",
+      "node_class": "Object",
+      "data_type": "",
+      "value_rank": "",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 3,
+      "unavailable": {
+        "AccessLevel": "BadAttributeIdInvalid",
+        "UserAccessLevel": "BadAttributeIdInvalid"
+      },
+      "errors": []
+    },
+    {
+      "node_id": "i=16706",
+      "browse_name": "ManagedApplications",
+      "display_name": "ManagedApplications",
+      "node_class": "Object",
+      "data_type": "",
+      "value_rank": "",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 3,
+      "unavailable": {
+        "AccessLevel": "BadAttributeIdInvalid",
+        "UserAccessLevel": "BadAttributeIdInvalid"
+      },
+      "errors": []
+    },
+    {
+      "node_id": "i=29878",
+      "browse_name": "ProvisionableDevice",
+      "display_name": "ProvisionableDevice",
+      "node_class": "Object",
+      "data_type": "",
+      "value_rank": "",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 3,
+      "unavailable": {
+        "AccessLevel": "BadAttributeIdInvalid",
+        "UserAccessLevel": "BadAttributeIdInvalid"
+      },
+      "errors": []
+    },
+    {
+      "node_id": "i=19373",
+      "browse_name": "GetRecords",
+      "display_name": "GetRecords",
+      "node_class": "Method",
+      "data_type": "",
+      "value_rank": "",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 3,
+      "unavailable": {
+        "AccessLevel": "BadAttributeIdInvalid",
+        "UserAccessLevel": "BadAttributeIdInvalid"
+      },
+      "errors": []
+    },
+    {
+      "node_id": "i=19376",
+      "browse_name": "MaxRecords",
+      "display_name": "MaxRecords",
+      "node_class": "Variable",
+      "data_type": "i=7",
+      "value_rank": "-1 (scalar)",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 3,
+      "unavailable": {},
+      "errors": []
+    },
+    {
+      "node_id": "i=19377",
+      "browse_name": "MaxStorageDuration",
+      "display_name": "MaxStorageDuration",
+      "node_class": "Variable",
+      "data_type": "i=290",
+      "value_rank": "-1 (scalar)",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 3,
+      "unavailable": {},
+      "errors": []
+    },
+    {
+      "node_id": "i=19751",
+      "browse_name": "MinimumSeverity",
+      "display_name": "MinimumSeverity",
+      "node_class": "Variable",
+      "data_type": "i=5",
+      "value_rank": "-1 (scalar)",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 3,
+      "unavailable": {},
+      "errors": []
+    },
+    {
+      "node_id": "i=23477",
+      "browse_name": "InputArguments",
+      "display_name": "InputArguments",
+      "node_class": "Variable",
+      "data_type": "i=296",
+      "value_rank": "1 (one dimension)",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 3,
+      "unavailable": {},
+      "errors": []
+    },
+    {
+      "node_id": "i=23478",
+      "browse_name": "OutputArguments",
+      "display_name": "OutputArguments",
+      "node_class": "Variable",
+      "data_type": "i=296",
+      "value_rank": "1 (one dimension)",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 3,
+      "unavailable": {},
+      "errors": []
+    },
+    {
+      "node_id": "i=23485",
+      "browse_name": "FindAlias",
+      "display_name": "FindAlias",
+      "node_class": "Method",
+      "data_type": "",
+      "value_rank": "",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 3,
+      "unavailable": {
+        "AccessLevel": "BadAttributeIdInvalid",
+        "UserAccessLevel": "BadAttributeIdInvalid"
+      },
+      "errors": []
+    },
+    {
+      "node_id": "i=23494",
+      "browse_name": "FindAlias",
+      "display_name": "FindAlias",
+      "node_class": "Method",
+      "data_type": "",
+      "value_rank": "",
+      "namespace_uri": "http://opcfoundation.org/UA/",
+      "depth": 3,
+      "unavailable": {
+        "AccessLevel": "BadAttributeIdInvalid",
+        "UserAccessLevel": "BadAttributeIdInvalid"
+      },
+      "errors": []
+    },
+    {
+      "node_id": "ns=2;i=1",
+      "browse_name": "InputArguments",
+      "display_name": "InputArguments",
+      "node_class": "Variable",
+      "data_type": "i=296",
+      "value_rank": "0 (one or more dimensions)",
+      "namespace_uri": "urn:opcua-workbench:demo",
+      "depth": 3,
+      "unavailable": {},
+      "errors": []
+    },
+    {
+      "node_id": "ns=2;i=2",
+      "browse_name": "OutputArguments",
+      "display_name": "OutputArguments",
+      "node_class": "Variable",
+      "data_type": "i=296",
+      "value_rank": "0 (one or more dimensions)",
+      "namespace_uri": "urn:opcua-workbench:demo",
+      "depth": 3,
+      "unavailable": {},
+      "errors": []
+    },
+    {
+      "node_id": "ns=2;s=Open",
+      "browse_name": "Open",
+      "display_name": "Open",
+      "node_class": "Method",
+      "data_type": "",
+      "value_rank": "",
+      "namespace_uri": "urn:opcua-workbench:demo",
+      "depth": 3,
+      "unavailable": {
+        "AccessLevel": "BadAttributeIdInvalid",
+        "UserAccessLevel": "BadAttributeIdInvalid"
+      },
+      "errors": []
+    },
+    {
+      "node_id": "ns=2;s=Read",
+      "browse_name": "Read",
+      "display_name": "Read",
+      "node_class": "Method",
+      "data_type": "",
+      "value_rank": "",
+      "namespace_uri": "urn:opcua-workbench:demo",
+      "depth": 3,
+      "unavailable": {
+        "AccessLevel": "BadAttributeIdInvalid",
+        "UserAccessLevel": "BadAttributeIdInvalid"
+      },
+      "errors": []
+    },
+    {
+      "node_id": "ns=2;s=Write",
+      "browse_name": "Write",
+      "display_name": "Write",
+      "node_class": "Method",
+      "data_type": "",
+      "value_rank": "",
+      "namespace_uri": "urn:opcua-workbench:demo",
+      "depth": 3,
+      "unavailable": {
+        "AccessLevel": "BadAttributeIdInvalid",
+        "UserAccessLevel": "BadAttributeIdInvalid"
+      },
+      "errors": []
+    },
+    {
+      "node_id": "ns=2;s=Close",
+      "browse_name": "Close",
+      "display_name": "Close",
+      "node_class": "Method",
+      "data_type": "",
+      "value_rank": "",
+      "namespace_uri": "urn:opcua-workbench:demo",
+      "depth": 3,
+      "unavailable": {
+        "AccessLevel": "BadAttributeIdInvalid",
+        "UserAccessLevel": "BadAttributeIdInvalid"
+      },
+      "errors": []
+    },
+    {
+      "node_id": "ns=2;s=EnabledStateId",
+      "browse_name": "Id",
+      "display_name": "Id",
+      "node_class": "Variable",
+      "data_type": "i=1",
+      "value_rank": "-1 (scalar)",
+      "namespace_uri": "urn:opcua-workbench:demo",
+      "depth": 3,
+      "unavailable": {},
+      "errors": []
+    },
+    {
+      "node_id": "ns=2;s=AckedStateId",
+      "browse_name": "Id",
+      "display_name": "Id",
+      "node_class": "Variable",
+      "data_type": "i=1",
+      "value_rank": "-1 (scalar)",
+      "namespace_uri": "urn:opcua-workbench:demo",
+      "depth": 3,
+      "unavailable": {},
+      "errors": []
+    }
+  ],
+  "inaccessible": {},
+  "errors": [],
+  "edges": [
+    {
+      "source": "i=85",
+      "target": "i=31915",
+      "reference_type": "i=35",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=85",
+      "target": "i=2253",
+      "reference_type": "i=35",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=85",
+      "target": "i=23470",
+      "reference_type": "i=35",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=85",
+      "target": "ns=2;s=Line1",
+      "reference_type": "i=35",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=85",
+      "target": "ns=2;s=DeviceConfig",
+      "reference_type": "i=35",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=85",
+      "target": "ns=2;s=DemoAlarm",
+      "reference_type": "i=35",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=2253",
+      "target": "i=2254",
+      "reference_type": "i=46",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=2253",
+      "target": "i=2255",
+      "reference_type": "i=46",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=2253",
+      "target": "i=15004",
+      "reference_type": "i=46",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=2253",
+      "target": "i=2256",
+      "reference_type": "i=47",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=2253",
+      "target": "i=2267",
+      "reference_type": "i=46",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=2253",
+      "target": "i=2994",
+      "reference_type": "i=46",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=2253",
+      "target": "i=12885",
+      "reference_type": "i=46",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=2253",
+      "target": "i=17634",
+      "reference_type": "i=46",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=2253",
+      "target": "i=2268",
+      "reference_type": "i=47",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=2253",
+      "target": "i=2274",
+      "reference_type": "i=47",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=2253",
+      "target": "i=2295",
+      "reference_type": "i=47",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=2253",
+      "target": "i=2296",
+      "reference_type": "i=47",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=2253",
+      "target": "i=11715",
+      "reference_type": "i=47",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=2253",
+      "target": "i=11492",
+      "reference_type": "i=47",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=2253",
+      "target": "i=12873",
+      "reference_type": "i=47",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=2253",
+      "target": "i=12749",
+      "reference_type": "i=47",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=2253",
+      "target": "i=12886",
+      "reference_type": "i=47",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=2253",
+      "target": "i=17594",
+      "reference_type": "i=47",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=2253",
+      "target": "i=32530",
+      "reference_type": "i=35",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=2253",
+      "target": "i=32637",
+      "reference_type": "i=35",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=2253",
+      "target": "i=32754",
+      "reference_type": "i=35",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=2253",
+      "target": "i=12637",
+      "reference_type": "i=47",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=2253",
+      "target": "i=14443",
+      "reference_type": "i=47",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=2253",
+      "target": "i=24226",
+      "reference_type": "i=47",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=2253",
+      "target": "i=19372",
+      "reference_type": "i=47",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=23470",
+      "target": "i=23476",
+      "reference_type": "i=47",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=23470",
+      "target": "i=32852",
+      "reference_type": "i=46",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=23470",
+      "target": "i=23479",
+      "reference_type": "i=35",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=23470",
+      "target": "i=23488",
+      "reference_type": "i=35",
+      "reference_type_name": ""
+    },
+    {
+      "source": "ns=2;s=Line1",
+      "target": "ns=2;s=Temperature",
+      "reference_type": "i=47",
+      "reference_type_name": ""
+    },
+    {
+      "source": "ns=2;s=Line1",
+      "target": "ns=2;s=Speed",
+      "reference_type": "i=47",
+      "reference_type_name": ""
+    },
+    {
+      "source": "ns=2;s=Line1",
+      "target": "ns=2;s=Pressure",
+      "reference_type": "i=47",
+      "reference_type_name": ""
+    },
+    {
+      "source": "ns=2;s=Line1",
+      "target": "ns=2;s=Samples",
+      "reference_type": "i=47",
+      "reference_type_name": ""
+    },
+    {
+      "source": "ns=2;s=Line1",
+      "target": "ns=2;s=HistoryValue",
+      "reference_type": "i=47",
+      "reference_type_name": ""
+    },
+    {
+      "source": "ns=2;s=Line1",
+      "target": "ns=2;s=Setpoint",
+      "reference_type": "i=47",
+      "reference_type_name": ""
+    },
+    {
+      "source": "ns=2;s=Line1",
+      "target": "ns=2;s=AddToSetpoint",
+      "reference_type": "i=47",
+      "reference_type_name": ""
+    },
+    {
+      "source": "ns=2;s=DeviceConfig",
+      "target": "ns=2;s=Size",
+      "reference_type": "i=46",
+      "reference_type_name": ""
+    },
+    {
+      "source": "ns=2;s=DeviceConfig",
+      "target": "ns=2;s=OpenCount",
+      "reference_type": "i=46",
+      "reference_type_name": ""
+    },
+    {
+      "source": "ns=2;s=DeviceConfig",
+      "target": "ns=2;s=Name",
+      "reference_type": "i=46",
+      "reference_type_name": ""
+    },
+    {
+      "source": "ns=2;s=DeviceConfig",
+      "target": "ns=2;s=DeviceFile",
+      "reference_type": "i=47",
+      "reference_type_name": ""
+    },
+    {
+      "source": "ns=2;s=DemoAlarm",
+      "target": "ns=2;s=EnabledState",
+      "reference_type": "i=47",
+      "reference_type_name": ""
+    },
+    {
+      "source": "ns=2;s=DemoAlarm",
+      "target": "ns=2;s=AckedState",
+      "reference_type": "i=47",
+      "reference_type_name": ""
+    },
+    {
+      "source": "ns=2;s=DemoAlarm",
+      "target": "ns=2;s=Retain",
+      "reference_type": "i=46",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=2256",
+      "target": "i=2257",
+      "reference_type": "i=47",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=2256",
+      "target": "i=2258",
+      "reference_type": "i=47",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=2256",
+      "target": "i=2259",
+      "reference_type": "i=47",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=2256",
+      "target": "i=2260",
+      "reference_type": "i=47",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=2256",
+      "target": "i=2992",
+      "reference_type": "i=47",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=2256",
+      "target": "i=2993",
+      "reference_type": "i=47",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=2268",
+      "target": "i=2269",
+      "reference_type": "i=46",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=2268",
+      "target": "i=2271",
+      "reference_type": "i=46",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=2268",
+      "target": "i=2272",
+      "reference_type": "i=46",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=2268",
+      "target": "i=2735",
+      "reference_type": "i=46",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=2268",
+      "target": "i=2736",
+      "reference_type": "i=46",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=2268",
+      "target": "i=2737",
+      "reference_type": "i=46",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=2268",
+      "target": "i=3704",
+      "reference_type": "i=46",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=2268",
+      "target": "i=11702",
+      "reference_type": "i=46",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=2268",
+      "target": "i=11703",
+      "reference_type": "i=46",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=2268",
+      "target": "i=12911",
+      "reference_type": "i=46",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=2268",
+      "target": "i=11704",
+      "reference_type": "i=47",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=2268",
+      "target": "i=2996",
+      "reference_type": "i=47",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=2268",
+      "target": "i=2997",
+      "reference_type": "i=47",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=2268",
+      "target": "i=24095",
+      "reference_type": "i=46",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=2268",
+      "target": "i=24096",
+      "reference_type": "i=46",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=2268",
+      "target": "i=24097",
+      "reference_type": "i=46",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=2268",
+      "target": "i=24098",
+      "reference_type": "i=46",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=2268",
+      "target": "i=24104",
+      "reference_type": "i=46",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=2268",
+      "target": "i=24099",
+      "reference_type": "i=46",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=2268",
+      "target": "i=24100",
+      "reference_type": "i=46",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=2268",
+      "target": "i=31916",
+      "reference_type": "i=46",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=2268",
+      "target": "i=24101",
+      "reference_type": "i=46",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=2268",
+      "target": "i=15606",
+      "reference_type": "i=47",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=2268",
+      "target": "i=11192",
+      "reference_type": "i=47",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=2274",
+      "target": "i=2275",
+      "reference_type": "i=47",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=2274",
+      "target": "i=2289",
+      "reference_type": "i=47",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=2274",
+      "target": "i=2290",
+      "reference_type": "i=47",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=2274",
+      "target": "i=3706",
+      "reference_type": "i=47",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=2274",
+      "target": "i=2294",
+      "reference_type": "i=46",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=2296",
+      "target": "i=3709",
+      "reference_type": "i=46",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=2296",
+      "target": "i=11313",
+      "reference_type": "i=46",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=11715",
+      "target": "i=15957",
+      "reference_type": "i=47",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=11492",
+      "target": "i=11493",
+      "reference_type": "i=46",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=11492",
+      "target": "i=11494",
+      "reference_type": "i=46",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=12873",
+      "target": "i=12874",
+      "reference_type": "i=46",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=12749",
+      "target": "i=12750",
+      "reference_type": "i=46",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=12749",
+      "target": "i=12751",
+      "reference_type": "i=46",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=12886",
+      "target": "i=12887",
+      "reference_type": "i=46",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=32637",
+      "target": "i=32643",
+      "reference_type": "i=47",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=32637",
+      "target": "i=32644",
+      "reference_type": "i=46",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=32637",
+      "target": "i=32645",
+      "reference_type": "i=46",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=32637",
+      "target": "i=32646",
+      "reference_type": "i=46",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=32637",
+      "target": "i=32647",
+      "reference_type": "i=46",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=32637",
+      "target": "i=32648",
+      "reference_type": "i=46",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=32637",
+      "target": "i=32649",
+      "reference_type": "i=46",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=32637",
+      "target": "i=32650",
+      "reference_type": "i=46",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=32637",
+      "target": "i=32656",
+      "reference_type": "i=46",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=32637",
+      "target": "i=32682",
+      "reference_type": "i=46",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=32637",
+      "target": "i=32752",
+      "reference_type": "i=46",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=32637",
+      "target": "i=32753",
+      "reference_type": "i=46",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=32637",
+      "target": "i=32638",
+      "reference_type": "i=47",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=32754",
+      "target": "i=32755",
+      "reference_type": "i=47",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=32754",
+      "target": "i=32756",
+      "reference_type": "i=46",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=32754",
+      "target": "i=32757",
+      "reference_type": "i=46",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=12637",
+      "target": "i=25706",
+      "reference_type": "i=46",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=12637",
+      "target": "i=25725",
+      "reference_type": "i=46",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=12637",
+      "target": "i=25707",
+      "reference_type": "i=46",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=12637",
+      "target": "i=12710",
+      "reference_type": "i=46",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=12637",
+      "target": "i=12639",
+      "reference_type": "i=46",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=12637",
+      "target": "i=12640",
+      "reference_type": "i=46",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=12637",
+      "target": "i=12641",
+      "reference_type": "i=46",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=12637",
+      "target": "i=23597",
+      "reference_type": "i=46",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=12637",
+      "target": "i=13737",
+      "reference_type": "i=47",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=12637",
+      "target": "i=12740",
+      "reference_type": "i=47",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=12637",
+      "target": "i=25708",
+      "reference_type": "i=47",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=12637",
+      "target": "i=12737",
+      "reference_type": "i=47",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=12637",
+      "target": "i=12777",
+      "reference_type": "i=47",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=12637",
+      "target": "i=25709",
+      "reference_type": "i=47",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=12637",
+      "target": "i=14053",
+      "reference_type": "i=47",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=12637",
+      "target": "i=32336",
+      "reference_type": "i=47",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=12637",
+      "target": "i=15892",
+      "reference_type": "i=47",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=12637",
+      "target": "i=18155",
+      "reference_type": "i=47",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=12637",
+      "target": "i=17732",
+      "reference_type": "i=47",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=12637",
+      "target": "i=24290",
+      "reference_type": "i=47",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=14443",
+      "target": "i=15215",
+      "reference_type": "i=47",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=14443",
+      "target": "i=15440",
+      "reference_type": "i=47",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=14443",
+      "target": "i=15443",
+      "reference_type": "i=47",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=14443",
+      "target": "i=25440",
+      "reference_type": "i=47",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=14443",
+      "target": "i=17364",
+      "reference_type": "i=47",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=14443",
+      "target": "i=17366",
+      "reference_type": "i=47",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=14443",
+      "target": "i=17369",
+      "reference_type": "i=47",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=14443",
+      "target": "i=23685",
+      "reference_type": "i=47",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=14443",
+      "target": "i=17481",
+      "reference_type": "i=46",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=14443",
+      "target": "i=25480",
+      "reference_type": "i=46",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=14443",
+      "target": "i=25481",
+      "reference_type": "i=46",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=14443",
+      "target": "i=32403",
+      "reference_type": "i=46",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=14443",
+      "target": "i=32404",
+      "reference_type": "i=46",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=14443",
+      "target": "i=17371",
+      "reference_type": "i=47",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=14443",
+      "target": "i=23658",
+      "reference_type": "i=47",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=14443",
+      "target": "i=25451",
+      "reference_type": "i=47",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=14443",
+      "target": "i=17405",
+      "reference_type": "i=47",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=14443",
+      "target": "i=17409",
+      "reference_type": "i=47",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=14443",
+      "target": "i=23678",
+      "reference_type": "i=47",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=24226",
+      "target": "i=24227",
+      "reference_type": "i=35",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=24226",
+      "target": "i=19378",
+      "reference_type": "i=35",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=24226",
+      "target": "i=16706",
+      "reference_type": "i=35",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=24226",
+      "target": "i=29878",
+      "reference_type": "i=35",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=19372",
+      "target": "i=19373",
+      "reference_type": "i=47",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=19372",
+      "target": "i=19376",
+      "reference_type": "i=46",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=19372",
+      "target": "i=19377",
+      "reference_type": "i=46",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=19372",
+      "target": "i=19751",
+      "reference_type": "i=46",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=23476",
+      "target": "i=23477",
+      "reference_type": "i=46",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=23476",
+      "target": "i=23478",
+      "reference_type": "i=46",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=23479",
+      "target": "i=23485",
+      "reference_type": "i=47",
+      "reference_type_name": ""
+    },
+    {
+      "source": "i=23488",
+      "target": "i=23494",
+      "reference_type": "i=47",
+      "reference_type_name": ""
+    },
+    {
+      "source": "ns=2;s=AddToSetpoint",
+      "target": "ns=2;i=1",
+      "reference_type": "i=46",
+      "reference_type_name": ""
+    },
+    {
+      "source": "ns=2;s=AddToSetpoint",
+      "target": "ns=2;i=2",
+      "reference_type": "i=46",
+      "reference_type_name": ""
+    },
+    {
+      "source": "ns=2;s=DeviceFile",
+      "target": "ns=2;s=Open",
+      "reference_type": "i=47",
+      "reference_type_name": ""
+    },
+    {
+      "source": "ns=2;s=DeviceFile",
+      "target": "ns=2;s=Read",
+      "reference_type": "i=47",
+      "reference_type_name": ""
+    },
+    {
+      "source": "ns=2;s=DeviceFile",
+      "target": "ns=2;s=Write",
+      "reference_type": "i=47",
+      "reference_type_name": ""
+    },
+    {
+      "source": "ns=2;s=DeviceFile",
+      "target": "ns=2;s=Close",
+      "reference_type": "i=47",
+      "reference_type_name": ""
+    },
+    {
+      "source": "ns=2;s=EnabledState",
+      "target": "ns=2;s=EnabledStateId",
+      "reference_type": "i=46",
+      "reference_type_name": ""
+    },
+    {
+      "source": "ns=2;s=AckedState",
+      "target": "ns=2;s=AckedStateId",
+      "reference_type": "i=46",
+      "reference_type_name": ""
+    }
+  ]
+}

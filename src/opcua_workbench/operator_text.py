@@ -16,19 +16,13 @@ EQUIPMENT_WARNING = (
 GUARDED_SURFACE_NOTE = (
     "This build changes a device only through the guarded Write & call page, the Sequences page and "
     "the Node management page: enable \"Allow guarded operations\" in Settings, preview or dry-run "
-    "first, then confirm. Each send is one request, never retried and never rolled back. Explicit "
-    "restore, file transfers and the headless write commands are not built yet."
+    "first, then confirm. Each send is one request, never retried and never rolled back. A device "
+    "file is read and written through one bounded sequence of FileType method calls: a read stores "
+    "nothing, a write is guarded here. An explicit restore writes back a value this client read "
+    "before a write as one more confirmed write; nothing is restored automatically. The same "
+    "guarded sends exist as headless commands (opcua-wb-write, opcua-wb-nodes, opcua-wb-file and "
+    "opcua-wb-sequence), and each one needs --confirm and that same master enable."
 )
-
-NOT_BUILT_PREFIX = "Not built in this version"
-
-
-def not_built_notice(activity_title: str, phase: str) -> str:
-    """Honest placeholder text for an activity whose phase has not landed."""
-    return (
-        f"{NOT_BUILT_PREFIX}: {activity_title} arrives with {phase}. "
-        "The activity is shown so the navigation is complete, but it has no working controls yet."
-    )
 
 
 def connection_failure_text(endpoint_url: str, detail: str) -> str:
@@ -42,6 +36,32 @@ def discovery_empty_text(endpoint_url: str) -> str:
     return (
         f"{endpoint_url} returned an empty endpoint list. "
         "The server is reachable but advertises no endpoint this client can select."
+    )
+
+
+def certificate_approval_text(endpoint_url: str, fingerprint: str) -> str:
+    """What approving one server certificate does, and what it does not do."""
+    return (
+        f"The secure endpoint {endpoint_url} presented the server certificate below "
+        f"(SHA-256 {fingerprint or 'not advertised'}). Approving it stores this fingerprint in this "
+        "machine's trust store and connects with exactly these bytes; nothing is fetched or "
+        "trusted automatically. An approval is for this one certificate: a different certificate "
+        "is asked about again, even for the same endpoint."
+    )
+
+
+def certificate_unreadable_text(fingerprint: str) -> str:
+    return (
+        f"The server advertised a certificate (SHA-256 {fingerprint or 'not advertised'}) that this "
+        "client could not read, so it cannot show you what you would approve. Refusing is the safe "
+        "choice: nothing is trusted that could not be shown."
+    )
+
+
+def certificate_not_advertised_text(endpoint_url: str) -> str:
+    return (
+        f"The secure endpoint {endpoint_url} advertised no server certificate to approve, so this "
+        "client cannot connect securely to it. Nothing was connected."
     )
 
 
@@ -77,8 +97,8 @@ def guarded_operations_disabled_text() -> str:
     """Why the send controls are off, and where the operator turns them on."""
     return (
         f"Guarded operations are off: enable \"{GUARDED_SETTING_NAME}\" in Settings to send the "
-        "value, method call or metadata change you preview here. Previews stay available and send "
-        "nothing."
+        "value, method call, metadata change or device file you preview here. Previews and a "
+        "device-file read stay available and send nothing."
     )
 
 
@@ -168,6 +188,21 @@ def write_value_confirmation(node_id: str, current_text: str, new_text: str) -> 
     )
 
 
+def restore_confirmation(
+    node_id: str, previous_text: str, current_text: str, read_at: str
+) -> str:
+    """State exactly which value one explicit restore writes back, and its limits."""
+    current = current_text if current_text else "a value this client did not read"
+    when = f" read at {read_at}" if read_at else " read before the write"
+    return (
+        f"Write the value {previous_text!r} back to {node_id} (currently {current})?\n\n"
+        f"That is the value this client{when}; this restore is an ordinary write of it, sent "
+        "once, and it cannot be undone either. Nothing is restored automatically: if you do not "
+        "confirm it, the node keeps the value it holds now, and a read-back is evidence, not "
+        "proof that the device keeps the restored value."
+    )
+
+
 def metadata_write_confirmation(
     node_id: str, attribute: str, current_text: str, new_text: str
 ) -> str:
@@ -188,4 +223,23 @@ def method_call_confirmation(object_id: str, method_id: str, arguments: str) -> 
         f"Call the method {method_id} on {object_id} with {given}?\n\n"
         "A method call can start, stop or reset equipment. This client sends it once and cannot "
         "undo or recall it; a lost answer does not mean the method did not run."
+    )
+
+
+def file_write_confirmation(
+    node_id: str, size: int, sha256: str, read_back_bytes: int
+) -> str:
+    """State exactly what one device-file write replaces, and what it cannot undo."""
+    back = (
+        f" Afterwards this client reads at most {read_back_bytes} byte(s) back and compares them."
+        if read_back_bytes
+        else " The write cannot be read back, so nothing is claimed about what the device kept."
+    )
+    return (
+        f"Write {size} byte(s) to the device file {node_id} (sha256 {sha256[:16]}…)?\n\n"
+        "Writing a device file replaces its content: this client opens it with Write and "
+        "EraseExisting, so an older, longer file cannot leave its tail behind. The content is sent "
+        "once, chunk by chunk, and cannot be undone; a device that refuses a chunk leaves the file "
+        f"in a state this client reports as unknown.{back} A read-back is evidence, not proof that "
+        "the device keeps the file."
     )

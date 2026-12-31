@@ -1,0 +1,79 @@
+name: Release
+
+# Push a tag such as v0.1.0 to build both platform bundles, smoke-test them and
+# attach them to a GitHub Release. The tag must match `version` in
+# pyproject.toml, and the release job never runs when the version guard fails.
+# Building the bundles for a tag is the only automated publishing step; no
+# automated operation targets a device.
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: ${{ matrix.platform }}
+    runs-on: ${{ matrix.runs-on }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: linux-x64
+            runs-on: ubuntu-22.04
+          - platform: windows-x64
+            runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ./.github/actions/build-bundles
+        with:
+          platform: ${{ matrix.platform }}
+
+      - uses: ./.github/actions/smoke-bundles
+
+      - name: Upload artefacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: opcua-workbench-${{ matrix.platform }}
+          path: artefacts/*.zip
+          if-no-files-found: error
+
+  release:
+    name: Attach bundles to the release
+    needs: build
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Tag must match the project version
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="${GITHUB_REF_NAME#v}"
+          version="$(sed -n 's/^version = "\(.*\)"/\1/p' pyproject.toml | head -n1)"
+          if [ -z "$version" ]; then
+            echo "::error::could not read the version from pyproject.toml"
+            exit 1
+          fi
+          if [ "$tag" != "$version" ]; then
+            echo "::error::tag $GITHUB_REF_NAME does not match the project version $version"
+            exit 1
+          fi
+
+      - uses: actions/download-artifact@v8
+        with:
+          path: artefacts
+          merge-multiple: true
+
+      - uses: softprops/action-gh-release@v3
+        with:
+          files: artefacts/*.zip
+          fail_on_unmatched_files: true
+          generate_release_notes: true

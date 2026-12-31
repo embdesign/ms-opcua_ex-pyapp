@@ -1,8 +1,8 @@
 """Activities of the workbench navigation.
 
-The list is the contract for the activity bar. An activity whose phase has not
-landed still appears (navigation stays complete) but its page states exactly what
-is missing.
+The list is the contract for the activity bar: id, title, the one-letter label and
+whether the activity hosts editors. Every activity listed here has a real page;
+no activity carries a delivery-phase name, because an operator sees these titles.
 """
 
 from __future__ import annotations
@@ -15,19 +15,18 @@ class ActivitySpec:
     id: str
     title: str
     short: str
-    phase: str
     supports_editors: bool = False
 
 
 ACTIVITIES: tuple[ActivitySpec, ...] = (
-    ActivitySpec("sessions", "Sessions", "S", "Phase 1"),
-    ActivitySpec("address_space", "Address space", "A", "Phase 1", supports_editors=True),
-    ActivitySpec("write", "Write & call", "W", "Phase 5"),
-    ActivitySpec("nodes", "Node management", "N", "Phase 5"),
-    ActivitySpec("recordings", "Recordings", "R", "Phase 4", supports_editors=True),
-    ActivitySpec("sequences", "Sequences", "Q", "Phase 5", supports_editors=True),
-    ActivitySpec("compare", "Compare", "C", "Phase 2", supports_editors=True),
-    ActivitySpec("settings", "Settings", "G", "Phase 1"),
+    ActivitySpec("sessions", "Sessions", "S"),
+    ActivitySpec("address_space", "Address space", "A", supports_editors=True),
+    ActivitySpec("write", "Write & call", "W"),
+    ActivitySpec("nodes", "Node management", "N"),
+    ActivitySpec("recordings", "Recordings", "R", supports_editors=True),
+    ActivitySpec("sequences", "Sequences", "Q", supports_editors=True),
+    ActivitySpec("compare", "Compare", "C", supports_editors=True),
+    ActivitySpec("settings", "Settings", "G"),
 )
 
 DEFAULT_ACTIVITY = "sessions"

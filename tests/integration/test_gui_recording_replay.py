@@ -4,12 +4,15 @@ from __future__ import annotations
 
 import json
 import sqlite3
+from datetime import UTC, datetime
 
 from opcua_workbench.config import AppSettings, TrustStore
 from opcua_workbench.gui.async_runner import AsyncRunner
 from opcua_workbench.gui.pages.recording_page import REPLAY_SPEEDS, RecordingPage
 from opcua_workbench.gui.session_manager import SessionManager
+from opcua_workbench.models import MonitorSample
 from opcua_workbench.recording import EXPORT_FORMAT, RecordingStore, ValueRow
+from opcua_workbench.recording import store as store_module
 
 from .gui_support import pump_until
 
@@ -139,6 +142,66 @@ def test_the_export_buttons_write_the_coverage_document(qapp, tmp_path, monkeypa
         assert pump_until(
             qapp, lambda: "The export failed" in page.status_label.text(), 30
         ), page.status_label.text()
+    finally:
+        page.shutdown()
+        page.deleteLater()
+        manager.shutdown()
+        runner.stop()
+        qapp.processEvents()
+
+
+def test_the_page_reports_a_writer_that_stopped_on_a_full_disk(qapp, tmp_path, monkeypatch) -> None:
+    """A failed write is named on the page and the page stops claiming to record."""
+    target = tmp_path / "full.db"
+    real_connect = store_module.connect
+
+    class _DiskFull:
+        def __init__(self, real):
+            self._real = real
+
+        def execute(self, sql, *args):
+            if "COMMIT" in sql:
+                raise sqlite3.OperationalError("database or disk is full")
+            return self._real.execute(sql, *args)
+
+        def executemany(self, sql, rows):
+            return self._real.executemany(sql, rows)
+
+        def close(self):
+            self._real.close()
+
+        def __getattr__(self, name):
+            return getattr(self._real, name)
+
+    monkeypatch.setattr(store_module, "connect", lambda path: _DiskFull(real_connect(path)))
+    runner = AsyncRunner()
+    runner.start()
+    manager = SessionManager(runner=runner, trust_store=TrustStore(tmp_path / "trust.json"))
+    page = _page(tmp_path, runner, manager, target)
+    try:
+        assert page.start() is True
+        # The transition row start() writes is already enough for the writer to
+        # fail, so the session may have stopped before this sample is offered and
+        # the page's live tap is gone (a failed store offers none).
+        recording = page.recording
+        assert recording is not None
+        recording.tap.note_value(
+            MonitorSample(
+                node_id="ns=2;s=Temperature",
+                value_text="21.5",
+                status="Good",
+                received_at=datetime(2026, 12, 31, tzinfo=UTC),
+            )
+        )
+        assert page.tap() is None or page.is_recording()
+        assert pump_until(qapp, lambda: "the writer stopped" in page.counts_label.text(), 15), (
+            page.counts_label.text()
+        )
+        assert "database or disk is full" in page.counts_label.text()
+        assert "The recording stopped writing full.db" in page.status_label.text()
+        assert "nothing more will be added" in page.status_label.text()
+        assert not page.is_recording(), "a failed writer is not a running recording"
+        assert page.start_button.isEnabled() and not page.stop_button.isEnabled()
     finally:
         page.shutdown()
         page.deleteLater()

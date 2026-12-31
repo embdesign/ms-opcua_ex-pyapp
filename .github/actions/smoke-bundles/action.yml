@@ -1,0 +1,70 @@
+name: Smoke test the bundles
+description: >-
+  Check what a built bundle claims about itself: the version the frozen build
+  reports must be the version in pyproject.toml, the headless bundles must read
+  a committed snapshot and compare it with itself offline, and the windowed
+  bundle must start and leave through --self-check.
+
+runs:
+  using: composite
+  steps:
+    - name: Console bundles and the offline comparison
+      shell: bash
+      run: |
+        set -euo pipefail
+        exe=""
+        if [ "${RUNNER_OS:-}" = "Windows" ]; then exe=".exe"; fi
+        exporter="dist/pyinstaller/opcua-wb-export/opcua-wb-export${exe}"
+        compare="dist/pyinstaller/opcua-wb-compare/opcua-wb-compare${exe}"
+
+        "$exporter" --version
+        "$exporter" --help > /dev/null
+        "$compare" --version
+        "$compare" --help > /dev/null
+
+        # The distribution metadata is embedded in the bundle: a frozen build
+        # that fell back to "0.0.0+unknown" would pass --version and lie.
+        expected="$(sed -n 's/^version = "\(.*\)"/\1/p' pyproject.toml | head -n1)"
+        if [ -z "$expected" ]; then
+          echo "::error::could not read the version from pyproject.toml"
+          exit 1
+        fi
+        for reported in "$("$exporter" --version)" "$("$compare" --version)"; do
+          case "$reported" in
+            *"$expected") ;;
+            *)
+              echo "::error::a bundle reported '$reported', expected version $expected"
+              exit 1
+              ;;
+          esac
+        done
+
+        # Offline comparison: the committed sample against itself must exit 0.
+        # This proves the frozen build can read a JSON snapshot and a NodeSet2
+        # document and run the comparison without Python, a server or a display.
+        "$compare" --reference examples/demo-address-space.json \
+          --candidate examples/demo-address-space.json > /dev/null
+        "$compare" --reference examples/demo-nodeset2.xml \
+          --candidate examples/demo-nodeset2.xml > /dev/null
+
+    - name: The windowed bundle starts and shuts down (--self-check)
+      shell: bash
+      run: |
+        set -euo pipefail
+        exe=""
+        if [ "${RUNNER_OS:-}" = "Windows" ]; then exe=".exe"; fi
+        export QT_QPA_PLATFORM=offscreen
+        ./dist/pyinstaller/opcua-workbench/opcua-workbench${exe} --self-check
+
+    - name: The windowed bundle reports the project version
+      if: runner.os == 'Linux'
+      shell: bash
+      run: |
+        set -euo pipefail
+        expected="$(sed -n 's/^version = "\(.*\)"/\1/p' pyproject.toml | head -n1)"
+        reported="$(./dist/pyinstaller/opcua-workbench/opcua-workbench --version)"
+        echo "bundled GUI reports: $reported"
+        if [ "$reported" != "$expected" ]; then
+          echo "::error::the GUI bundle reported '$reported', expected $expected"
+          exit 1
+        fi

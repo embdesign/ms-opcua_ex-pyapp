@@ -67,6 +67,9 @@ class WritePreview:
 
     ``problem`` is set when the text could not be typed for this node; in that case
     nothing may be sent and :func:`write_service.send_prepared_write` raises instead.
+    ``current_text`` is the value the node held when the preview read it, as display
+    text; ``restorable_text`` is the same value as text this build can type back, and
+    is empty when it cannot be represented that way.
     """
 
     node_id: str
@@ -76,6 +79,7 @@ class WritePreview:
     typed_name: str
     new_text: str
     current_text: str = ""
+    restorable_text: str = ""
     is_array: bool = False
     problem: str = ""
     warnings: tuple[str, ...] = field(default_factory=tuple)
@@ -127,6 +131,41 @@ class WriteResult:
 
 #: Metadata attributes this build can write (Value is the separate value write).
 METADATA_ATTRIBUTES: tuple[str, ...] = ("Description", "DisplayName", "BrowseName")
+
+
+@dataclass(frozen=True, slots=True)
+class RestorePreview:
+    """One **explicit** restore: writing back a value this client read before a write.
+
+    A restore is not a second write path: ``write`` is the same :class:`WritePreview`,
+    typed from the node's own DataType and sent by the same single sender. It exists so
+    "put the previous value back" is never automatic and never a second implementation.
+    ``previous_source`` says when the value was read; a value that no longer types for
+    the node comes back with a ``problem`` and cannot be sent.
+    """
+
+    node_id: str
+    previous_text: str
+    write: WritePreview
+    previous_source: str = ""
+
+    @property
+    def can_send(self) -> bool:
+        return self.write.can_send
+
+    @property
+    def problem(self) -> str:
+        return self.write.problem
+
+    def describe(self) -> str:
+        origin = f" (read {self.previous_source})" if self.previous_source else ""
+        head = f"Restore {self.node_id} to {self.previous_text!r}{origin}"
+        if self.problem:
+            return f"{head}: {self.problem}"
+        detail = f"{head} as {self.write.typed_name}"
+        if self.write.current_text:
+            detail += f", currently {self.write.current_text}"
+        return detail
 
 
 @dataclass(frozen=True, slots=True)
@@ -246,13 +285,19 @@ class CallPreview:
 
 @dataclass(frozen=True, slots=True)
 class CallResult:
-    """What one method call answered, including any output arguments."""
+    """What one method call answered, including any output arguments.
+
+    ``outputs`` is the display text of each output argument and may be truncated;
+    ``output_payloads`` holds the server's own plain values for a caller that needs the
+    bytes (a ``FileType`` read), never an ``asyncua`` object.
+    """
 
     object_id: str
     method_id: str
     outcome: CallOutcome
     status: str
     outputs: tuple[str, ...] = ()
+    output_payloads: tuple[object, ...] = ()
     authority: str = ""
     notes: tuple[str, ...] = ()
 
@@ -282,6 +327,7 @@ __all__ = [
     "OUTCOME_UNKNOWN",
     "REFUSED",
     "WRITTEN",
+    "RestorePreview",
     "WriteAuthority",
     "WriteOutcome",
     "WritePreview",

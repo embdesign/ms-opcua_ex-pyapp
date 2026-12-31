@@ -153,6 +153,7 @@ class RecordingPage(QWidget):
         self._context: SessionContext | None = None
         self._recording: RecordingSession | None = None
         self._last_stats = ""
+        self._failure_reported = False
 
         notice = TabNotice(SUMMARY, DETAIL, self)
 
@@ -311,6 +312,7 @@ class RecordingPage(QWidget):
             self._set_status(f"The recording could not be started: {exc}")
             return False
         self._recording = recording
+        self._failure_reported = False
         self._timer.start()
         self._refresh_controls()
         self._set_status(
@@ -530,8 +532,30 @@ class RecordingPage(QWidget):
             f"{stats.committed} row(s) committed, {stats.dropped} dropped, "
             f"{stats.batches} batch(es), {stats.gaps} gap(s) of {stats.offered} offered"
         )
+        if stats.failed:
+            self._last_stats += f" · the writer stopped: {stats.failure}"
+            self._report_writer_failure(recording, stats.committed, stats.dropped, stats.failure)
         self.counts_label.setText(self._last_stats)
         self.gaps_view.setPlainText(self._read_gaps(recording.path))
+
+    def _report_writer_failure(
+        self, recording: RecordingSession, committed: int, dropped: int, failure: str
+    ) -> None:
+        """Say once that the writer stopped and stop claiming to be recording.
+
+        The rows already committed stay in the file; nothing after the failure was
+        written, and the page must not look like a running recording.
+        """
+        if self._failure_reported:
+            return
+        self._failure_reported = True
+        self._timer.stop()
+        self._refresh_controls()
+        self._set_status(
+            f"The recording stopped writing {recording.path.name}: {failure}. "
+            f"{committed} row(s) were committed before that and {dropped} were not written; "
+            "nothing more will be added to the file."
+        )
 
     def _read_gaps(self, path: Path) -> str:
         try:

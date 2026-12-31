@@ -27,6 +27,16 @@ from .condition import (
 )
 from .discovery import DiscoveryResult, EndpointInfo, ServerApplication
 from .event import STANDARD_EVENT_FIELDS, EventConfig, EventRecord
+from .files import (
+    DOWNLOADED,
+    FILE_OUTCOME_TEXT,
+    INCOMPLETE,
+    UPLOADED,
+    DeviceFileRead,
+    DeviceFileWritePreview,
+    DeviceFileWriteResult,
+    FileOutcome,
+)
 from .graph import BrowseOptions, ChildEntry, NodeAttribute, NodeDetails, clean_node_id
 from .history import HistoryQuery, HistoryResult, HistorySample, default_history_query
 from .layout import LayoutDocument
@@ -60,6 +70,7 @@ from .writes import (
     CallResult,
     MetadataPreview,
     MetadataResult,
+    RestorePreview,
     WriteAuthority,
     WriteOutcome,
     WritePreview,
@@ -86,6 +97,14 @@ __all__ = [
     "NodeOutcome",
     "CHECK_STATUSES",
     "COMPARISON_KINDS",
+    "DOWNLOADED",
+    "FILE_OUTCOME_TEXT",
+    "INCOMPLETE",
+    "UPLOADED",
+    "DeviceFileRead",
+    "DeviceFileWritePreview",
+    "DeviceFileWriteResult",
+    "FileOutcome",
     "CONDITION_RETAIN_PROPERTY",
     "CONDITION_STATE_COMPONENTS",
     "CallOutcome",
@@ -130,6 +149,7 @@ __all__ = [
     "OUTCOME_UNKNOWN",
     "PASSED",
     "REFUSED",
+    "RestorePreview",
     "ServerApplication",
     "ServerStatusSnapshot",
     "SessionState",

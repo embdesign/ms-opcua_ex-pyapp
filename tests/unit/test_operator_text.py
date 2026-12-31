@@ -5,17 +5,18 @@ from __future__ import annotations
 from opcua_workbench import operator_text
 
 
-def test_not_built_notice_names_the_activity_and_phase() -> None:
-    text = operator_text.not_built_notice("Recordings", "Phase 4")
-    assert "Recordings" in text
-    assert "Phase 4" in text
-    assert "no working controls" in text
-
-
 def test_unknown_outcome_is_never_called_a_failure() -> None:
     text = operator_text.outcome_unknown_text("the write")
     assert "unknown" in text
     assert "failed" not in text
+
+
+def test_the_guarded_surface_note_names_the_headless_commands() -> None:
+    note = operator_text.GUARDED_SURFACE_NOTE
+    for command in ("opcua-wb-write", "opcua-wb-nodes", "opcua-wb-file", "opcua-wb-sequence"):
+        assert command in note
+    assert "not built" not in note
+    assert "Phase" not in note
 
 
 def test_equipment_warning_states_irreversibility() -> None:
@@ -93,3 +94,58 @@ def test_the_node_management_texts_name_the_guard_the_children_and_no_rollback()
     assert "cannot be undone" in with_children
     assert "no child nodes" in operator_text.node_delete_confirmation("ns=2;s=Line1", 0)
     assert "Node management page" in operator_text.GUARDED_SURFACE_NOTE
+
+
+def test_the_restore_confirmation_names_the_previous_value_and_says_nothing_is_automatic() -> None:
+    text = operator_text.restore_confirmation(
+        "ns=2;s=Setpoint", "10.0", "12.5", "2026-12-31T10:00:00Z"
+    )
+    assert "ns=2;s=Setpoint" in text and "'10.0'" in text and "12.5" in text
+    assert "read at 2026-12-31T10:00:00Z" in text
+    assert "Nothing is restored automatically" in text
+    assert "cannot be undone" in text
+    assert "evidence, not proof" in text
+    unread = operator_text.restore_confirmation("n", "1", "", "")
+    assert "did not read" in unread
+    assert "read before the write" in unread
+    assert "restore" in operator_text.GUARDED_SURFACE_NOTE
+
+
+def test_the_device_file_confirmation_names_the_target_the_size_and_no_undo() -> None:
+    text = operator_text.file_write_confirmation("ns=2;s=DeviceFile", 13, "a" * 64, 13)
+    assert "ns=2;s=DeviceFile" in text
+    assert "13 byte(s)" in text
+    assert "EraseExisting" in text
+    assert "cannot be undone" in text
+    assert "reads at most 13 byte(s) back" in text
+    assert "evidence, not proof" in text
+    without_back = operator_text.file_write_confirmation("ns=2;s=DeviceFile", 13, "a" * 64, 0)
+    assert "cannot be read back" in without_back
+    assert "read at most" not in without_back
+    assert "device file" in operator_text.guarded_operations_disabled_text()
+    assert "device file" in operator_text.GUARDED_SURFACE_NOTE
+
+
+def test_the_certificate_approval_text_says_one_certificate_is_one_decision() -> None:
+    text = operator_text.certificate_approval_text("opc.tcp://host:4840", "ab" * 32)
+    assert "opc.tcp://host:4840" in text
+    assert "ab" * 32 in text
+    assert "trust store" in text
+    assert "asked about again" in text
+    assert "even for the same endpoint" in text
+    unknown = operator_text.certificate_approval_text("opc.tcp://host:4840", "")
+    assert "not advertised" in unknown
+
+
+def test_the_unreadable_certificate_text_refuses_to_trust_what_it_cannot_show() -> None:
+    text = operator_text.certificate_unreadable_text("cd" * 32)
+    assert "cd" * 32 in text
+    assert "could not read" in text
+    assert "nothing is trusted" in text.lower()
+
+
+def test_a_missing_server_certificate_is_reported_as_no_connection() -> None:
+    text = operator_text.certificate_not_advertised_text("opc.tcp://host:4840")
+    assert "opc.tcp://host:4840" in text
+    assert "no server certificate" in text
+    assert "Nothing was connected" in text

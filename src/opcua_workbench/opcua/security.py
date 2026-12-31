@@ -71,6 +71,34 @@ def policy_label(policy_uri: str) -> str:
     return _POLICY_LABELS.get(uri, uri or "None")
 
 
+def known_policies() -> tuple[tuple[str, str], ...]:
+    """``(label, URI)`` for every policy this build can honour, in label order."""
+    return tuple(
+        sorted((label, uri) for uri, label in _POLICY_LABELS.items())
+    )
+
+
+def policy_uri_from_label(value: str | None) -> str:
+    """Map a policy label or URI onto the canonical URI; an unknown name is refused.
+
+    There is no defaulting: an empty value is the ``None`` policy, a name this build
+    does not know is an error (an ECC URI says why it cannot be honoured), never a
+    silently weaker policy.
+    """
+    text = str(value or "").strip()
+    if not text:
+        return NONE_POLICY_URI
+    if text in _POLICIES:
+        return text
+    for uri, label in _POLICY_LABELS.items():
+        if label.lower() == text.lower():
+            return uri
+    if text in PART6_ECC_POLICIES:
+        raise SecurityError(unsupported_policy_note(text))
+    names = ", ".join(label for label, _ in known_policies())
+    raise SecurityError(f"Unknown security policy {text!r}. Known policies: {names}.")
+
+
 def mode_from_name(mode: str) -> ua.MessageSecurityMode:
     try:
         return _MODES[str(mode)]
@@ -116,9 +144,11 @@ def select_endpoint(
 __all__ = [
     "PART6_ECC_POLICIES",
     "is_secure",
+    "known_policies",
     "mode_from_name",
     "policy_class",
     "policy_label",
+    "policy_uri_from_label",
     "select_endpoint",
     "unsupported_policy_note",
 ]

@@ -57,6 +57,21 @@ dev = [
 [project.scripts]
 opcua-workbench = "opcua_workbench.app:main"
 opcua-wb-demo-server = "opcua_workbench.demo.demo_server:main"
+# Headless, Qt-free commands over the same services the GUI calls.
+opcua-wb-export = "opcua_workbench.cli_export:main"
+opcua-wb-compare = "opcua_workbench.cli_compare:main"
+opcua-wb-read = "opcua_workbench.cli_read:main"
+opcua-wb-status = "opcua_workbench.cli_status:main"
+opcua-wb-check = "opcua_workbench.cli_check:main"
+opcua-wb-conditions = "opcua_workbench.cli_conditions:main"
+opcua-wb-history = "opcua_workbench.cli_history:main"
+opcua-wb-monitor = "opcua_workbench.cli_monitor:main"
+opcua-wb-events = "opcua_workbench.cli_events:main"
+# Guarded headless commands: --confirm and the "Allow guarded operations" setting.
+opcua-wb-write = "opcua_workbench.cli_write:main"
+opcua-wb-nodes = "opcua_workbench.cli_nodes:main"
+opcua-wb-file = "opcua_workbench.cli_file:main"
+opcua-wb-sequence = "opcua_workbench.cli_sequence:main"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/opcua_workbench"]
@@ -107,6 +122,7 @@ files = [
     "src/opcua_workbench/reporting.py",
     "src/opcua_workbench/trend.py",
     "src/opcua_workbench/settings_registry.py",
+    "src/opcua_workbench/certificates.py",
     "src/opcua_workbench/recording",
 ]
 check_untyped_defs = true

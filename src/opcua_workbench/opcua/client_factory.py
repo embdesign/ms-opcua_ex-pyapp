@@ -15,12 +15,15 @@ from pathlib import Path
 from typing import Any
 
 from asyncua import Client, ua
+from asyncua.ua.uaerrors import UaStatusCodeError
 
 from ..config import ConnectionSettings
 from ..defaults import CLIENT_APPLICATION_NAME
 from ..errors import ConnectionFailedError
+from ..logging_setup import register_secret
 from ..models import ConnectionInfo, DiscoveryResult, EndpointInfo, NamespaceEntry, ServerApplication
 from .security import mode_from_name, policy_class, policy_label, select_endpoint
+from .ua_names import status_name
 
 _logger = logging.getLogger(__name__)
 
@@ -133,6 +136,7 @@ def _endpoint_info(endpoint: ua.EndpointDescription) -> EndpointInfo:
         security_level=int(endpoint.SecurityLevel or 0),
         user_token_types=sorted(set(tokens)),
         certificate_sha256=fingerprint_of(certificate) if certificate else "",
+        certificate_der=certificate,
     )
 
 
@@ -151,6 +155,10 @@ async def open_session(
     endpoint: EndpointInfo,
 ) -> OpenedSession:
     """Create the client for an approved endpoint, connect, read the session facts."""
+    # Every secret an attempt uses is registered with the eager log redactor here,
+    # whichever surface read it (a GUI field, an environment variable, a prompt).
+    register_secret(settings.password)
+    register_secret(settings.private_key_password)
     url = normalise_url(settings.endpoint_url)
     client = Client(
         url,
@@ -175,6 +183,11 @@ async def open_session(
         except TimeoutError as exc:
             raise ConnectionFailedError(
                 f"Connecting to {url} timed out after {settings.connect_timeout:.1f} s."
+            ) from exc
+        except UaStatusCodeError as exc:
+            raise ConnectionFailedError(
+                f"The server refused the session: {status_name(ua.StatusCode(int(exc.code)))}. "
+                f"The identity this attempt used is not allowed to open a session on {url}."
             ) from exc
     except asyncio.CancelledError:
         await safe_disconnect(client)

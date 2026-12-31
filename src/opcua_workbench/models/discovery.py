@@ -12,7 +12,9 @@ class EndpointInfo:
 
     ``certificate_sha256`` is the fingerprint of the certificate *that endpoint*
     presented during discovery; it is evidence for the approval dialog, never an
-    approval by itself.
+    approval by itself. ``certificate_der`` keeps the bytes behind that fingerprint so
+    the operator can be shown what they are asked to approve; it is never written into
+    a document (``to_dict`` carries the fingerprint only).
     """
 
     endpoint_url: str
@@ -22,6 +24,7 @@ class EndpointInfo:
     security_level: int = 0
     user_token_types: list[str] = field(default_factory=list)
     certificate_sha256: str = ""
+    certificate_der: bytes = field(default=b"", repr=False)
 
     @property
     def is_secure(self) -> bool:

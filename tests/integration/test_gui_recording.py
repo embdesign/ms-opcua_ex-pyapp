@@ -136,3 +136,71 @@ def test_stopping_a_recording_that_never_started_is_refused(qapp, tmp_path) -> N
             window.close()
             window.deleteLater()
         qapp.processEvents()
+
+
+def test_a_recording_records_the_connection_transitions_it_observes(qapp, tmp_path) -> None:
+    """Connect and disconnect are noted while the recording runs, never a credential."""
+    port = free_port()
+    process = start_demo_server_process(port)
+    runner = AsyncRunner()
+    window = None
+    manager = None
+    target = tmp_path / "transitions.db"
+    try:
+        runner.start()
+        manager = SessionManager(runner=runner, trust_store=TrustStore(tmp_path / "trust.json"))
+        window = WorkbenchWindow(
+            runner=runner,
+            manager=manager,
+            settings=AppSettings(),
+            layouts=LayoutStore(tmp_path / "layouts.json"),
+            log_bus=LogBus(),
+        )
+        window.show()
+        qapp.processEvents()
+
+        sessions = window._open_activity("sessions")
+        assert isinstance(sessions, SessionsPage)
+        sessions.recording_button.click()
+        page = window.recording_page
+        assert isinstance(page, RecordingPage)
+        page.path_edit.setText(str(target))
+        assert page.start() is True
+
+        url = f"opc.tcp://127.0.0.1:{port}"
+        sessions.endpoint_edit.setText(url)
+        sessions.connect_button.click()
+        assert pump_until(qapp, lambda: manager.active is not None and manager.active.is_connected, 60), (
+            sessions.status_label.text()
+        )
+        sessions.disconnect_button.click()
+        assert pump_until(qapp, lambda: not manager.active.is_connected, 30)
+        assert page.stop() is True
+
+        connection = connect(target)
+        try:
+            rows = connection.execute(
+                "SELECT state, endpoint FROM transitions ORDER BY at_ns, id"
+            ).fetchall()
+        finally:
+            connection.close()
+        states = [state for state, _endpoint in rows]
+        assert states[0] == "recording"
+        assert "connected" in states and "disconnected" in states
+        assert states[-1] == "recording-stopped"
+        endpoints = [endpoint for state, endpoint in rows if state in ("connected", "disconnected")]
+        assert endpoints == [url, url]
+        # A transition row never carries a credential.
+        assert all("password" not in endpoint.lower() for _state, endpoint in rows)
+    finally:
+        if window is not None:
+            window.shutdown()
+        if manager is not None:
+            manager.shutdown()
+        runner.stop()
+        if window is not None:
+            window.close()
+            window.deleteLater()
+        qapp.processEvents()
+        output = stop_demo_server_process(process)
+        assert "Traceback" not in output, output

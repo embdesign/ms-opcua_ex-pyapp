@@ -102,6 +102,15 @@ RECORDING_RETENTION_MEGABYTES = 500
 RECORDING_RETENTION_MAX_DAYS = 3650.0
 RECORDING_RETENTION_MAX_MEGABYTES = 1_000_000
 
+#: Device-file transfers (Phase 5). A FileType transfer is a bounded sequence of
+#: method calls: the total is capped before the first call and the chunk bounds one
+#: Read/Write request, so a fast device cannot turn a transfer into an endless one.
+DEFAULT_FILE_TRANSFER_BYTES = 65_536
+MAX_FILE_TRANSFER_BYTES = 1_048_576
+DEFAULT_FILE_CHUNK_BYTES = 4_096
+MAX_FILE_CHUNK_BYTES = 65_536
+MAX_FILE_READ_BACK_BYTES = 4_096
+
 #: Named layouts: a name is a short label, not a path.
 MAX_LAYOUT_NAME_LENGTH = 60
 DEFAULT_LAYOUT_NAME = "default"

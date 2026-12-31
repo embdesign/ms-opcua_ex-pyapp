@@ -209,6 +209,31 @@ Environment: `Python 3.11.2 · asyncua 2.1.0 · PySide6 6.11.3 · uv`.
 | Duplicate / existing NodeId | Adding with an existing `RequestedNewNodeId` returns the per-item status `BadNodeIdExists`. asyncua's server duplicate BrowseName check covers `HasProperty` children, so this client's preview checks the parent's children itself and refuses a duplicate BrowseName before sending. |
 | Deleting | `DeleteNodes` with `DeleteTargetReferences=true` removes references from other nodes to the deleted node. It does **not** cascade to children: a child added under a deleted parent remains readable. Deleting an unknown or already-deleted node returns `BadNodeIdUnknown`. |
 
+## Device files (Phase 5)
+
+| API | Verified behaviour |
+|---|---|
+| `ua.OpenFileMode` | An enum of **values**: `Read = 1`, `Write = 2`, `EraseExisting = 4`, `Append = 8`. A combined mode is the bitwise OR of those values (Write with EraseExisting = 6, Read = 1), taken with `int(mode.value)`. |
+| `ua.ObjectIds.FileType` | `11575`; `FileType_Open = 11580`, `FileType_Read = 11585`, `FileType_Write = 11588`, `FileType_Close = 11583`. These are the **type's** method ids: an instance gets its own NodeIds, so a client resolves the methods from the object's own Method children by browse name. |
+| asyncua FileType helper | `asyncua/client/ua_file_transfer.py` exists (the `UaFileTransfer` helper) but nothing instantiates `BaseFileType` on a server, so the demo builds a plain Object with `Open`/`Read`/`Write`/`Close` methods and asyncua's method callback shape. |
+| `Node.add_method(nodeid, name, callback, inputs, outputs)` | Publishes an `InputArguments` property whose entries carry the declared `ua.VariantType` as `DataType` (`Byte`, `UInt32`, `Int32`, `ByteString`) and `ValueRank = -1`; the argument **names are empty**. The shared `prepare_call` therefore types each argument from the server's own declaration. |
+| Callback arguments and results | The callback receives the request's `ua.Variant` arguments (unwrap `.Value`); returning `[ua.Variant(payload, ua.VariantType.X)]` answers the matching output arguments, and an empty list answers none. |
+| Reading the delivered payload | `send_prepared_call` exposes `CallResult.outputs` as **display text** (truncated at 200 characters), so a `FileType` read takes the bytes from `CallResult.output_payloads`, which holds the plain server values unwrapped from `ua.Variant`. |
+| ByteString arguments | The one write path types a `ByteString` from **hexadecimal** text (`bytes.fromhex`), so a file chunk is sent as `piece.hex()` and arrives at the server as the original bytes. |
+| Read end-of-file | A `Read` that returns an empty `ByteString` is the end of the file; a `Read` may also return fewer bytes than requested without being the end, so the client loops until an empty answer or the cap. |
+| Failure shape | A refused `FileType` method is a per-call `ua.CallMethodResult` with a Bad `StatusCode` (the `Call` service itself does not raise); a timeout surfaces as `TimeoutError`, which the shared call path reports as `outcome_unknown`. |
+
+## Secure connections (Phase 5)
+
+| API | Verified behaviour |
+|---|---|
+| `Server.load_certificate` / `Server.load_private_key` | Loading both makes the server advertise **all** secure policies of asyncua 2.1.0 — `Aes128_Sha256_RsaOaep`, `Aes256_Sha256_RsaPss`, `Basic256Sha256` in `Sign` and `SignAndEncrypt` — plus the `None` endpoints, all carrying the same server certificate DER. Without them the server advertises `None` only. |
+| `uacrypto.load_private_key` / `load_certificate` | PEM versus DER is decided by the **file suffix**: `_is_pem_format` is `Path(path).suffix.lower() == ".pem"` (an explicit `format` argument overrides it). A PEM key named `server.key` is therefore read as DER and fails; name the key `*.pem`. |
+| `EndpointDescription.ServerCertificate` | The discovery answer carries the server certificate as DER `ByteString` per endpoint. The client keeps those bytes as `EndpointInfo.certificate_der` (excluded from `to_dict` and `repr`) so the approval dialog can show the subject, issuer, serial, validity and SHA-256 the operator is asked to approve. |
+| Client certificate + `server_certificate_der` | A client with a generated certificate and `*.pem` key, `server_certificate_der` set to the approved DER and `security_policy_uri`/`security_mode` of the advertised endpoint connects to `Basic256Sha256`/`SignAndEncrypt` and reads `ns=2;s=Temperature` = 21.5. |
+| Certificate contents | asyncua logs warnings when the certificate carries no SAN hostname or application-URI entry but still connects; certificate chaining, revocation and trust are **not** validated by asyncua, so the one trust-store fingerprint decides as documented. |
+| `cryptography` helpers | `x509.Certificate.not_valid_before_utc` / `not_valid_after_utc` are timezone-aware; `subject.rfc4514_string()` is the subject text; `serial_number` is an `int`. `ssl.DER_cert_to_PEM_cert` / `PEM_cert_to_DER_cert` convert without a parse of the trust decision. |
+
 ## Consequences for the design
 
 1. Discovery gets its own short-lived client inside `client_factory.py`, closed in `finally`.

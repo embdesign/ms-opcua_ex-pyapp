@@ -43,3 +43,7 @@ class ExportError(WorkbenchError):
 
 class SequenceError(WorkbenchError):
     """A sequence document is malformed, newer than this build, or asks for a step this build cannot run."""
+
+
+class FileTransferError(WorkbenchError):
+    """A device-file transfer could not be started or did not complete."""

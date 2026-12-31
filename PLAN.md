@@ -238,8 +238,10 @@ src/opcua_workbench/
   page set per session (multi-monitor behaviour unverified on this host).
 - **Phase 4**: SQLite WAL storage core, the tap, the recording page and replay (landed), retention
   and streamed export.
-- **Phase 5**: guarded writes/calls, sequences, Qt-free CLIs, architecture tests.
-- **Phase 6**: full gates, Windows tests, bundles, release workflow, native checks.
+- **Phase 5**: guarded writes/calls, sequences, Qt-free CLIs, the secure connection with its
+  certificate approval, architecture tests.
+- **Phase 6**: full gates, Windows tests, bundles, release workflow, native checks — the bundles
+  and the workflows have landed; the operator's native platform checks remain.
 
 **Phase 3 — first increment (2026-12-13)**
 
@@ -539,3 +541,224 @@ src/opcua_workbench/
 - Tests: 305 unit + 111 integration (416 total), adding preview typing/refusals, one-send/read-back
   evidence, timeout/refusal/unreadable read-back, demo Description/DisplayName/BrowseName writes,
   anonymous refusal, and the page's guarded preview, confirmation, decline and audit row.
+
+**Phase 5 — seventh increment (2026-12-31)**
+
+- **Bounded device-file transfers** (OPC UA Part 20 `FileType`): `opcua/file_transfer.py` resolves
+  `Open`/`Read`/`Write`/`Close` from the object's own Method children by browse name, prepares and
+  sends every call through `write_service.prepare_call`/`send_prepared_call` (typed from the
+  server's own `InputArguments`, one send, no retry) and closes the handle in a `finally`. The total
+  size, one chunk and a read-back prefix are capped in `defaults.py`; a read that reaches the cap
+  says it stopped there, and a write reads a bounded prefix back as evidence, never proof. `models/files.py` owns the vocabulary (`FileOutcome` = `downloaded`/`uploaded`/`incomplete`/`refused`/
+  `outcome_unknown`/`not_sent`); `WorkbenchService.read_device_file`/`file_write_preview`/`write_device_file` are the only session entry points.
+- The demo server gained a FileType-shaped `DeviceFile` object under `DeviceConfig` (four methods,
+  the `DEMO_FILE_CONTENT` buffer); a shorter write opens with `Write|EraseExisting` so the old tail
+  cannot survive. `CallResult.output_payloads` now carries the server's plain output values,
+  because `CallResult.outputs` is truncated display text (a 4 kB chunk would not survive it). The
+  verified asyncua facts (`ua.OpenFileMode` values, `add_method` publishing `InputArguments`, the
+  callback shape, the ByteString-hex typing of the one write path) are in `docs/api-verification.md`.
+- The guarded **Write & call** page gained a Device file group: **Read file** is unguarded because
+  it stores nothing on the device, while **Write once…** sits behind the default-off master enable
+  and `operator_text.file_write_confirmation`, records audit rows and names its `WriteAuthority`.
+- Architecture tests forbid a second `OpenFileMode` user (the demo server excepted) or a
+  file-transfer sender without a defaultless authority, and require every call to go through the
+  one write path. Tests: 330 unit + 122 integration (452 total).
+
+**Phase 6 — fifth increment (2026-12-31)**
+
+- **The release check was run** against the working tree (`.github/skills/release-check`): gates
+green in one tree state, version `0.1.0` from distribution metadata, formats unchanged this session,
+`CHANGELOG.md` given a dated `[0.1.0] - 2026-12-31` section, the three bundles rebuilt from this
+source with PyInstaller 6.22.3 (195 MB / 43 MB / 43 MB) and the smoke commands of
+`.github/actions/smoke-bundles` re-run on them (versions, both offline comparisons, windowed
+`--self-check`). The evidence table is in `HANDOFF.md`.
+- **Three findings fixed**: the activity-bar tooltips and accessible names showed a delivery-phase
+number (`ActivitySpec.phase` removed, the names are the activity title, the unreachable
+`NotBuiltPage` and `operator_text.not_built_notice` deleted, an unknown activity is a `KeyError`),
+and `GUARDED_SURFACE_NOTE` claimed the headless write commands were “not built yet” — it now
+names `opcua-wb-write`/`nodes`/`file`/`sequence` and their `--confirm` plus master enable.
+Tests pin both (activity names and tooltips carry no phase; the note names the commands).
+- Proposed release: `0.1.0`, tag `v0.1.0`. Nothing was committed, tagged, pushed or published —
+the release awaits the operator's written authorization. Tests: 440 unit + 160 integration
+(600 total).
+
+**Phase 6 — fourth increment (2026-12-31)**
+
+- **Secret sentinels are swept, not asserted.** `tests/unit/test_secret_sentinels.py` and
+  `tests/integration/test_secret_sentinels.py` write a sentinel password through every surface that
+  reaches a file or a stream and scan the bytes afterwards: the recording database and its WAL, the
+  JSON/CSV exports with credential-shaped event fields, the log bus, the saved log file, and what a
+  headless command prints for a login that succeeded and for one the server refused.
+- **The sweep found three real gaps, now closed.** (1) `register_secret()` existed but was never
+  called: `cli.read_secret` now registers the password it read (environment or prompt) and
+  `client_factory.open_session` registers every secret an attempt uses, whichever surface read it.
+  (2) The CLI's own stderr handler had no redaction filter: `logging_setup.redaction_filter()` is now
+  public and `cli.configure_logging` attaches it, so a console command redacts like the GUI log bus.
+  (3) A server refusal of the identity (asyncua `UaStatusCodeError`) escaped as a traceback: the one
+  client factory translates it into a `ConnectionFailedError` naming the StatusCode, and
+  `cli.run_command` maps any unnamed fault to one `error: Type: message` line with exit code `1`
+  (the traceback is logged with `--verbose`).
+- **A flaky test was made deterministic.** The killed-process test no longer relies on a tight offer
+  loop reaching three committed batches before the machine gets busy: the child waits for the third
+  batch (with a deadline) and stops offering while the queue is full.
+- Tests: 440 unit + 160 integration (600 total).
+
+**Phase 6 — third increment (2026-12-31)**
+
+- **Connection transitions reach the recording.** `SessionsPage` takes the same `tap_provider` seam
+the monitor, event and guarded pages use (wired in `shell._sessions_editor` to `_tap_for`), and
+notes `connected` (with the URL the session actually used) in `_on_connected` and `disconnected`
+in `_on_disconnected`. The tap is looked up on every call, so a recording started after a
+connection covers only the transitions from then on — nothing is invented for the time before it
+started, and a transition row never carries a credential.
+- Tests: an integration test records across a connect and a disconnect against the demo server and
+asserts the `transitions` rows read `recording`, `connected`, `disconnected`, `recording-stopped`
+with the same endpoint twice. Tests: 433 unit + 157 integration (590 total).
+
+**Phase 6 — second increment (2026-12-31)**
+
+- **A recording write failure is reported, not hidden.** `RecordingStore` still rolls the failing
+  batch back as a whole; now it also stops the writer instead of letting the thread die silently:
+  `StoreStats` gains `failed`/`failure`, the rows of the failed batch, the rows still queued and
+  every row offered afterwards are counted as dropped (so `committed + dropped == offered` still
+  holds), `flush()` returns `False` for a failed store, and a row offered to a stopped or closing
+  store is refused rather than queued forever. Rows offered while the store is closing are refused
+  too, so the stop path cannot lose a row uncounted.
+- **`close()` never hangs**: a writer that already stopped is joined at once, a wedged write gets a
+  bounded stop request and keeps its connection (closing a connection a thread is using would be
+  worse), the writer thread is a daemon, and the rollback and close of a connection whose disk is
+  failing tolerate failing too.
+- **The Recording editor** names the failure in its count line and once in its status line (“The
+  recording stopped writing …”), stops its timer and stops claiming to record; there is no retry,
+  because a disk that stayed full would only produce another guess.
+- **Tests**: `tests/unit/test_recording_durability.py` — a process killed with `os._exit` leaves
+  only complete batches (integrity check, `batches.rows` equal to the stored rows, no orphan row,
+  the read-only path still accepts the file), a full-disk `COMMIT` failure, a failure after one
+  committed batch, a healthy store reporting no failure, and a wedged writer whose `close()`
+  returns and whose row is still written once the disk moves; plus the Recording page reporting
+  the failure (integration). Tests: 433 unit + 156 integration (589 total).
+
+**Phase 6 — first increment (2026-12-31)**
+
+- **Standalone bundles**: three PyInstaller specs in `packaging/` — `opcua-workbench` (windowed
+  GUI), `opcua-wb-export` and `opcua-wb-compare` (console, Qt-free) — each with a launcher under
+  `packaging/launchers/`, `asyncua` collected wholesale and the distribution metadata embedded (a
+  frozen build that lost it would report `0.0.0+unknown`). Built and smoke-tested on this host:
+  `--version` reports `0.1.0`, the frozen export downloads from a demo server, the frozen
+  comparison compares both sample files offline and the windowed bundle exits 0 through
+  `--self-check`. `packaging/README.md` records the measured sizes (195 MB / 43 MB / 43 MB), the
+  glibc 2.35 floor (`ubuntu-22.04`), the Linux runtime libraries and what a bundle does not
+  contain.
+- **CI**: `.github/actions/build-bundles` builds every spec with a pinned PyInstaller (`6.22.3`,
+  through `uv run --with` so `uv.lock` is untouched) and writes one zip per bundle;
+  `.github/actions/smoke-bundles` checks the reported version against `pyproject.toml`, runs
+  `--help`, compares the two committed sample snapshots with themselves offline and starts the
+  windowed bundle through `--self-check`. `package.yml` builds both platforms on push/PR and
+  uploads the artefacts; `release.yml` does the same on a `v*` tag, guards the tag against the
+  `pyproject.toml` version and attaches the archives to the GitHub Release. Nothing is tagged,
+  pushed or published by a developer run.
+- **Sample snapshots**: `scripts/generate_example_snapshot.py` downloads a bounded sample from the
+  local demo server and writes `examples/demo-address-space.json` (169 nodes, complete, roots
+  `i=85`) and `examples/demo-nodeset2.xml`, so the frozen comparison can be smoke-tested without
+  Python, a server or a display. `tests/unit/test_packaging.py` pins the contract: every spec names
+  a registered entry point and an existing launcher, the console specs exclude Qt, the pinned
+  PyInstaller version, the smoke coverage of every bundle and sample, and the release version
+  guard. Tests: 428 unit (+9); the integration suite is unchanged at 155 (583 total).
+
+**Phase 5 — twelfth increment (2026-12-31)**
+
+- **The GUI secure connection with one explicit certificate approval.** Discovery keeps the
+  certificate bytes an endpoint advertised (`EndpointInfo.certificate_der`, excluded from `to_dict`
+  and `repr`), the new pure `certificates.py` describes them (subject, issuer, serial, the validity
+  state at a given moment, SHA-256; `pem_text`/`der_from_pem`/`fingerprint`; `summarise` returns
+  `None` for bytes that are not a certificate and never raises) and the new
+  `gui/certificate_dialog.py` shows that summary with the endpoint and the fingerprint, with
+  **Refuse** as the default button. `ask_certificate_approval` stays a module-level function so a
+  test can stub the dialog.
+- The **Sessions** page gained endpoint selection (`_on_endpoint_selected` fills the URL field and
+  names the policy/mode plus the advertised fingerprint) and a *Security and identity* group (user,
+  a memory-only password, client certificate and key with a file picker), and it is the one
+  approval decision: an endpoint whose advertised fingerprint is already in the trust store
+  connects with the advertised bytes, otherwise the dialog asks about exactly this fingerprint, an
+  approval stores `(fingerprint, subject, PEM)` in the trust store on the executor and then
+  connects, and a refusal stores nothing and connects nothing. An advertised fingerprint that does
+  not match the advertised bytes, a certificate this build cannot read and an endpoint advertising
+  none are refused with the texts in `operator_text.py` (`certificate_approval_text`,
+  `certificate_unreadable_text`, `certificate_not_advertised_text`).
+- The demo server CLI accepts `--certificate FILE` and `--private-key FILE` (and refuses one
+  without the other), so tests can start a secure demo. `docs/api-verification.md` records the
+  verified facts: asyncua picks PEM by the `.pem` suffix, a server with a certificate and key
+  advertises every secure policy with the same certificate DER, and asyncua validates no chain and
+  no revocation. Architecture tests pin the one GUI approval place (the Sessions page; the dialog
+  only shows) and keep `certificates.py` in the pure-module and typing gates. Tests: 419 unit +
+  155 integration (574 total).
+
+**Phase 5 — eleventh increment (2026-12-31)**
+
+- **The read-only and live twins**: `opcua-wb-check` (the fixed read-only checks once, plus
+  the versioned check report or escaped HTML through `reporting.py`), `opcua-wb-conditions`
+  (standard condition components once per node; *not exposed* stays `null`, and a node that
+  exposes none is the only failure), `opcua-wb-history` (one bounded raw window, default the
+  last hour, with the service's own wording for an empty window and a continuation point),
+  `opcua-wb-monitor` and `opcua-wb-events` (one user-started subscription each, printed as it
+  arrives, removed in a `finally` after `--duration`/`--count`/Ctrl+C; a refused node is
+  named and the command exits 1 when nothing was accepted).
+- Every one of them is a thin adapter over `WorkbenchService` (`run_checks`,
+  `read_condition_states`, `read_history`, `start_monitor`/`stop_monitor`,
+  `start_events`/`stop_events`): no polling loop, no write path, no retry.
+- Tests: 407 unit + 148 integration (555 total).
+
+**Phase 5 — tenth increment (2026-12-31)**
+
+- **The guarded headless commands**: `cli.require_guard` decides a CLI send in one place —
+  `--confirm` on the command **and** the machine-local guarded-operations master enable (off by
+  default) — refuses by naming what is missing before connecting, and returns the
+  `WriteAuthority` the senders record. `opcua-wb-write` previews and sends one value, one
+  metadata attribute (`Description`/`DisplayName`/`BrowseName`), one explicit restore or one
+  method call; `opcua-wb-nodes` previews and sends one add or one delete; `opcua-wb-file` reads a
+  `FileType` file unguarded (a read stores nothing) and guards a UTF-8 text write;
+  `opcua-wb-sequence` dry-runs without a session and runs behind the guard, gate in a `finally`.
+- Every adapter calls the same service entry points the guarded pages use
+  (`write_preview`/`write_node_value`, `metadata_write_preview`/`write_node_metadata`,
+  `restore_preview`/`restore_node_value`, `call_preview`/`invoke_method`,
+  `node_add_preview`/`add_node`/`node_delete_preview`/`delete_node`,
+  `read_device_file`/`file_write_preview`/`write_device_file`, `run_sequence`). The boundary
+  tests keep the master enable out of every `cli_*.py` but `cli.py`, require a defaultless
+  `WriteAuthority` in the guard, and require each guarded command to call the guard.
+- Tests: 392 unit + 141 integration (533 total).
+
+**Phase 5 — ninth increment (2026-12-31)**
+
+- **The first Qt-free headless commands**: `cli.py` holds the shared plumbing (connection flags,
+  a password read only from `--password-env` or a terminal, certificate approval through
+  `--server-certificate` or the trust store with no trust-on-first-use, progress on stderr, the
+  exit codes 0/1/2/130 and the versioned `opcua-workbench-cli` summary document), and one module
+  per command is a thin adapter over the same `WorkbenchService` method and the same exporters
+  the GUI uses: `cli_export.py` (`opcua-wb-export`: bounded download, the output suffix chooses
+  `.json`/`.csv`/`.xml`), `cli_read.py` (`opcua-wb-read`: the Inspector's attributes with their
+  status, exit 1 when the server refused a node), `cli_status.py` (`opcua-wb-status`:
+  ServerStatus/BuildInfo/OperationLimits with unstated facts named) and `cli_compare.py`
+  (`opcua-wb-compare`: offline, never connects, 0 = no differences, 1 = differences, 2 = a file
+  or flag was refused).
+- `opcua/security.py` gained `known_policies()` and `policy_uri_from_label()` so a policy name or
+  URI maps onto one canonical URI and an unknown or ECC policy is refused by name. The
+  registration test now requires every `cli_*.py` module to be a registered, documented, Qt-free
+  entry point, and the boundary test forbids a CLI from constructing a client or a request.
+- Tests: 377 unit + 136 integration (513 total).
+
+**Phase 5 — eighth increment (2026-12-31)**
+
+- **Explicit restore** of the value a confirmed write replaced, through the same single write path:
+  `WritePreview.restorable_text` is the previous value as the text `parse_value` accepts back (a
+  built-in scalar as it is, an array as its JSON list; empty when the value cannot be typed again),
+  and `write_service.prepare_restore` types it from the node's own DataType into the same
+  `WritePreview` the one sender sends. `models/writes.py` adds `RestorePreview`; the session entry
+  points are `WorkbenchService.restore_preview`/`restore_node_value`, and the sender delegates to
+  `write_service.send_prepared_write` (the boundary test pins that and the three-sender count
+  stays).
+- The **Write & call** page records the previous value after a confirmed value write, shows it
+  with the time it was read, and offers **Preview restore** (a fresh read that types it again) and
+  **Restore once…** behind the same master enable and `operator_text.restore_confirmation`, with
+  an audit row. Nothing is restored automatically; a declined confirmation, a value that no longer
+  types or a read-only node sends nothing (the last is refused by the server). Tests: 342 unit +
+  128 integration (470 total).

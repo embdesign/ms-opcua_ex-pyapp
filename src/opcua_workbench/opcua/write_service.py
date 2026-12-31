@@ -38,6 +38,7 @@ from ..models import (
     CallResult,
     MetadataPreview,
     MetadataResult,
+    RestorePreview,
     WriteAuthority,
     WriteOutcome,
     WritePreview,
@@ -267,6 +268,11 @@ async def prepare_write(session: Any, node_id: str, text: str) -> WritePreview:
     data_type_id, data_type_label = _data_type_of(data_type_value)
     value_rank = int(rank_value.Value.Value) if _good(rank_value) and rank_value.Value else None
     current = value_text(values["Value"]) if _good(values["Value"]) else ""
+    restorable = (
+        restorable_text(values["Value"], data_type_id, value_rank)
+        if _good(values["Value"])
+        else ""
+    )
     warnings: list[str] = []
     if not _good(values["Value"]):
         warnings.append(
@@ -284,6 +290,7 @@ async def prepare_write(session: Any, node_id: str, text: str) -> WritePreview:
             typed_name="",
             new_text=text,
             current_text=current,
+            restorable_text=restorable,
             is_array=bool(value_rank is not None and value_rank in ARRAY_RANKS),
             problem=str(exc),
             warnings=tuple(warnings),
@@ -297,8 +304,100 @@ async def prepare_write(session: Any, node_id: str, text: str) -> WritePreview:
         typed_name=f"{data_type_label}{'[]' if is_array else ''}",
         new_text=text,
         current_text=current,
+        restorable_text=restorable,
         is_array=is_array,
         warnings=tuple(warnings),
+    )
+
+
+_JSON_LITERAL_TYPES = frozenset(_INTEGER_LIMITS) | {1, 10, 11}
+
+
+def _scalar_text(payload: Any, data_type_id: int) -> str:
+    """One built-in scalar as the text :func:`parse_value` accepts; raises ``ValueError``."""
+    if data_type_id == 1:
+        if not isinstance(payload, bool):
+            raise ValueError("the value is not a Boolean")
+        return "true" if payload else "false"
+    if data_type_id in _INTEGER_LIMITS:
+        if isinstance(payload, bool) or not isinstance(payload, int):
+            raise ValueError("the value is not a whole number")
+        return str(payload)
+    if data_type_id in (10, 11):
+        if isinstance(payload, bool) or not isinstance(payload, (int, float)):
+            raise ValueError("the value is not a number")
+        return repr(float(payload))
+    if data_type_id == 12:
+        if not isinstance(payload, str):
+            raise ValueError("the value is not a String")
+        return payload
+    if data_type_id == 13:
+        if not isinstance(payload, datetime):
+            raise ValueError("the value is not a DateTime")
+        return isoformat(payload) or ""
+    if data_type_id == 14:
+        if not isinstance(payload, uuid.UUID):
+            raise ValueError("the value is not a Guid")
+        return str(payload)
+    if data_type_id == 15:
+        if not isinstance(payload, (bytes, bytearray)):
+            raise ValueError("the value is not a ByteString")
+        return bytes(payload).hex()
+    raise ValueError(f"this build cannot type {builtin_name(data_type_id)}")
+
+
+def restorable_text(
+    value: ua.DataValue | None, data_type_id: int | None, value_rank: int | None
+) -> str:
+    """The value a node holds now as the exact text :func:`parse_value` accepts back.
+
+    Empty when the value cannot be read, is a type this build does not type, or has a
+    shape it cannot write back: an explicit restore is offered only for a value this
+    client can type again. A String comes back as it is; an array is the JSON list the
+    array parse expects.
+    """
+    if value is None or value.Value is None or data_type_id is None:
+        return ""
+    if data_type_id not in _BUILTIN_NAMES:
+        return ""
+    payload = value.Value.Value
+    if payload is None:
+        return ""
+    if value_rank is None or value_rank not in ARRAY_RANKS:
+        try:
+            return _scalar_text(payload, data_type_id)
+        except ValueError:
+            return ""
+    if not isinstance(payload, list):
+        return ""
+    items: list[Any] = []
+    for item in payload:
+        try:
+            text = _scalar_text(item, data_type_id)
+            items.append(
+                json.loads(text) if data_type_id in _JSON_LITERAL_TYPES else text
+            )
+        except (ValueError, json.JSONDecodeError):
+            return ""
+    return json.dumps(items)
+
+
+async def prepare_restore(
+    session: Any, node_id: str, previous_text: str, *, previous_source: str = ""
+) -> RestorePreview:
+    """Type a value this client read before a write again; reads once, sends nothing.
+
+    A restore is not a second write path: it produces the same :class:`WritePreview`
+    that :func:`prepare_write` does, so the value is typed from the node's own DataType
+    and the one sender sends it. A value that no longer types (a changed DataType, or a
+    text this build cannot parse) comes back with a ``problem``.
+    """
+    preview = await prepare_write(session, node_id, previous_text)
+    return RestorePreview(
+        node_id=node_id,
+        previous_text=previous_text,
+        write=preview,
+        previous_source=previous_source,
     )
 
 
@@ -826,8 +925,11 @@ async def send_prepared_call(
         )
     result = results[0] if results else ua.CallMethodResult()
     status = result.StatusCode or ua.StatusCode(ua.StatusCodes.BadUnexpectedError)
-    outputs = tuple(
-        value_text(ua.DataValue(argument)) for argument in (result.OutputArguments or [])
+    raw_outputs = list(result.OutputArguments or [])
+    outputs = tuple(value_text(ua.DataValue(argument)) for argument in raw_outputs)
+    payloads = tuple(
+        argument.Value if isinstance(argument, ua.Variant) else argument
+        for argument in raw_outputs
     )
     if not status.is_good():
         return CallResult(
@@ -836,6 +938,7 @@ async def send_prepared_call(
             outcome=CallOutcome.REFUSED,
             status=status.name,
             outputs=outputs,
+            output_payloads=payloads,
             authority=authority,
         )
     notes: list[str] = []
@@ -856,6 +959,7 @@ async def send_prepared_call(
         outcome=CallOutcome.CALLED,
         status=status.name,
         outputs=outputs,
+        output_payloads=payloads,
         authority=authority,
         notes=tuple(notes),
     )
@@ -870,7 +974,9 @@ __all__ = [
     "parse_value",
     "prepare_call",
     "prepare_metadata_write",
+    "prepare_restore",
     "prepare_write",
+    "restorable_text",
     "send_prepared_call",
     "send_prepared_metadata_write",
     "send_prepared_write",

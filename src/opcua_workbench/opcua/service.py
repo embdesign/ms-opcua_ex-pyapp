@@ -12,7 +12,11 @@ import logging
 from asyncua import Client
 
 from ..config import ConnectionSettings, TrustStore
-from ..defaults import DEFAULT_APPLICATION_URI
+from ..defaults import (
+    DEFAULT_APPLICATION_URI,
+    DEFAULT_FILE_CHUNK_BYTES,
+    DEFAULT_FILE_TRANSFER_BYTES,
+)
 from ..errors import ConnectionFailedError, SecurityError, SequenceError
 from ..models import (
     AddressSpace,
@@ -23,6 +27,9 @@ from ..models import (
     ChildEntry,
     ConditionState,
     ConnectionInfo,
+    DeviceFileRead,
+    DeviceFileWritePreview,
+    DeviceFileWriteResult,
     DiscoveryResult,
     EventConfig,
     HistoryQuery,
@@ -37,6 +44,7 @@ from ..models import (
     NodeDeletePreview,
     NodeDeleteResult,
     NodeDetails,
+    RestorePreview,
     ServerStatusSnapshot,
     SessionState,
     TraversalConfig,
@@ -49,6 +57,7 @@ from . import (
     checks,
     condition_state,
     diagnostics,
+    file_transfer,
     history_service,
     node_management,
     node_reader,
@@ -305,6 +314,30 @@ class WorkbenchService:
             session, preview, authorization=authorization
         )
 
+    async def restore_preview(
+        self, node_id: str, previous_text: str, *, previous_source: str = ""
+    ) -> RestorePreview:
+        """Type a value this client read before a write again (reads once, sends nothing)."""
+        client = self._require_client()
+        session = getattr(client.uaclient, "session", None)
+        if session is None:
+            raise ConnectionFailedError("The session is not open on the client.")
+        return await write_service.prepare_restore(
+            session, node_id, previous_text, previous_source=previous_source
+        )
+
+    async def restore_node_value(
+        self, preview: RestorePreview, *, authorization: WriteAuthority
+    ) -> WriteResult:
+        """Send one prepared restore through the one write path and read it back."""
+        client = self._require_client()
+        session = getattr(client.uaclient, "session", None)
+        if session is None:
+            raise ConnectionFailedError("The session is not open on the client.")
+        return await write_service.send_prepared_write(
+            session, preview.write, authorization=authorization
+        )
+
     async def call_preview(
         self, object_id: str, method_id: str, arguments: list[str] | None = None
     ) -> CallPreview:
@@ -324,6 +357,51 @@ class WorkbenchService:
         if session is None:
             raise ConnectionFailedError("The session is not open on the client.")
         return await write_service.send_prepared_call(
+            session, preview, authorization=authorization
+        )
+
+    # -- device files (OPC UA Part 20 FileType) ----------------------------
+    async def read_device_file(
+        self,
+        object_id: str,
+        *,
+        max_bytes: int = DEFAULT_FILE_TRANSFER_BYTES,
+        chunk_bytes: int = DEFAULT_FILE_CHUNK_BYTES,
+    ) -> DeviceFileRead:
+        """Read one FileType object once, bounded; a read stores nothing on the device."""
+        client = self._require_client()
+        session = getattr(client.uaclient, "session", None)
+        if session is None:
+            raise ConnectionFailedError("The session is not open on the client.")
+        return await file_transfer.read_device_file(
+            session, object_id, max_bytes=max_bytes, chunk_bytes=chunk_bytes
+        )
+
+    async def file_write_preview(
+        self,
+        object_id: str,
+        text: str,
+        *,
+        chunk_bytes: int = DEFAULT_FILE_CHUNK_BYTES,
+    ) -> DeviceFileWritePreview:
+        """Resolve the object's FileType methods and type the content (sends nothing)."""
+        client = self._require_client()
+        session = getattr(client.uaclient, "session", None)
+        if session is None:
+            raise ConnectionFailedError("The session is not open on the client.")
+        return await file_transfer.prepare_file_write(
+            session, object_id, text, chunk_bytes=chunk_bytes
+        )
+
+    async def write_device_file(
+        self, preview: DeviceFileWritePreview, *, authorization: WriteAuthority
+    ) -> DeviceFileWriteResult:
+        """Write one prepared file once and read a bounded prefix back (never retried)."""
+        client = self._require_client()
+        session = getattr(client.uaclient, "session", None)
+        if session is None:
+            raise ConnectionFailedError("The session is not open on the client.")
+        return await file_transfer.send_prepared_file_write(
             session, preview, authorization=authorization
         )
 

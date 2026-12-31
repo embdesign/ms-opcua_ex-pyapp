@@ -81,6 +81,10 @@ def test_the_regions_and_data_views_have_accessible_names(qapp, tmp_path) -> Non
         ]
         names = [button.accessibleName() for button in buttons if button is not None]
         assert names and all(name.strip() for name in names)
+        # An operator sees these names and the tooltips: no delivery-phase number.
+        assert all("Phase" not in name for name in names)
+        tips = [action.toolTip() for action in window._activity_actions.values()]
+        assert tips and all(tip.strip() and "Phase" not in tip for tip in tips)
 
         # A page keeps its data view named even after it is opened.
         page = window._open_activity("address_space")

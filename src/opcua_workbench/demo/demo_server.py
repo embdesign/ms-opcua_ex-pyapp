@@ -92,9 +92,56 @@ class DemoModel:
     alarm: Any = None
     history_value: Any = None
     setpoint: Any = None
+    device_file: Any = None
+    device_file_node: Any = None
     update_task: asyncio.Task[Any] | None = None
     event_generator: Any = None
     event_task: asyncio.Task[Any] | None = None
+
+
+class DemoDeviceFile:
+    """An in-memory ``FileType``-shaped object: four methods over one byte buffer.
+
+    asyncua ships no helper that instantiates ``BaseFileType``, and the client resolves
+    ``Open``/``Read``/``Write``/``Close`` from the object's own Method children by browse
+    name, so a plain object with those four methods exercises the whole transfer path.
+    """
+
+    def __init__(self, content: bytes = DEMO_FILE_CONTENT) -> None:
+        self.data = bytes(content)
+        self.position = 0
+        self.next_handle = 0
+        self.open_count = 0
+
+    async def open(self, _parent, mode):  # noqa: ANN001, ANN202 - asyncua callback shape
+        value = int(getattr(mode, "Value", mode))
+        if value & int(ua.OpenFileMode.Write.value):
+            # Write | EraseExisting: a shorter file must not leave the old tail behind.
+            self.data = b""
+        elif not value & int(ua.OpenFileMode.Append.value):
+            # Read mode: the position starts at the beginning of the file.
+            pass
+        self.position = 0
+        self.next_handle += 1
+        self.open_count += 1
+        return [ua.Variant(self.next_handle, ua.VariantType.UInt32)]
+
+    async def read(self, _parent, handle, size):  # noqa: ANN001, ANN202 - callback shape
+        wanted = max(0, int(getattr(size, "Value", size)))
+        chunk = self.data[self.position : self.position + wanted]
+        self.position += len(chunk)
+        return [ua.Variant(chunk, ua.VariantType.ByteString)]
+
+    async def write(self, _parent, handle, data):  # noqa: ANN001, ANN202 - callback shape
+        payload = getattr(data, "Value", data)
+        if isinstance(payload, str):
+            payload = payload.encode("utf-8")
+        self.data += bytes(payload)
+        self.position = len(self.data)
+        return []
+
+    async def close(self, _parent, handle):  # noqa: ANN001, ANN202 - callback shape
+        return []
 
 
 def find_free_port(host: str = "127.0.0.1") -> int:
@@ -116,6 +163,11 @@ async def build_demo_server(
     await server.init()
     server.set_endpoint(endpoint)
     server.set_server_name("OPC UA Workbench demo server")
+    if bool(certificate) != bool(private_key):
+        raise ValueError(
+            "The demo server needs both a certificate and its private key to serve the secure "
+            "policies; without them it serves SecurityPolicy None only."
+        )
     if certificate and private_key:
         await server.load_certificate(certificate)
         await server.load_private_key(private_key)
@@ -199,6 +251,42 @@ async def build_demo_server(
         [ua.VariantType.Double],
     )
 
+    # A FileType-shaped device file under DeviceConfig, so the bounded device-file
+    # transfer has an honest target. Its methods publish their own InputArguments, which
+    # is what the client types each argument from (no standard FileType NodeId is used).
+    device_file = DemoDeviceFile()
+    device_file_node = await device_config.add_object(
+        ua.NodeId("DeviceFile", index), "DeviceFile"
+    )
+    await device_file_node.add_method(
+        ua.NodeId("Open", index),
+        "Open",
+        device_file.open,
+        [ua.VariantType.Byte],
+        [ua.VariantType.UInt32],
+    )
+    await device_file_node.add_method(
+        ua.NodeId("Read", index),
+        "Read",
+        device_file.read,
+        [ua.VariantType.UInt32, ua.VariantType.Int32],
+        [ua.VariantType.ByteString],
+    )
+    await device_file_node.add_method(
+        ua.NodeId("Write", index),
+        "Write",
+        device_file.write,
+        [ua.VariantType.UInt32, ua.VariantType.ByteString],
+        [],
+    )
+    await device_file_node.add_method(
+        ua.NodeId("Close", index),
+        "Close",
+        device_file.close,
+        [ua.VariantType.UInt32],
+        [],
+    )
+
     return DemoModel(
         server=server,
         endpoint=endpoint,
@@ -212,6 +300,8 @@ async def build_demo_server(
         alarm=alarm,
         history_value=history_value,
         setpoint=setpoint,
+        device_file=device_file,
+        device_file_node=device_file_node,
     )
 
 
@@ -318,6 +408,18 @@ def build_parser() -> argparse.ArgumentParser:
         help="do not change the demo values over time (deterministic runs)",
     )
     parser.add_argument(
+        "--certificate",
+        default=None,
+        metavar="FILE",
+        help="serve the secure endpoint policies with this certificate (DER or .pem)",
+    )
+    parser.add_argument(
+        "--private-key",
+        default=None,
+        metavar="FILE",
+        help="private key for --certificate (.pem; asyncua picks PEM by the file suffix)",
+    )
+    parser.add_argument(
         "--verbose",
         action="store_true",
         help="log at INFO (very noisy: asyncua logs every standard node it loads)",
@@ -339,6 +441,8 @@ def main(argv: list[str] | None = None) -> int:
             host=args.host,
             port=args.port,
             allow_username=not args.no_username,
+            certificate=args.certificate,
+            private_key=args.private_key,
             update_values=not args.no_updates,
         )
         print(f"Demo server listening on {model.endpoint}", flush=True)

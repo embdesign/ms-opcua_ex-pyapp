@@ -5,8 +5,135 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-31
+
+First release: the phases in `PLAN.md` are delivered — the multi-session workbench, the bounded
+address-space download and comparison, monitoring/events/conditions/history, the SQLite WAL
+recording with replay, export and retention, the one write path with its guarded pages, the
+Qt-free headless commands and the GUI secure connection with explicit certificate approval, plus
+the PyInstaller bundles and release workflow.
+
+### Fixed
+
+- Phase 6 (fifth increment): **release-check fixes**. The activity bar no longer shows a
+  delivery-phase number: its button tooltips and accessible names are the activity title, the
+  `phase` field is gone from `ActivitySpec`, and the unreachable `NotBuiltPage` placeholder and
+  `operator_text.not_built_notice` are removed (an unknown activity is now a `KeyError`).
+  `operator_text.GUARDED_SURFACE_NOTE` no longer claims the headless write commands are “not built
+  yet” — it names them and says each needs `--confirm` and the same master enable.
+- Phase 6 (fourth increment): **secret sentinels are swept across every surface**, and the sweep
+  closed three gaps. A password read by a headless command (`--password-env` or a prompt) is now
+  registered with the eager log redactor the moment it is read, and every secret a connection
+  attempt uses is registered in the one client factory, so a log line naming the value loses it. The
+  CLI's stderr handler now carries the same redaction filter as the GUI log bus
+  (`logging_setup.redaction_filter()`). A server that refuses the identity (`BadUserAccessDenied`) is
+  reported as a named `ConnectionFailedError` instead of a traceback, and any unnamed fault in a
+  headless command prints one `error: Type: message` line and exits `1`.
+- Phase 6 (third increment): **connection transitions are recorded**. The Sessions page notes
+  `connected` and `disconnected` (with the endpoint URL, never a credential) into the session's
+  running recording through the same tap provider the monitor, event and guarded pages use; a
+  recording started later covers only the transitions from then on.
+- Phase 6 (second increment): a **recording write failure is reported, not hidden**. A batch that
+  cannot be written (a full disk, a disk error) is rolled back as a whole and the writer stops with
+  a named reason instead of letting the thread die silently: `StoreStats` carries `failed` and
+  `failure`, the rows of the failed batch, the queued rows and every row offered afterwards count
+  as dropped (`committed + dropped == offered` still holds), `flush()` returns `False` for a failed
+  store and a row offered to a stopped or closing store is refused. `close()` never hangs on a
+  wedged write, and the Recording editor names the failure, stops its timer and stops claiming to
+  record. Tests cover a process killed without closing (only complete batches survive), a
+  full-disk failure, a failure after a committed batch and a blocked write.
+
 ### Added
 
+- Phase 6 (first increment): **standalone bundles and the release workflow**. Three PyInstaller
+  specs under `packaging/` build `opcua-workbench` (windowed), `opcua-wb-export` and
+  `opcua-wb-compare` (console, Qt-free) with the distribution metadata and `asyncua` embedded;
+  `.github/actions/build-bundles` builds every spec with a pinned PyInstaller `6.22.3` and zips
+  one archive per bundle, `.github/actions/smoke-bundles` checks the reported version, runs
+  `--help`, compares the two committed sample snapshots offline and starts the windowed bundle
+  through `--self-check`. `package.yml` uploads the Linux and Windows archives on every change;
+  `release.yml` builds them on a `v*` tag, refuses a tag that is not the `pyproject.toml`
+  version and attaches the archives to the GitHub Release. `scripts/generate_example_snapshot.py`
+  regenerates `examples/demo-address-space.json` and `examples/demo-nodeset2.xml` from the local
+  demo server; `tests/unit/test_packaging.py` pins the packaging contract.
+- Phase 5 (twelfth increment): the **GUI secure connection with explicit certificate approval**.
+  Endpoint discovery now keeps the certificate bytes each endpoint advertised
+  (`EndpointInfo.certificate_der`, never written into a document), the new pure `certificates.py`
+  describes them (subject, issuer, serial, validity state, SHA-256) and the new
+  `gui/certificate_dialog.py` shows that description next to the endpoint and fingerprint with
+  **Refuse** as the default button. The **Sessions** page selects the advertised endpoint (policy,
+  mode, fingerprint), takes an optional user name and a memory-only password plus the client
+  certificate and key, and decides: an already trusted fingerprint connects with the advertised
+  bytes, a new one asks once, stores `(fingerprint, subject, PEM)` in the trust store and connects,
+  and a refusal or an unreadable or missing certificate connects nothing. A certificate that is
+  not the one that was approved is refused rather than accepted because it was seen.
+  `opcua-wb-demo-server` gains `--certificate FILE` and `--private-key FILE`.
+- Phase 5 (eleventh increment): the remaining **read-only and live headless commands**.
+  `opcua-wb-check` (`cli_check.py`) runs the fixed read-only checks once and writes the same
+  versioned check report (`--output *.json`) or escaped HTML (`*.html`) the Checks dialog does;
+  `opcua-wb-conditions` (`cli_conditions.py`) reads the standard condition components once and
+  keeps *not exposed* as `null`, never `false`, exiting 1 only when a node exposes no condition
+  component at all; `opcua-wb-history` (`cli_history.py`) reads one bounded raw history window
+  (default: the last hour) and names an empty window or a continuation point; `opcua-wb-monitor`
+  and `opcua-wb-events` (`cli_monitor.py`/`cli_events.py`) open one user-started subscription,
+  print each notification (one JSON object per line with `--json`) and always remove the
+  subscription again after `--duration`, `--count` or a cancellation. No write path and no
+  polling loop is added: every command is a thin adapter over `WorkbenchService`.
+- Phase 5 (tenth increment): the **guarded headless commands**. `cli.require_guard` is the one
+  place that decides a CLI send: it needs both `--confirm` on the command and the machine-local
+  guarded-operations master enable (off by default), refuses by naming what is missing before
+  the command connects, and returns the `WriteAuthority` the senders record. Four adapters sit
+  over the same service methods the guarded pages use: `opcua-wb-write`
+  (`cli_write.py`: one value, one metadata attribute, one explicit restore or one method call,
+  preview always), `opcua-wb-nodes` (`cli_nodes.py`: add or delete one node),
+  `opcua-wb-file` (`cli_file.py`: unguarded `FileType` read, guarded text write) and
+  `opcua-wb-sequence` (`cli_sequence.py`: `--dry-run` needs no session, a run is guarded). The
+  boundary test keeps the master enable out of every `cli_*.py` but `cli.py` and requires each
+  guarded command to call the guard.
+- Phase 5 (ninth increment): the first **Qt-free headless commands**. `cli.py` holds the shared
+  plumbing — connection flags, a password read only from `--password-env` or a terminal (never
+  argv), certificate approval through `--server-certificate` or an entry of the trust store with
+  no trust-on-first-use, progress on stderr, exit codes 0/1/2/130 and the versioned
+  `opcua-workbench-cli` summary document — and each command is a thin adapter over the same
+  `WorkbenchService` method the GUI calls: `opcua-wb-export` (bounded download; the output suffix
+  chooses the `.json` snapshot, the `.csv` inventory or the `.xml` NodeSet2 document),
+  `opcua-wb-read` (the Inspector's attributes with their status; exit 1 when the server refused a
+  node), `opcua-wb-status` (ServerStatus/BuildInfo/OperationLimits, unstated facts named) and the
+  offline `opcua-wb-compare` (never connects; 0 = no differences, 1 = differences, 2 = refused).
+  `opcua/security.py` gained `known_policies()`/`policy_uri_from_label()`. The registration test
+  requires every `cli_*.py` module to be a registered, documented, Qt-free entry point, and the
+  boundary test forbids a CLI from building a client or a request.
+- Phase 5 (eighth increment): **explicit restore**. A confirmed value write now records the value the
+  node held before it: `WritePreview.restorable_text` is that value as the exact text this build
+  types back (empty when it cannot be represented, so a restore is never offered for a value that
+  cannot be re-typed), and `write_service.prepare_restore` types it again from the node's own
+  DataType as the same `WritePreview` the one write path sends. `models/writes.py` gains
+  `RestorePreview` (previous text, its origin, and the typed write);
+  `WorkbenchService.restore_preview`/`restore_node_value` are the only session entry points, and
+  the restore's sender delegates to `write_service.send_prepared_write` — one more confirmed write,
+  never a second implementation and never automatic. The **Write & call** page shows the previous
+  value after a confirmed write and offers **Preview restore** / **Restore once…**, the latter
+  behind the same master enable and `operator_text.restore_confirmation` (which says nothing is
+  restored automatically and the read-back is evidence), with its own audit row. A previous value
+  that no longer types, or a node that became read-only, is refused; the write is one send.
+- Phase 5 (seventh increment): **bounded device-file transfers** (OPC UA Part 20 `FileType`).
+  `opcua/file_transfer.py` is the one path: it resolves `Open`/`Read`/`Write`/`Close` from the
+  object's own Method children by browse name, prepares and sends every call through
+  `write_service.prepare_call`/`send_prepared_call` (so each one is typed from the server's own
+  `InputArguments`, sent once and never retried), caps the total and one chunk in `defaults.py`, and
+  closes the handle in a `finally`. A **read** stores nothing on the device and needs no dialog;
+  reaching the cap is reported as truncated. A **write** is previewed (`prepare_file_write`, which
+  refuses empty content, an oversized file or a missing method by name), sent as
+  `Open(Write|EraseExisting)` + chunked `Write`s, and reads a bounded prefix back as evidence — a
+  refused or unanswered chunk leaves the file in a state reported as unknown. `models/files.py` owns
+  the vocabulary (`FileOutcome` = `downloaded`/`uploaded`/`incomplete`/`refused`/`outcome_unknown`/
+  `not_sent`), `WorkbenchService.read_device_file`/`file_write_preview`/`write_device_file` are the
+  only session entry points, and the demo server gained a `DeviceFile` object under `DeviceConfig`
+  with the four methods. The guarded **Write & call** page gains a Device file group behind the
+  same master enable and its own confirmation from `operator_text.py`, with audit rows and a
+  keyword-only `WriteAuthority`. `CallResult.output_payloads` carries the server's plain output
+  values so a file read is not truncated display text. Architecture tests forbid a second
+  `OpenFileMode` user or a file-transfer sender without an authority.
 - Phase 5 (sixth increment): **metadata writes** on the one write path. `write_service.prepare_metadata_write`
   reads one attribute (`Description`, `DisplayName` or `BrowseName`) and types the new text (one
   `Write`, never retried, read back as evidence; any other attribute is refused by name), and the

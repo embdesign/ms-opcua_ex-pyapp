@@ -66,6 +66,16 @@ def register_secret(value: str | None) -> None:
     REDACTOR.register(value)
 
 
+def redaction_filter() -> logging.Filter:
+    """The eager redaction filter, for a handler this module does not own.
+
+    ``setup_logging()`` installs it on the root logger it configures; a console
+    command that configures its own stderr handler (``cli.configure_logging``) asks
+    for the same filter here instead of building a second redactor.
+    """
+    return _RedactionFilter(REDACTOR)
+
+
 class _RedactionFilter(logging.Filter):
     def __init__(self, redactor: SecretRedactor) -> None:
         super().__init__()

@@ -17,8 +17,13 @@ it, never import it, never edit it. The DCP project is likewise untouched. The s
   `cryptography==50.0.2`. Recording uses the stdlib `sqlite3` module (WAL mode, Phase 4).
 - Platforms: Windows 10/11 x64 and mainstream Linux x64. No macOS support promised.
 - Entry points: GUI `opcua-workbench` (`app.py:main` → `gui/app.py:main`), demo server
-  `opcua-wb-demo-server` (`demo/demo_server.py:main`). The Qt-free `opcua-wb-*` CLIs arrive with
-  their phases; `tests/unit/test_cli_registration.py` keeps modules, entry points and docs in step.
+  `opcua-wb-demo-server` (`demo/demo_server.py:main`) and the Qt-free headless commands that have
+  landed so far (`opcua-wb-export`, `opcua-wb-read`, `opcua-wb-status`, `opcua-wb-check`,
+  `opcua-wb-conditions`, `opcua-wb-history`, `opcua-wb-compare`, `opcua-wb-monitor`,
+  `opcua-wb-events`, `opcua-wb-write`, `opcua-wb-nodes`, `opcua-wb-file`, `opcua-wb-sequence`);
+  `tests/unit/test_cli_registration.py` keeps every `cli_*.py` module, entry point and doc mention
+  in step. A device-changing command needs `--confirm` **and** the master enable through
+  `cli.require_guard`.
   The version is read from installed distribution metadata, so `pyproject.toml` + `uv sync` is the
   only place to bump it.
 - Status: **Phase 5 in progress (verified 2026-12-15)** — Phases 1–4 are complete. Phase 5 has six
@@ -36,13 +41,37 @@ it, never import it, never edit it. The DCP project is likewise untouched. The s
   **node management** (`models/nodes.py`, `opcua/node_management.py`, `gui/pages/node_page.py`,
   activity `nodes`, `Alt+8`) — previewed add (Object/Variable with an explicit NodeId and built-in
   scalar DataType) and delete (one node, never its children; namespace 0 refused), one confirmed
-  send, read-back evidence, keyword-only `WriteAuthority`; and metadata writes (the same Write &
+  send, read-back evidence, keyword-only `WriteAuthority`; metadata writes (the same Write &
   call page previews, confirms and sends one `Description`/`DisplayName`/`BrowseName` write with
-  read-back evidence). Architecture tests cover the one request builders and the absence of a
-  defaulted authority.
-  305 unit and 111 integration tests pass, ruff and mypy are clean and the customization validator
-  exits 0. FileType transfers, the Qt-free CLIs, explicit restore and the remaining guarded surfaces
-  are next; do not advertise a later phase as done before its gates are green.
+  read-back evidence); and bounded device-file transfers (OPC UA Part 20 `FileType` —
+  `models/files.py`, `opcua/file_transfer.py`, the Write & call page's Device file group; a read
+  stores nothing and is unguarded, a write is guarded, sent once chunk by chunk, closed in a
+  `finally` and reads a bounded prefix back). Architecture tests cover the one request builders
+  and the absence of a defaulted authority, and forbid a second `OpenFileMode` user. An explicit
+  restore of the value a confirmed write replaced is offered on the same page as its own previewed,
+  confirmed single write (`models.RestorePreview`, `write_service.prepare_restore`), never
+  automatically.
+  `certificates.py` (pure: describes the certificate bytes an endpoint advertised — subject,
+  issuer, serial, validity, SHA-256 — and never decides trust) and the Sessions page's one
+  approval decision: selecting a discovered secure endpoint shows its policy, mode and advertised
+  fingerprint; an already trusted fingerprint connects with the advertised bytes, a new one is
+  shown in `gui/certificate_dialog.py` (subject, issuer, serial, validity, SHA-256; **Refuse** is
+  the default button) and an approval stores `(fingerprint, subject, PEM)` in the machine's trust
+  store before connecting; a refusal, an unreadable certificate, a mismatched advertised
+  fingerprint or an endpoint advertising none connects nothing. `opcua-wb-demo-server` accepts
+  `--certificate FILE --private-key FILE` so a secure demo can be started.
+  **Phase 6 has started**: `packaging/` holds three PyInstaller specs (`opcua-workbench` windowed,
+  `opcua-wb-export` and `opcua-wb-compare` console and Qt-free) with their launchers and
+  `packaging/README.md`; `.github/actions/build-bundles` builds every spec with a pinned PyInstaller
+  (`6.22.3`, all through `uv run --with` so `uv.lock` stays untouched) and zips one archive per
+  bundle, `.github/actions/smoke-bundles` checks the reported version against `pyproject.toml`, the
+  help text, the offline comparison of the committed `examples/` samples and the windowed
+  `--self-check`; `package.yml` uploads the archives, `release.yml` guards the `v*` tag against the
+  `pyproject.toml` version and attaches them to a GitHub Release. `tests/unit/test_packaging.py`
+  pins that contract. Still missing: the operator's native platform checks and the tagged release.
+  440 unit and 160 integration tests pass, ruff and mypy are clean and the customization validator
+  exits 0. Phase 5 is complete; Phase 6 is in progress. Do not advertise a later phase as done
+  before its gates are green.
 
 ## Commands (verified)
 
@@ -58,6 +87,22 @@ uv run opcua-workbench                        # launch the GUI
 uv run opcua-workbench --version              # print the version without opening a window
 QT_QPA_PLATFORM=offscreen uv run opcua-workbench --self-check   # start and exit through shutdown
 uv run opcua-wb-demo-server                   # local demo server on a free port
+uv run python scripts/generate_example_snapshot.py   # regenerate examples/demo-address-space.json + demo-nodeset2.xml
+uv run --with pyinstaller==6.22.3 pyinstaller --noconfirm --clean --distpath dist/pyinstaller --workpath build/pyinstaller packaging/opcua-wb-compare.spec   # build one bundle (repeat per spec)
+uv run opcua-wb-demo-server --certificate server.pem --private-key server-key.pem   # secure demo (key must end in .pem)
+uv run opcua-wb-export --help                 # headless bounded download + JSON/CSV/NodeSet2
+uv run opcua-wb-read --help                   # headless attribute read (Qt-free)
+uv run opcua-wb-status --help                 # headless ServerStatus/diagnostics read
+uv run opcua-wb-compare --help                # offline comparison of two snapshot files
+uv run opcua-wb-check --help                  # headless read-only checks + report
+uv run opcua-wb-conditions --help             # headless condition state read (read-only)
+uv run opcua-wb-history --help                # headless raw history read of one node
+uv run opcua-wb-monitor --help                # headless live data-change subscription
+uv run opcua-wb-events --help                 # headless live event subscription
+uv run opcua-wb-write --help                  # guarded single write/call/restore (needs --confirm)
+uv run opcua-wb-nodes --help                  # guarded add/delete of one node (needs --confirm)
+uv run opcua-wb-file --help                   # device-file read, guarded write (needs --confirm)
+uv run opcua-wb-sequence --help               # sequence dry run, guarded run (needs --confirm)
 ```
 
 - `tests/conftest.py` redirects `XDG_CONFIG_HOME`/`APPDATA` to a temp directory and
@@ -68,13 +113,17 @@ uv run opcua-wb-demo-server                   # local demo server on a free port
   service-level tests.
 - CI mirrors the Explorer: ruff + mypy + customization validation in one job, the unit suite on a
   Python 3.11–3.13 matrix, the full Linux suite with the Qt runtime libraries installed, and the
-  unit suite on Windows.
+  unit suite on Windows. `package.yml`/`release.yml` build the PyInstaller bundles on
+  `ubuntu-22.04` (glibc 2.35 floor) and `windows-latest` through the two composite actions and run
+  the same smoke test; PyInstaller cannot cross-compile, so a Windows bundle is built on Windows
+  only. A new bundle needs a spec, a launcher, a smoke line in `.github/actions/smoke-bundles` and
+  the matching entry in `tests/unit/test_packaging.py`.
 
 ## Architecture constraints — do not break
 
 - **Layering.** `models/`, `config.py`, `defaults.py`, `project.py`, `layouts.py`, `errors.py`,
   `logging_setup.py`, `operator_text.py`, `exporters/`, `compare.py` import neither `asyncua` nor
-  Qt. `tests/unit/test_layer_boundaries.py` enforces this in subprocesses; extend its module list
+  Qt, and so does `certificates.py` (it describes a certificate; it never decides trust). `tests/unit/test_layer_boundaries.py` enforces this in subprocesses; extend its module list
   when adding a pure module.
 - **One comparison path.** `compare.py` compares two snapshots offline by namespace URI +
   identifier; it never reads, connects or mutates. `exporters/address_space_loader.py` is the only
@@ -157,8 +206,10 @@ uv run opcua-wb-demo-server                   # local demo server on a free port
   retried. `reporting.py` (pure) serialises the `CheckRun` it is given as a versioned
   `opcua-workbench-check-report` JSON or HTML document and escapes every HTML value.
 - **One composition root.** `opcua/service.py` (`WorkbenchService`) is the only place that wires a
-  session's client, readers and caches together. GUI pages and, later, the CLIs must not rebuild
-  that wiring.
+  session's client, readers and caches together. GUI pages and the Qt-free `opcua-wb-*` CLIs
+  (`cli.py` plumbing + one `cli_*.py` module per command) must not rebuild that wiring: a command
+  calls a `WorkbenchService` method and prints or writes what it returns, and `cli*.py` modules
+  never construct a client, build a request or import Qt (`tests/unit/test_layer_boundaries.py`).
 - **One guarded surface** (Phase 5). The **Write & call** page (`gui/pages/write_page.py`) is the only
   page that sends a write or a method call. Previews (`write_preview`/`call_preview`) always work and
   send nothing; the send buttons follow `AppSettings.guarded_operations_enabled` (default off) through
@@ -196,10 +247,24 @@ uv run opcua-wb-demo-server                   # local demo server on a free port
   `WorkbenchService.node_add_preview`/`add_node`/`node_delete_preview`/`delete_node` are the only
   session entry points, and `tests/unit/test_layer_boundaries.py` forbids a second request builder
   or a defaulted authority.
+- **One device-file path** (Phase 5). Only `opcua/file_transfer.py` resolves `FileType` methods
+  (`Open`/`Read`/`Write`/`Close` from the object's own Method children by browse name) and runs a
+  transfer; every call goes through `write_service.prepare_call`/`send_prepared_call` (typed from
+  the server's own `InputArguments`, one send, no retry) and `Close` runs in a `finally`. The total,
+  one chunk and the read-back prefix are capped in `defaults.py`; reaching the cap is reported as
+  truncated and a write's read-back is a bounded prefix reported as evidence. `models/files.py` owns
+  the vocabulary (`FileOutcome` = `downloaded`/`uploaded`/`incomplete`/`refused`/`outcome_unknown`/
+  `not_sent`), `WorkbenchService.read_device_file`/`file_write_preview`/`write_device_file` are the
+  only session entry points, and the boundary tests forbid a second `OpenFileMode` user (the demo
+  server excepted) or a sender without a defaultless `WriteAuthority`. A read stores nothing and
+  needs no dialog; a write is guarded on the Write & call page.
 - **One recording writer** (Phase 4). `recording/` owns the SQLite WAL database: one writer thread,
-  transactional batches, bounded drop-newest backpressure with persisted gap evidence. Only
-  `recording/tap.py` turns a domain object into a row, and the GUI reaches a recording only through
-  `RecordingPage` (one per session) whose tap the monitor and event editors feed; a page never opens
+  transactional batches, bounded drop-newest backpressure with persisted gap evidence, and a write
+  failure that **stops the writer with a named reason** (`StoreStats.failed`/`failure`) instead of
+  killing the thread: the unwritten rows count as dropped (`committed + dropped == offered` holds),
+  `flush()` is `False`, `close()` never hangs, and nothing is retried. Only `recording/tap.py`
+  turns a domain object into a row, and the GUI reaches a recording only through `RecordingPage` (one per session) whose tap the monitor and event editors feed — and through the
+  Sessions page's tap provider, which notes `connected`/`disconnected` into the running recording; a page never opens
   the database itself — reading goes through `recording/query.py`, which opens with
   `schema.open_readonly()` (`mode=ro`, creates nothing) so a file that is not a recording is refused
   as it is. Replay is `recording/replay.py` (`ReplayController`): pull-based, clock-free, bounded in
@@ -210,13 +275,27 @@ uv run opcua-wb-demo-server                   # local demo server on a free port
   `recording/retention.py`: off by default, a pure plan (one decision and reason per file), and
   `apply_retention(plan, authorized_by=...)` deletes only the planned files after the confirmation
   text in `operator_text.py`; a file that is not a recording is never planned for removal.
+- **One certificate approval.** Only the Sessions page (`gui/pages/sessions_page.py`) decides a
+  GUI approval and is the one writer of a trust-store entry; `gui/certificate_dialog.py` only shows
+  the summary and asks, with **Refuse** as the default button, and `certificates.py` only describes
+  bytes. An endpoint's advertised certificate is accepted because its own SHA-256 fingerprint is
+  already trusted or was approved in that dialog — never because it was seen, never because a CA
+  anchor or CRL entry exists, and a different certificate for the same endpoint is asked about
+  again. `tests/unit/test_layer_boundaries.py` pins that single place, and the texts
+  (`certificate_approval_text`, `certificate_unreadable_text`, `certificate_not_advertised_text`)
+  live in `operator_text.py`.
 - **Honesty rules.** A timeout is `outcome_unknown`, never "failed" or "absent". An
   acknowledgement is never proof of persistence. Partial, inaccessible or differently scoped data
   is warned about explicitly. Safety-relevant operator text lives in `operator_text.py`, not in
   widgets. A page that acts on a selection shows the selection drift explicitly, and any hidden
   non-default option names itself (`gui/tab_notice.py::OptionsRow`).
 - **Credentials are memory-only.** Passwords and private-key passwords are never persisted, never
-  logged (the redaction filter is eager), and refused by `config.assert_no_secrets`.
+  logged (the redaction filter is eager), and refused by `config.assert_no_secrets`. Every password
+  is registered with `logging_setup.register_secret` when it is read (`cli.read_secret`) and every
+  secret an attempt uses is registered again in `client_factory.open_session`; a console command
+  attaches the same `logging_setup.redaction_filter()` to its stderr handler
+  (`tests/unit/test_secret_sentinels.py` sweeps the recording database, its WAL, the exports and
+  the saved log for sentinels).
 - Verified protocol facts live only in `docs/api-verification.md` and the constants/defaults
   modules. Never invent an asyncua API or wire value — verify it against the installed package and
   record it there first.

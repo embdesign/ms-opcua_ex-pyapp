@@ -64,6 +64,42 @@ keys removed by `records.redact_row()`.
   idle writer flushes). `RecordingStore.flush()` waits for the queue to drain and
   the last batch to commit.
 
+## When a write fails
+
+A full disk or a disk error must be **reported, never hidden**. `RecordingStore`
+handles it like this:
+
+* The failing batch is rolled back as a whole, so a failed batch leaves no partial
+  transaction and no `batches` row behind. The batches committed before it stay
+  committed.
+* The writer stops instead of dying silently: `StoreStats.failed` is `true` and
+  `StoreStats.failure` names the error (`OperationalError: database or disk is
+  full`). `stats().failure` is empty while the store is healthy.
+* The rows of the failed batch, everything still queued and every row offered
+  afterwards are counted as **dropped**, so `committed + dropped == offered` still
+  holds. A row offered to a stopped or closing store is refused, never queued to
+  wait forever.
+* The failure itself cannot be written into the file that is failing, so there is
+  no `gaps` row for it: it is reported through `StoreStats` to the running process,
+  and the **Recording** editor names it in its count line and status line, stops
+  its timer and stops claiming to record (`RecordingSession.active` is false).
+* There is **no retry**: a disk that stayed full would only produce a different
+  guess. Starting a new recording is the operator's decision.
+* `close()` never hangs: a writer that already stopped is joined at once, and one
+  that is wedged in a blocked write gets a bounded stop request and keeps its
+  connection (closing a connection a thread is using would be worse). The writer
+  thread is a daemon, so it cannot keep the process alive. `flush()` returns
+  `false` for a failed store, because the rows are not in the file.
+* `transitions` and `audits` rows go through the same queue, so an audit row that
+  could not be written is counted dropped like any other row and never invented
+  later.
+
+A process that is killed without closing (no final flush, no orderly shutdown)
+leaves exactly the committed batches in the file: SQLite recovers the WAL, a
+`PRAGMA integrity_check` passes and every `batches.rows` matches the rows of its
+batch. `tests/unit/test_recording_durability.py` covers the kill, the full disk,
+the committed-before-failure case and the wedged writer.
+
 ## Conversion (the tap)
 
 `recording/tap.py` is the only place a domain object becomes a row:
@@ -77,7 +113,11 @@ keys removed by `records.redact_row()`.
 
 `ns_from_datetime()` keeps a missing timestamp missing (`NULL`), never zero.
 `RecordingSession` wires one store to one tap and records the start/stop
-transitions itself. The **Recording** editor (Sessions → **Recording…**) owns one
+transitions itself. While a recording runs, the **Sessions** page notes
+`connected` and `disconnected` into the same tap through the page's tap provider,
+with the endpoint URL the session used and never a credential: the file holds the
+transitions observed **during** the recording, and nothing is invented for the time
+before it started. The **Recording** editor (Sessions → **Recording…**) owns one
 `RecordingSession` per session and is the only GUI surface that starts one; the
 session's monitor and event editors hand it their notifications through a tap
 provider, so a value is stored before any GUI truncation.

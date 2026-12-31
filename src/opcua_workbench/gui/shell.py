@@ -49,7 +49,6 @@ from .pages.export_page import ExportPage
 from .pages.history_page import HistoryPage
 from .pages.monitor_page import MonitorPage
 from .pages.node_page import NodePage
-from .pages.not_built_page import NotBuiltPage
 from .pages.recording_page import RecordingPage
 from .pages.recordings_page import RecordingsPage
 from .pages.sequence_page import SequencePage
@@ -145,7 +144,7 @@ class WorkbenchWindow(QMainWindow):
         for spec in ACTIVITIES:
             action = QAction(spec.short, self)
             action.setObjectName(f"activity_{spec.id}")
-            action.setToolTip(f"{spec.title} ({spec.phase})")
+            action.setToolTip(spec.title)
             action.setData(spec.id)
             action.setCheckable(True)
             action.triggered.connect(functools.partial(self._on_activity_action, spec.id))
@@ -153,7 +152,7 @@ class WorkbenchWindow(QMainWindow):
             bar.addAction(action)
             button = bar.widgetForAction(action)
             if button is not None:
-                button.setAccessibleName(f"{spec.title} ({spec.phase})")
+                button.setAccessibleName(spec.title)
             self._activity_actions[spec.id] = action
 
     def _build_docks(self) -> None:
@@ -368,8 +367,8 @@ class WorkbenchWindow(QMainWindow):
             page = SettingsPage(self._settings, self._manager, self._layouts, self)
             page.status_changed.connect(self._set_status)
             page.setting_applied.connect(self._on_setting_applied)
-        else:
-            page = NotBuiltPage(spec, self)
+        else:  # pragma: no cover - ACTIVITIES lists every page that exists
+            raise KeyError(f"No page for activity {spec.id!r}")
         self._pages[spec.id] = page
         return page
 
@@ -429,7 +428,7 @@ class WorkbenchWindow(QMainWindow):
             sequence.status_changed.connect(self._set_status)
             page = sequence
         else:  # pragma: no cover - SESSION_BOUND_PAGES lists what exists
-            page = NotBuiltPage(spec, self)
+            raise KeyError(f"No session page for activity {spec.id!r}")
         pages[spec.id] = page
         self._pages[spec.id] = page
         return page
@@ -443,7 +442,12 @@ class WorkbenchWindow(QMainWindow):
             self._pages["sessions"] = editor
             return editor
         editor = SessionsPage(
-            self._runner, self._manager, self._settings, self, context=context
+            self._runner,
+            self._manager,
+            self._settings,
+            self,
+            context=context,
+            tap_provider=lambda: self._tap_for(session_id),
         )
         editor.status_changed.connect(self._set_status)
         editor.session_ready.connect(self._on_session_ready)

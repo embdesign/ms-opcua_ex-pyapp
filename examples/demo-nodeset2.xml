@@ -1,0 +1,739 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UANodeSet xmlns="http://opcfoundation.org/UA/2011/03/UANodeSet.xsd" LastModified="2026-12-31T14:42:09.915149+00:00">
+  <NamespaceUris>
+    <Uri>urn:freeopcua:python:server</Uri>
+    <Uri>urn:opcua-workbench:demo</Uri>
+  </NamespaceUris>
+  <!-- Bounded observation: 169 node(s), 168 reference(s), complete=yes, values=not read, descriptions=not read -->
+  <UAObject NodeId="i=85" BrowseName="0:Objects">
+    <DisplayName>Objects</DisplayName>
+    <References>
+      <Reference ReferenceType="i=35">i=31915</Reference>
+      <Reference ReferenceType="i=35">i=2253</Reference>
+      <Reference ReferenceType="i=35">i=23470</Reference>
+      <Reference ReferenceType="i=35">ns=2;s=Line1</Reference>
+      <Reference ReferenceType="i=35">ns=2;s=DeviceConfig</Reference>
+      <Reference ReferenceType="i=35">ns=2;s=DemoAlarm</Reference>
+    </References>
+  </UAObject>
+  <UAObject NodeId="i=31915" BrowseName="0:Locations">
+    <DisplayName>Locations</DisplayName>
+  </UAObject>
+  <UAObject NodeId="i=2253" BrowseName="0:Server">
+    <DisplayName>Server</DisplayName>
+    <References>
+      <Reference ReferenceType="i=46">i=2254</Reference>
+      <Reference ReferenceType="i=46">i=2255</Reference>
+      <Reference ReferenceType="i=46">i=15004</Reference>
+      <Reference ReferenceType="i=47">i=2256</Reference>
+      <Reference ReferenceType="i=46">i=2267</Reference>
+      <Reference ReferenceType="i=46">i=2994</Reference>
+      <Reference ReferenceType="i=46">i=12885</Reference>
+      <Reference ReferenceType="i=46">i=17634</Reference>
+      <Reference ReferenceType="i=47">i=2268</Reference>
+      <Reference ReferenceType="i=47">i=2274</Reference>
+      <Reference ReferenceType="i=47">i=2295</Reference>
+      <Reference ReferenceType="i=47">i=2296</Reference>
+      <Reference ReferenceType="i=47">i=11715</Reference>
+      <Reference ReferenceType="i=47">i=11492</Reference>
+      <Reference ReferenceType="i=47">i=12873</Reference>
+      <Reference ReferenceType="i=47">i=12749</Reference>
+      <Reference ReferenceType="i=47">i=12886</Reference>
+      <Reference ReferenceType="i=47">i=17594</Reference>
+      <Reference ReferenceType="i=35">i=32530</Reference>
+      <Reference ReferenceType="i=35">i=32637</Reference>
+      <Reference ReferenceType="i=35">i=32754</Reference>
+      <Reference ReferenceType="i=47">i=12637</Reference>
+      <Reference ReferenceType="i=47">i=14443</Reference>
+      <Reference ReferenceType="i=47">i=24226</Reference>
+      <Reference ReferenceType="i=47">i=19372</Reference>
+    </References>
+  </UAObject>
+  <UAObject NodeId="i=23470" BrowseName="0:Aliases">
+    <DisplayName>Aliases</DisplayName>
+    <References>
+      <Reference ReferenceType="i=47">i=23476</Reference>
+      <Reference ReferenceType="i=46">i=32852</Reference>
+      <Reference ReferenceType="i=35">i=23479</Reference>
+      <Reference ReferenceType="i=35">i=23488</Reference>
+    </References>
+  </UAObject>
+  <UAObject NodeId="ns=2;s=Line1" BrowseName="0:Line1">
+    <DisplayName>Line1</DisplayName>
+    <References>
+      <Reference ReferenceType="i=47">ns=2;s=Temperature</Reference>
+      <Reference ReferenceType="i=47">ns=2;s=Speed</Reference>
+      <Reference ReferenceType="i=47">ns=2;s=Pressure</Reference>
+      <Reference ReferenceType="i=47">ns=2;s=Samples</Reference>
+      <Reference ReferenceType="i=47">ns=2;s=HistoryValue</Reference>
+      <Reference ReferenceType="i=47">ns=2;s=Setpoint</Reference>
+      <Reference ReferenceType="i=47">ns=2;s=AddToSetpoint</Reference>
+    </References>
+  </UAObject>
+  <UAObject NodeId="ns=2;s=DeviceConfig" BrowseName="0:DeviceConfig">
+    <DisplayName>DeviceConfig</DisplayName>
+    <References>
+      <Reference ReferenceType="i=46">ns=2;s=Size</Reference>
+      <Reference ReferenceType="i=46">ns=2;s=OpenCount</Reference>
+      <Reference ReferenceType="i=46">ns=2;s=Name</Reference>
+      <Reference ReferenceType="i=47">ns=2;s=DeviceFile</Reference>
+    </References>
+  </UAObject>
+  <UAObject NodeId="ns=2;s=DemoAlarm" BrowseName="0:DemoAlarm">
+    <DisplayName>DemoAlarm</DisplayName>
+    <References>
+      <Reference ReferenceType="i=47">ns=2;s=EnabledState</Reference>
+      <Reference ReferenceType="i=47">ns=2;s=AckedState</Reference>
+      <Reference ReferenceType="i=46">ns=2;s=Retain</Reference>
+    </References>
+  </UAObject>
+  <UAVariable NodeId="i=2254" BrowseName="0:ServerArray" DataType="i=12" ValueRank="1 (one dimension)">
+    <DisplayName>ServerArray</DisplayName>
+  </UAVariable>
+  <UAVariable NodeId="i=2255" BrowseName="0:NamespaceArray" DataType="i=12" ValueRank="1 (one dimension)">
+    <DisplayName>NamespaceArray</DisplayName>
+  </UAVariable>
+  <UAVariable NodeId="i=15004" BrowseName="0:UrisVersion" DataType="i=20998" ValueRank="-1 (scalar)">
+    <DisplayName>UrisVersion</DisplayName>
+  </UAVariable>
+  <UAVariable NodeId="i=2256" BrowseName="0:ServerStatus" DataType="i=862" ValueRank="-1 (scalar)">
+    <DisplayName>ServerStatus</DisplayName>
+    <References>
+      <Reference ReferenceType="i=47">i=2257</Reference>
+      <Reference ReferenceType="i=47">i=2258</Reference>
+      <Reference ReferenceType="i=47">i=2259</Reference>
+      <Reference ReferenceType="i=47">i=2260</Reference>
+      <Reference ReferenceType="i=47">i=2992</Reference>
+      <Reference ReferenceType="i=47">i=2993</Reference>
+    </References>
+  </UAVariable>
+  <UAVariable NodeId="i=2267" BrowseName="0:ServiceLevel" DataType="i=3" ValueRank="-1 (scalar)">
+    <DisplayName>ServiceLevel</DisplayName>
+  </UAVariable>
+  <UAVariable NodeId="i=2994" BrowseName="0:Auditing" DataType="i=1" ValueRank="-1 (scalar)">
+    <DisplayName>Auditing</DisplayName>
+  </UAVariable>
+  <UAVariable NodeId="i=12885" BrowseName="0:EstimatedReturnTime" DataType="i=13" ValueRank="-1 (scalar)">
+    <DisplayName>EstimatedReturnTime</DisplayName>
+  </UAVariable>
+  <UAVariable NodeId="i=17634" BrowseName="0:LocalTime" DataType="i=8912" ValueRank="-1 (scalar)">
+    <DisplayName>LocalTime</DisplayName>
+  </UAVariable>
+  <UAObject NodeId="i=2268" BrowseName="0:ServerCapabilities">
+    <DisplayName>ServerCapabilities</DisplayName>
+    <References>
+      <Reference ReferenceType="i=46">i=2269</Reference>
+      <Reference ReferenceType="i=46">i=2271</Reference>
+      <Reference ReferenceType="i=46">i=2272</Reference>
+      <Reference ReferenceType="i=46">i=2735</Reference>
+      <Reference ReferenceType="i=46">i=2736</Reference>
+      <Reference ReferenceType="i=46">i=2737</Reference>
+      <Reference ReferenceType="i=46">i=3704</Reference>
+      <Reference ReferenceType="i=46">i=11702</Reference>
+      <Reference ReferenceType="i=46">i=11703</Reference>
+      <Reference ReferenceType="i=46">i=12911</Reference>
+      <Reference ReferenceType="i=47">i=11704</Reference>
+      <Reference ReferenceType="i=47">i=2996</Reference>
+      <Reference ReferenceType="i=47">i=2997</Reference>
+      <Reference ReferenceType="i=46">i=24095</Reference>
+      <Reference ReferenceType="i=46">i=24096</Reference>
+      <Reference ReferenceType="i=46">i=24097</Reference>
+      <Reference ReferenceType="i=46">i=24098</Reference>
+      <Reference ReferenceType="i=46">i=24104</Reference>
+      <Reference ReferenceType="i=46">i=24099</Reference>
+      <Reference ReferenceType="i=46">i=24100</Reference>
+      <Reference ReferenceType="i=46">i=31916</Reference>
+      <Reference ReferenceType="i=46">i=24101</Reference>
+      <Reference ReferenceType="i=47">i=15606</Reference>
+      <Reference ReferenceType="i=47">i=11192</Reference>
+    </References>
+  </UAObject>
+  <UAObject NodeId="i=2274" BrowseName="0:ServerDiagnostics">
+    <DisplayName>ServerDiagnostics</DisplayName>
+    <References>
+      <Reference ReferenceType="i=47">i=2275</Reference>
+      <Reference ReferenceType="i=47">i=2289</Reference>
+      <Reference ReferenceType="i=47">i=2290</Reference>
+      <Reference ReferenceType="i=47">i=3706</Reference>
+      <Reference ReferenceType="i=46">i=2294</Reference>
+    </References>
+  </UAObject>
+  <UAObject NodeId="i=2295" BrowseName="0:VendorServerInfo">
+    <DisplayName>VendorServerInfo</DisplayName>
+  </UAObject>
+  <UAObject NodeId="i=2296" BrowseName="0:ServerRedundancy">
+    <DisplayName>ServerRedundancy</DisplayName>
+    <References>
+      <Reference ReferenceType="i=46">i=3709</Reference>
+      <Reference ReferenceType="i=46">i=11313</Reference>
+    </References>
+  </UAObject>
+  <UAObject NodeId="i=11715" BrowseName="0:Namespaces">
+    <DisplayName>Namespaces</DisplayName>
+    <References>
+      <Reference ReferenceType="i=47">i=15957</Reference>
+    </References>
+  </UAObject>
+  <UAMethod NodeId="i=11492" BrowseName="0:GetMonitoredItems">
+    <DisplayName>GetMonitoredItems</DisplayName>
+    <References>
+      <Reference ReferenceType="i=46">i=11493</Reference>
+      <Reference ReferenceType="i=46">i=11494</Reference>
+    </References>
+  </UAMethod>
+  <UAMethod NodeId="i=12873" BrowseName="0:ResendData">
+    <DisplayName>ResendData</DisplayName>
+    <References>
+      <Reference ReferenceType="i=46">i=12874</Reference>
+    </References>
+  </UAMethod>
+  <UAMethod NodeId="i=12749" BrowseName="0:SetSubscriptionDurable">
+    <DisplayName>SetSubscriptionDurable</DisplayName>
+    <References>
+      <Reference ReferenceType="i=46">i=12750</Reference>
+      <Reference ReferenceType="i=46">i=12751</Reference>
+    </References>
+  </UAMethod>
+  <UAMethod NodeId="i=12886" BrowseName="0:RequestServerStateChange">
+    <DisplayName>RequestServerStateChange</DisplayName>
+    <References>
+      <Reference ReferenceType="i=46">i=12887</Reference>
+    </References>
+  </UAMethod>
+  <UAObject NodeId="i=17594" BrowseName="0:Dictionaries">
+    <DisplayName>Dictionaries</DisplayName>
+  </UAObject>
+  <UAObject NodeId="i=32530" BrowseName="0:Quantities">
+    <DisplayName>Quantities</DisplayName>
+  </UAObject>
+  <UAObject NodeId="i=32637" BrowseName="0:DefaultHAConfiguration">
+    <DisplayName>DefaultHAConfiguration</DisplayName>
+    <References>
+      <Reference ReferenceType="i=47">i=32643</Reference>
+      <Reference ReferenceType="i=46">i=32644</Reference>
+      <Reference ReferenceType="i=46">i=32645</Reference>
+      <Reference ReferenceType="i=46">i=32646</Reference>
+      <Reference ReferenceType="i=46">i=32647</Reference>
+      <Reference ReferenceType="i=46">i=32648</Reference>
+      <Reference ReferenceType="i=46">i=32649</Reference>
+      <Reference ReferenceType="i=46">i=32650</Reference>
+      <Reference ReferenceType="i=46">i=32656</Reference>
+      <Reference ReferenceType="i=46">i=32682</Reference>
+      <Reference ReferenceType="i=46">i=32752</Reference>
+      <Reference ReferenceType="i=46">i=32753</Reference>
+      <Reference ReferenceType="i=47">i=32638</Reference>
+    </References>
+  </UAObject>
+  <UAObject NodeId="i=32754" BrowseName="0:DefaultHEConfiguration">
+    <DisplayName>DefaultHEConfiguration</DisplayName>
+    <References>
+      <Reference ReferenceType="i=47">i=32755</Reference>
+      <Reference ReferenceType="i=46">i=32756</Reference>
+      <Reference ReferenceType="i=46">i=32757</Reference>
+    </References>
+  </UAObject>
+  <UAObject NodeId="i=12637" BrowseName="0:ServerConfiguration">
+    <DisplayName>ServerConfiguration</DisplayName>
+    <References>
+      <Reference ReferenceType="i=46">i=25706</Reference>
+      <Reference ReferenceType="i=46">i=25725</Reference>
+      <Reference ReferenceType="i=46">i=25707</Reference>
+      <Reference ReferenceType="i=46">i=12710</Reference>
+      <Reference ReferenceType="i=46">i=12639</Reference>
+      <Reference ReferenceType="i=46">i=12640</Reference>
+      <Reference ReferenceType="i=46">i=12641</Reference>
+      <Reference ReferenceType="i=46">i=23597</Reference>
+      <Reference ReferenceType="i=47">i=13737</Reference>
+      <Reference ReferenceType="i=47">i=12740</Reference>
+      <Reference ReferenceType="i=47">i=25708</Reference>
+      <Reference ReferenceType="i=47">i=12737</Reference>
+      <Reference ReferenceType="i=47">i=12777</Reference>
+      <Reference ReferenceType="i=47">i=25709</Reference>
+      <Reference ReferenceType="i=47">i=14053</Reference>
+      <Reference ReferenceType="i=47">i=32336</Reference>
+      <Reference ReferenceType="i=47">i=15892</Reference>
+      <Reference ReferenceType="i=47">i=18155</Reference>
+      <Reference ReferenceType="i=47">i=17732</Reference>
+      <Reference ReferenceType="i=47">i=24290</Reference>
+    </References>
+  </UAObject>
+  <UAObject NodeId="i=14443" BrowseName="0:PublishSubscribe">
+    <DisplayName>PublishSubscribe</DisplayName>
+    <References>
+      <Reference ReferenceType="i=47">i=15215</Reference>
+      <Reference ReferenceType="i=47">i=15440</Reference>
+      <Reference ReferenceType="i=47">i=15443</Reference>
+      <Reference ReferenceType="i=47">i=25440</Reference>
+      <Reference ReferenceType="i=47">i=17364</Reference>
+      <Reference ReferenceType="i=47">i=17366</Reference>
+      <Reference ReferenceType="i=47">i=17369</Reference>
+      <Reference ReferenceType="i=47">i=23685</Reference>
+      <Reference ReferenceType="i=46">i=17481</Reference>
+      <Reference ReferenceType="i=46">i=25480</Reference>
+      <Reference ReferenceType="i=46">i=25481</Reference>
+      <Reference ReferenceType="i=46">i=32403</Reference>
+      <Reference ReferenceType="i=46">i=32404</Reference>
+      <Reference ReferenceType="i=47">i=17371</Reference>
+      <Reference ReferenceType="i=47">i=23658</Reference>
+      <Reference ReferenceType="i=47">i=25451</Reference>
+      <Reference ReferenceType="i=47">i=17405</Reference>
+      <Reference ReferenceType="i=47">i=17409</Reference>
+      <Reference ReferenceType="i=47">i=23678</Reference>
+    </References>
+  </UAObject>
+  <UAObject NodeId="i=24226" BrowseName="0:Resources">
+    <DisplayName>Resources</DisplayName>
+    <References>
+      <Reference ReferenceType="i=35">i=24227</Reference>
+      <Reference ReferenceType="i=35">i=19378</Reference>
+      <Reference ReferenceType="i=35">i=16706</Reference>
+      <Reference ReferenceType="i=35">i=29878</Reference>
+    </References>
+  </UAObject>
+  <UAObject NodeId="i=19372" BrowseName="0:ServerLog">
+    <DisplayName>ServerLog</DisplayName>
+    <References>
+      <Reference ReferenceType="i=47">i=19373</Reference>
+      <Reference ReferenceType="i=46">i=19376</Reference>
+      <Reference ReferenceType="i=46">i=19377</Reference>
+      <Reference ReferenceType="i=46">i=19751</Reference>
+    </References>
+  </UAObject>
+  <UAMethod NodeId="i=23476" BrowseName="0:FindAlias">
+    <DisplayName>FindAlias</DisplayName>
+    <References>
+      <Reference ReferenceType="i=46">i=23477</Reference>
+      <Reference ReferenceType="i=46">i=23478</Reference>
+    </References>
+  </UAMethod>
+  <UAVariable NodeId="i=32852" BrowseName="0:LastChange" DataType="i=20998" ValueRank="-1 (scalar)">
+    <DisplayName>LastChange</DisplayName>
+  </UAVariable>
+  <UAObject NodeId="i=23479" BrowseName="0:TagVariables">
+    <DisplayName>TagVariables</DisplayName>
+    <References>
+      <Reference ReferenceType="i=47">i=23485</Reference>
+    </References>
+  </UAObject>
+  <UAObject NodeId="i=23488" BrowseName="0:Topics">
+    <DisplayName>Topics</DisplayName>
+    <References>
+      <Reference ReferenceType="i=47">i=23494</Reference>
+    </References>
+  </UAObject>
+  <UAVariable NodeId="ns=2;s=Temperature" BrowseName="0:Temperature" DataType="i=11" ValueRank="-1 (scalar)">
+    <DisplayName>Temperature</DisplayName>
+  </UAVariable>
+  <UAVariable NodeId="ns=2;s=Speed" BrowseName="0:Speed" DataType="i=11" ValueRank="-1 (scalar)">
+    <DisplayName>Speed</DisplayName>
+  </UAVariable>
+  <UAVariable NodeId="ns=2;s=Pressure" BrowseName="0:Pressure" DataType="i=11" ValueRank="-1 (scalar)">
+    <DisplayName>Pressure</DisplayName>
+  </UAVariable>
+  <UAVariable NodeId="ns=2;s=Samples" BrowseName="0:Samples" DataType="i=11" ValueRank="0 (one or more dimensions)">
+    <DisplayName>Samples</DisplayName>
+  </UAVariable>
+  <UAVariable NodeId="ns=2;s=HistoryValue" BrowseName="0:HistoryValue" DataType="i=11" ValueRank="-1 (scalar)">
+    <DisplayName>HistoryValue</DisplayName>
+  </UAVariable>
+  <UAVariable NodeId="ns=2;s=Setpoint" BrowseName="0:Setpoint" DataType="i=11" ValueRank="-1 (scalar)">
+    <DisplayName>Setpoint</DisplayName>
+  </UAVariable>
+  <UAMethod NodeId="ns=2;s=AddToSetpoint" BrowseName="0:AddToSetpoint">
+    <DisplayName>AddToSetpoint</DisplayName>
+    <References>
+      <Reference ReferenceType="i=46">ns=2;i=1</Reference>
+      <Reference ReferenceType="i=46">ns=2;i=2</Reference>
+    </References>
+  </UAMethod>
+  <UAVariable NodeId="ns=2;s=Size" BrowseName="0:Size" DataType="i=9" ValueRank="-1 (scalar)">
+    <DisplayName>Size</DisplayName>
+  </UAVariable>
+  <UAVariable NodeId="ns=2;s=OpenCount" BrowseName="0:OpenCount" DataType="i=5" ValueRank="-1 (scalar)">
+    <DisplayName>OpenCount</DisplayName>
+  </UAVariable>
+  <UAVariable NodeId="ns=2;s=Name" BrowseName="0:Name" DataType="i=12" ValueRank="-1 (scalar)">
+    <DisplayName>Name</DisplayName>
+  </UAVariable>
+  <UAObject NodeId="ns=2;s=DeviceFile" BrowseName="0:DeviceFile">
+    <DisplayName>DeviceFile</DisplayName>
+    <References>
+      <Reference ReferenceType="i=47">ns=2;s=Open</Reference>
+      <Reference ReferenceType="i=47">ns=2;s=Read</Reference>
+      <Reference ReferenceType="i=47">ns=2;s=Write</Reference>
+      <Reference ReferenceType="i=47">ns=2;s=Close</Reference>
+    </References>
+  </UAObject>
+  <UAVariable NodeId="ns=2;s=EnabledState" BrowseName="0:EnabledState" DataType="i=1" ValueRank="-1 (scalar)">
+    <DisplayName>EnabledState</DisplayName>
+    <References>
+      <Reference ReferenceType="i=46">ns=2;s=EnabledStateId</Reference>
+    </References>
+  </UAVariable>
+  <UAVariable NodeId="ns=2;s=AckedState" BrowseName="0:AckedState" DataType="i=1" ValueRank="-1 (scalar)">
+    <DisplayName>AckedState</DisplayName>
+    <References>
+      <Reference ReferenceType="i=46">ns=2;s=AckedStateId</Reference>
+    </References>
+  </UAVariable>
+  <UAVariable NodeId="ns=2;s=Retain" BrowseName="0:Retain" DataType="i=1" ValueRank="-1 (scalar)">
+    <DisplayName>Retain</DisplayName>
+  </UAVariable>
+  <UAVariable NodeId="i=2257" BrowseName="0:StartTime" DataType="i=294" ValueRank="-1 (scalar)">
+    <DisplayName>StartTime</DisplayName>
+  </UAVariable>
+  <UAVariable NodeId="i=2258" BrowseName="0:CurrentTime" DataType="i=294" ValueRank="-1 (scalar)">
+    <DisplayName>CurrentTime</DisplayName>
+  </UAVariable>
+  <UAVariable NodeId="i=2259" BrowseName="0:State" DataType="i=852" ValueRank="-1 (scalar)">
+    <DisplayName>State</DisplayName>
+  </UAVariable>
+  <UAVariable NodeId="i=2260" BrowseName="0:BuildInfo" DataType="i=338" ValueRank="-1 (scalar)">
+    <DisplayName>BuildInfo</DisplayName>
+  </UAVariable>
+  <UAVariable NodeId="i=2992" BrowseName="0:SecondsTillShutdown" DataType="i=7" ValueRank="-1 (scalar)">
+    <DisplayName>SecondsTillShutdown</DisplayName>
+  </UAVariable>
+  <UAVariable NodeId="i=2993" BrowseName="0:ShutdownReason" DataType="i=21" ValueRank="-1 (scalar)">
+    <DisplayName>ShutdownReason</DisplayName>
+  </UAVariable>
+  <UAVariable NodeId="i=2269" BrowseName="0:ServerProfileArray" DataType="i=12" ValueRank="1 (one dimension)">
+    <DisplayName>ServerProfileArray</DisplayName>
+  </UAVariable>
+  <UAVariable NodeId="i=2271" BrowseName="0:LocaleIdArray" DataType="i=295" ValueRank="1 (one dimension)">
+    <DisplayName>LocaleIdArray</DisplayName>
+  </UAVariable>
+  <UAVariable NodeId="i=2272" BrowseName="0:MinSupportedSampleRate" DataType="i=290" ValueRank="-1 (scalar)">
+    <DisplayName>MinSupportedSampleRate</DisplayName>
+  </UAVariable>
+  <UAVariable NodeId="i=2735" BrowseName="0:MaxBrowseContinuationPoints" DataType="i=5" ValueRank="-1 (scalar)">
+    <DisplayName>MaxBrowseContinuationPoints</DisplayName>
+  </UAVariable>
+  <UAVariable NodeId="i=2736" BrowseName="0:MaxQueryContinuationPoints" DataType="i=5" ValueRank="-1 (scalar)">
+    <DisplayName>MaxQueryContinuationPoints</DisplayName>
+  </UAVariable>
+  <UAVariable NodeId="i=2737" BrowseName="0:MaxHistoryContinuationPoints" DataType="i=5" ValueRank="-1 (scalar)">
+    <DisplayName>MaxHistoryContinuationPoints</DisplayName>
+  </UAVariable>
+  <UAVariable NodeId="i=3704" BrowseName="0:SoftwareCertificates" DataType="i=344" ValueRank="1 (one dimension)">
+    <DisplayName>SoftwareCertificates</DisplayName>
+  </UAVariable>
+  <UAVariable NodeId="i=11702" BrowseName="0:MaxArrayLength" DataType="i=7" ValueRank="-1 (scalar)">
+    <DisplayName>MaxArrayLength</DisplayName>
+  </UAVariable>
+  <UAVariable NodeId="i=11703" BrowseName="0:MaxStringLength" DataType="i=7" ValueRank="-1 (scalar)">
+    <DisplayName>MaxStringLength</DisplayName>
+  </UAVariable>
+  <UAVariable NodeId="i=12911" BrowseName="0:MaxByteStringLength" DataType="i=7" ValueRank="-1 (scalar)">
+    <DisplayName>MaxByteStringLength</DisplayName>
+  </UAVariable>
+  <UAObject NodeId="i=11704" BrowseName="0:OperationLimits">
+    <DisplayName>OperationLimits</DisplayName>
+  </UAObject>
+  <UAObject NodeId="i=2996" BrowseName="0:ModellingRules">
+    <DisplayName>ModellingRules</DisplayName>
+  </UAObject>
+  <UAObject NodeId="i=2997" BrowseName="0:AggregateFunctions">
+    <DisplayName>AggregateFunctions</DisplayName>
+  </UAObject>
+  <UAVariable NodeId="i=24095" BrowseName="0:MaxSessions" DataType="i=7" ValueRank="-1 (scalar)">
+    <DisplayName>MaxSessions</DisplayName>
+  </UAVariable>
+  <UAVariable NodeId="i=24096" BrowseName="0:MaxSubscriptions" DataType="i=7" ValueRank="-1 (scalar)">
+    <DisplayName>MaxSubscriptions</DisplayName>
+  </UAVariable>
+  <UAVariable NodeId="i=24097" BrowseName="0:MaxMonitoredItems" DataType="i=7" ValueRank="-1 (scalar)">
+    <DisplayName>MaxMonitoredItems</DisplayName>
+  </UAVariable>
+  <UAVariable NodeId="i=24098" BrowseName="0:MaxSubscriptionsPerSession" DataType="i=7" ValueRank="-1 (scalar)">
+    <DisplayName>MaxSubscriptionsPerSession</DisplayName>
+  </UAVariable>
+  <UAVariable NodeId="i=24104" BrowseName="0:MaxMonitoredItemsPerSubscription" DataType="i=7" ValueRank="-1 (scalar)">
+    <DisplayName>MaxMonitoredItemsPerSubscription</DisplayName>
+  </UAVariable>
+  <UAVariable NodeId="i=24099" BrowseName="0:MaxSelectClauseParameters" DataType="i=7" ValueRank="-1 (scalar)">
+    <DisplayName>MaxSelectClauseParameters</DisplayName>
+  </UAVariable>
+  <UAVariable NodeId="i=24100" BrowseName="0:MaxWhereClauseParameters" DataType="i=7" ValueRank="-1 (scalar)">
+    <DisplayName>MaxWhereClauseParameters</DisplayName>
+  </UAVariable>
+  <UAVariable NodeId="i=31916" BrowseName="0:MaxMonitoredItemsQueueSize" DataType="i=7" ValueRank="-1 (scalar)">
+    <DisplayName>MaxMonitoredItemsQueueSize</DisplayName>
+  </UAVariable>
+  <UAVariable NodeId="i=24101" BrowseName="0:ConformanceUnits" DataType="i=20" ValueRank="1 (one dimension)">
+    <DisplayName>ConformanceUnits</DisplayName>
+  </UAVariable>
+  <UAObject NodeId="i=15606" BrowseName="0:RoleSet">
+    <DisplayName>RoleSet</DisplayName>
+  </UAObject>
+  <UAObject NodeId="i=11192" BrowseName="0:HistoryServerCapabilities">
+    <DisplayName>HistoryServerCapabilities</DisplayName>
+  </UAObject>
+  <UAVariable NodeId="i=2275" BrowseName="0:ServerDiagnosticsSummary" DataType="i=859" ValueRank="-1 (scalar)">
+    <DisplayName>ServerDiagnosticsSummary</DisplayName>
+  </UAVariable>
+  <UAVariable NodeId="i=2289" BrowseName="0:SamplingIntervalDiagnosticsArray" DataType="i=856" ValueRank="1 (one dimension)">
+    <DisplayName>SamplingIntervalDiagnosticsArray</DisplayName>
+  </UAVariable>
+  <UAVariable NodeId="i=2290" BrowseName="0:SubscriptionDiagnosticsArray" DataType="i=874" ValueRank="1 (one dimension)">
+    <DisplayName>SubscriptionDiagnosticsArray</DisplayName>
+  </UAVariable>
+  <UAObject NodeId="i=3706" BrowseName="0:SessionsDiagnosticsSummary">
+    <DisplayName>SessionsDiagnosticsSummary</DisplayName>
+  </UAObject>
+  <UAVariable NodeId="i=2294" BrowseName="0:EnabledFlag" DataType="i=1" ValueRank="-1 (scalar)">
+    <DisplayName>EnabledFlag</DisplayName>
+  </UAVariable>
+  <UAVariable NodeId="i=3709" BrowseName="0:RedundancySupport" DataType="i=851" ValueRank="-1 (scalar)">
+    <DisplayName>RedundancySupport</DisplayName>
+  </UAVariable>
+  <UAVariable NodeId="i=11313" BrowseName="0:RedundantServerArray" DataType="i=853" ValueRank="1 (one dimension)">
+    <DisplayName>RedundantServerArray</DisplayName>
+  </UAVariable>
+  <UAObject NodeId="i=15957" BrowseName="0:http://opcfoundation.org/UA/">
+    <DisplayName>http://opcfoundation.org/UA/</DisplayName>
+  </UAObject>
+  <UAVariable NodeId="i=11493" BrowseName="0:InputArguments" DataType="i=296" ValueRank="1 (one dimension)">
+    <DisplayName>InputArguments</DisplayName>
+  </UAVariable>
+  <UAVariable NodeId="i=11494" BrowseName="0:OutputArguments" DataType="i=296" ValueRank="1 (one dimension)">
+    <DisplayName>OutputArguments</DisplayName>
+  </UAVariable>
+  <UAVariable NodeId="i=12874" BrowseName="0:InputArguments" DataType="i=296" ValueRank="1 (one dimension)">
+    <DisplayName>InputArguments</DisplayName>
+  </UAVariable>
+  <UAVariable NodeId="i=12750" BrowseName="0:InputArguments" DataType="i=296" ValueRank="1 (one dimension)">
+    <DisplayName>InputArguments</DisplayName>
+  </UAVariable>
+  <UAVariable NodeId="i=12751" BrowseName="0:OutputArguments" DataType="i=296" ValueRank="1 (one dimension)">
+    <DisplayName>OutputArguments</DisplayName>
+  </UAVariable>
+  <UAVariable NodeId="i=12887" BrowseName="0:InputArguments" DataType="i=296" ValueRank="1 (one dimension)">
+    <DisplayName>InputArguments</DisplayName>
+  </UAVariable>
+  <UAObject NodeId="i=32643" BrowseName="0:AggregateFunctions">
+    <DisplayName>AggregateFunctions</DisplayName>
+  </UAObject>
+  <UAVariable NodeId="i=32644" BrowseName="0:Stepped" DataType="i=1" ValueRank="-1 (scalar)">
+    <DisplayName>Stepped</DisplayName>
+  </UAVariable>
+  <UAVariable NodeId="i=32645" BrowseName="0:Definition" DataType="i=12" ValueRank="-1 (scalar)">
+    <DisplayName>Definition</DisplayName>
+  </UAVariable>
+  <UAVariable NodeId="i=32646" BrowseName="0:MaxTimeInterval" DataType="i=290" ValueRank="-1 (scalar)">
+    <DisplayName>MaxTimeInterval</DisplayName>
+  </UAVariable>
+  <UAVariable NodeId="i=32647" BrowseName="0:MinTimeInterval" DataType="i=290" ValueRank="-1 (scalar)">
+    <DisplayName>MinTimeInterval</DisplayName>
+  </UAVariable>
+  <UAVariable NodeId="i=32648" BrowseName="0:ExceptionDeviation" DataType="i=11" ValueRank="-1 (scalar)">
+    <DisplayName>ExceptionDeviation</DisplayName>
+  </UAVariable>
+  <UAVariable NodeId="i=32649" BrowseName="0:ExceptionDeviationFormat" DataType="i=890" ValueRank="-1 (scalar)">
+    <DisplayName>ExceptionDeviationFormat</DisplayName>
+  </UAVariable>
+  <UAVariable NodeId="i=32650" BrowseName="0:StartOfArchive" DataType="i=294" ValueRank="-1 (scalar)">
+    <DisplayName>StartOfArchive</DisplayName>
+  </UAVariable>
+  <UAVariable NodeId="i=32656" BrowseName="0:StartOfOnlineArchive" DataType="i=294" ValueRank="-1 (scalar)">
+    <DisplayName>StartOfOnlineArchive</DisplayName>
+  </UAVariable>
+  <UAVariable NodeId="i=32682" BrowseName="0:ServerTimestampSupported" DataType="i=1" ValueRank="-1 (scalar)">
+    <DisplayName>ServerTimestampSupported</DisplayName>
+  </UAVariable>
+  <UAVariable NodeId="i=32752" BrowseName="0:MaxTimeStoredValues" DataType="i=290" ValueRank="-1 (scalar)">
+    <DisplayName>MaxTimeStoredValues</DisplayName>
+  </UAVariable>
+  <UAVariable NodeId="i=32753" BrowseName="0:MaxCountStoredValues" DataType="i=7" ValueRank="-1 (scalar)">
+    <DisplayName>MaxCountStoredValues</DisplayName>
+  </UAVariable>
+  <UAObject NodeId="i=32638" BrowseName="0:AggregateConfiguration">
+    <DisplayName>AggregateConfiguration</DisplayName>
+  </UAObject>
+  <UAObject NodeId="i=32755" BrowseName="0:EventTypes">
+    <DisplayName>EventTypes</DisplayName>
+  </UAObject>
+  <UAVariable NodeId="i=32756" BrowseName="0:StartOfArchive" DataType="i=294" ValueRank="-1 (scalar)">
+    <DisplayName>StartOfArchive</DisplayName>
+  </UAVariable>
+  <UAVariable NodeId="i=32757" BrowseName="0:StartOfOnlineArchive" DataType="i=294" ValueRank="-1 (scalar)">
+    <DisplayName>StartOfOnlineArchive</DisplayName>
+  </UAVariable>
+  <UAVariable NodeId="i=25706" BrowseName="0:ApplicationUri" DataType="i=23751" ValueRank="-1 (scalar)">
+    <DisplayName>ApplicationUri</DisplayName>
+  </UAVariable>
+  <UAVariable NodeId="i=25725" BrowseName="0:ProductUri" DataType="i=23751" ValueRank="-1 (scalar)">
+    <DisplayName>ProductUri</DisplayName>
+  </UAVariable>
+  <UAVariable NodeId="i=25707" BrowseName="0:ApplicationType" DataType="i=307" ValueRank="-1 (scalar)">
+    <DisplayName>ApplicationType</DisplayName>
+  </UAVariable>
+  <UAVariable NodeId="i=12710" BrowseName="0:ServerCapabilities" DataType="i=12" ValueRank="1 (one dimension)">
+    <DisplayName>ServerCapabilities</DisplayName>
+  </UAVariable>
+  <UAVariable NodeId="i=12639" BrowseName="0:SupportedPrivateKeyFormats" DataType="i=12" ValueRank="1 (one dimension)">
+    <DisplayName>SupportedPrivateKeyFormats</DisplayName>
+  </UAVariable>
+  <UAVariable NodeId="i=12640" BrowseName="0:MaxTrustListSize" DataType="i=7" ValueRank="-1 (scalar)">
+    <DisplayName>MaxTrustListSize</DisplayName>
+  </UAVariable>
+  <UAVariable NodeId="i=12641" BrowseName="0:MulticastDnsEnabled" DataType="i=1" ValueRank="-1 (scalar)">
+    <DisplayName>MulticastDnsEnabled</DisplayName>
+  </UAVariable>
+  <UAVariable NodeId="i=23597" BrowseName="0:HasSecureElement" DataType="i=1" ValueRank="-1 (scalar)">
+    <DisplayName>HasSecureElement</DisplayName>
+  </UAVariable>
+  <UAMethod NodeId="i=13737" BrowseName="0:UpdateCertificate">
+    <DisplayName>UpdateCertificate</DisplayName>
+  </UAMethod>
+  <UAMethod NodeId="i=12740" BrowseName="0:ApplyChanges">
+    <DisplayName>ApplyChanges</DisplayName>
+  </UAMethod>
+  <UAMethod NodeId="i=25708" BrowseName="0:CancelChanges">
+    <DisplayName>CancelChanges</DisplayName>
+  </UAMethod>
+  <UAMethod NodeId="i=12737" BrowseName="0:CreateSigningRequest">
+    <DisplayName>CreateSigningRequest</DisplayName>
+  </UAMethod>
+  <UAMethod NodeId="i=12777" BrowseName="0:GetRejectedList">
+    <DisplayName>GetRejectedList</DisplayName>
+  </UAMethod>
+  <UAMethod NodeId="i=25709" BrowseName="0:ResetToServerDefaults">
+    <DisplayName>ResetToServerDefaults</DisplayName>
+  </UAMethod>
+  <UAObject NodeId="i=14053" BrowseName="0:CertificateGroups">
+    <DisplayName>CertificateGroups</DisplayName>
+  </UAObject>
+  <UAObject NodeId="i=32336" BrowseName="0:TransactionDiagnostics">
+    <DisplayName>TransactionDiagnostics</DisplayName>
+  </UAObject>
+  <UAObject NodeId="i=15892" BrowseName="0:ConfigurationFile">
+    <DisplayName>ConfigurationFile</DisplayName>
+  </UAObject>
+  <UAObject NodeId="i=18155" BrowseName="0:KeyCredentialConfiguration">
+    <DisplayName>KeyCredentialConfiguration</DisplayName>
+  </UAObject>
+  <UAObject NodeId="i=17732" BrowseName="0:AuthorizationServices">
+    <DisplayName>AuthorizationServices</DisplayName>
+  </UAObject>
+  <UAObject NodeId="i=24290" BrowseName="0:UserManagement">
+    <DisplayName>UserManagement</DisplayName>
+  </UAObject>
+  <UAMethod NodeId="i=15215" BrowseName="0:GetSecurityKeys">
+    <DisplayName>GetSecurityKeys</DisplayName>
+  </UAMethod>
+  <UAMethod NodeId="i=15440" BrowseName="0:GetSecurityGroup">
+    <DisplayName>GetSecurityGroup</DisplayName>
+  </UAMethod>
+  <UAObject NodeId="i=15443" BrowseName="0:SecurityGroups">
+    <DisplayName>SecurityGroups</DisplayName>
+  </UAObject>
+  <UAObject NodeId="i=25440" BrowseName="0:KeyPushTargets">
+    <DisplayName>KeyPushTargets</DisplayName>
+  </UAObject>
+  <UAMethod NodeId="i=17364" BrowseName="0:SetSecurityKeys">
+    <DisplayName>SetSecurityKeys</DisplayName>
+  </UAMethod>
+  <UAMethod NodeId="i=17366" BrowseName="0:AddConnection">
+    <DisplayName>AddConnection</DisplayName>
+  </UAMethod>
+  <UAMethod NodeId="i=17369" BrowseName="0:RemoveConnection">
+    <DisplayName>RemoveConnection</DisplayName>
+  </UAMethod>
+  <UAObject NodeId="i=23685" BrowseName="0:DataSetClasses">
+    <DisplayName>DataSetClasses</DisplayName>
+  </UAObject>
+  <UAVariable NodeId="i=17481" BrowseName="0:SupportedTransportProfiles" DataType="i=12" ValueRank="1 (one dimension)">
+    <DisplayName>SupportedTransportProfiles</DisplayName>
+  </UAVariable>
+  <UAVariable NodeId="i=25480" BrowseName="0:DefaultDatagramPublisherId" DataType="i=9" ValueRank="-1 (scalar)">
+    <DisplayName>DefaultDatagramPublisherId</DisplayName>
+  </UAVariable>
+  <UAVariable NodeId="i=25481" BrowseName="0:ConfigurationVersion" DataType="i=20998" ValueRank="-1 (scalar)">
+    <DisplayName>ConfigurationVersion</DisplayName>
+  </UAVariable>
+  <UAVariable NodeId="i=32403" BrowseName="0:DefaultSecurityKeyServices" DataType="i=312" ValueRank="1 (one dimension)">
+    <DisplayName>DefaultSecurityKeyServices</DisplayName>
+  </UAVariable>
+  <UAVariable NodeId="i=32404" BrowseName="0:ConfigurationProperties" DataType="i=14533" ValueRank="1 (one dimension)">
+    <DisplayName>ConfigurationProperties</DisplayName>
+  </UAVariable>
+  <UAObject NodeId="i=17371" BrowseName="0:PublishedDataSets">
+    <DisplayName>PublishedDataSets</DisplayName>
+  </UAObject>
+  <UAObject NodeId="i=23658" BrowseName="0:SubscribedDataSets">
+    <DisplayName>SubscribedDataSets</DisplayName>
+  </UAObject>
+  <UAObject NodeId="i=25451" BrowseName="0:PubSubConfiguration">
+    <DisplayName>PubSubConfiguration</DisplayName>
+  </UAObject>
+  <UAObject NodeId="i=17405" BrowseName="0:Status">
+    <DisplayName>Status</DisplayName>
+  </UAObject>
+  <UAObject NodeId="i=17409" BrowseName="0:Diagnostics">
+    <DisplayName>Diagnostics</DisplayName>
+  </UAObject>
+  <UAObject NodeId="i=23678" BrowseName="0:PubSubCapablities">
+    <DisplayName>PubSubCapabilities</DisplayName>
+  </UAObject>
+  <UAObject NodeId="i=24227" BrowseName="0:Communication">
+    <DisplayName>Communication</DisplayName>
+  </UAObject>
+  <UAObject NodeId="i=19378" BrowseName="0:Logs">
+    <DisplayName>Logs</DisplayName>
+  </UAObject>
+  <UAObject NodeId="i=16706" BrowseName="0:ManagedApplications">
+    <DisplayName>ManagedApplications</DisplayName>
+  </UAObject>
+  <UAObject NodeId="i=29878" BrowseName="0:ProvisionableDevice">
+    <DisplayName>ProvisionableDevice</DisplayName>
+  </UAObject>
+  <UAMethod NodeId="i=19373" BrowseName="0:GetRecords">
+    <DisplayName>GetRecords</DisplayName>
+  </UAMethod>
+  <UAVariable NodeId="i=19376" BrowseName="0:MaxRecords" DataType="i=7" ValueRank="-1 (scalar)">
+    <DisplayName>MaxRecords</DisplayName>
+  </UAVariable>
+  <UAVariable NodeId="i=19377" BrowseName="0:MaxStorageDuration" DataType="i=290" ValueRank="-1 (scalar)">
+    <DisplayName>MaxStorageDuration</DisplayName>
+  </UAVariable>
+  <UAVariable NodeId="i=19751" BrowseName="0:MinimumSeverity" DataType="i=5" ValueRank="-1 (scalar)">
+    <DisplayName>MinimumSeverity</DisplayName>
+  </UAVariable>
+  <UAVariable NodeId="i=23477" BrowseName="0:InputArguments" DataType="i=296" ValueRank="1 (one dimension)">
+    <DisplayName>InputArguments</DisplayName>
+  </UAVariable>
+  <UAVariable NodeId="i=23478" BrowseName="0:OutputArguments" DataType="i=296" ValueRank="1 (one dimension)">
+    <DisplayName>OutputArguments</DisplayName>
+  </UAVariable>
+  <UAMethod NodeId="i=23485" BrowseName="0:FindAlias">
+    <DisplayName>FindAlias</DisplayName>
+  </UAMethod>
+  <UAMethod NodeId="i=23494" BrowseName="0:FindAlias">
+    <DisplayName>FindAlias</DisplayName>
+  </UAMethod>
+  <UAVariable NodeId="ns=2;i=1" BrowseName="0:InputArguments" DataType="i=296" ValueRank="0 (one or more dimensions)">
+    <DisplayName>InputArguments</DisplayName>
+  </UAVariable>
+  <UAVariable NodeId="ns=2;i=2" BrowseName="0:OutputArguments" DataType="i=296" ValueRank="0 (one or more dimensions)">
+    <DisplayName>OutputArguments</DisplayName>
+  </UAVariable>
+  <UAMethod NodeId="ns=2;s=Open" BrowseName="0:Open">
+    <DisplayName>Open</DisplayName>
+  </UAMethod>
+  <UAMethod NodeId="ns=2;s=Read" BrowseName="0:Read">
+    <DisplayName>Read</DisplayName>
+  </UAMethod>
+  <UAMethod NodeId="ns=2;s=Write" BrowseName="0:Write">
+    <DisplayName>Write</DisplayName>
+  </UAMethod>
+  <UAMethod NodeId="ns=2;s=Close" BrowseName="0:Close">
+    <DisplayName>Close</DisplayName>
+  </UAMethod>
+  <UAVariable NodeId="ns=2;s=EnabledStateId" BrowseName="0:Id" DataType="i=1" ValueRank="-1 (scalar)">
+    <DisplayName>Id</DisplayName>
+  </UAVariable>
+  <UAVariable NodeId="ns=2;s=AckedStateId" BrowseName="0:Id" DataType="i=1" ValueRank="-1 (scalar)">
+    <DisplayName>Id</DisplayName>
+  </UAVariable>
+</UANodeSet>
